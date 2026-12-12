@@ -55,7 +55,7 @@ concurrency:
   # Le passage normal ne coute que quelques secondes : attendre une collecte
   # en cours ne retarde rien de perceptible.
   group: collecte
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   fraicheur:

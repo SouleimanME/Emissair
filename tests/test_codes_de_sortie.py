@@ -27,6 +27,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 from skytrace.commandes import codes, pipeline
 
@@ -292,3 +293,11 @@ def test_le_workflow_reessaie_toujours_ce_qui_peut_reussir():
 
     assert "sleep 60" in etape, "l'attente entre tentatives a disparu"
     assert "for tentative in 1 2 3" in etape, "les trois tentatives ont disparu"
+
+
+def test_aucun_workflow_n_annule_la_collecte_en_cours():
+    """Dans un groupe partage, c'est le NOUVEL arrivant qui decide d'annuler."""
+    for fichier in COLLECT_YML.parent.glob("*.yml"):
+        file = yaml.safe_load(fichier.read_text(encoding="utf-8")).get("concurrency", {})
+        if file.get("group") == "collecte":
+            assert file["cancel-in-progress"] is False, fichier.name
