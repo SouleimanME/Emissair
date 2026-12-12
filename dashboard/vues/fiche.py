@@ -14,9 +14,39 @@ from skytrace import routes, vols
 from skytrace.photos import fetch_photo, looks_military
 from socle.entrepot import load
 from socle.graphes import graphique, style_fig
-from socle.texte import moment_lisible, phase_label
+from socle.texte import moment_lisible, nombre, phase_label
 from socle.theme import jetons
 from vues.parcours import lignes_horaires
+
+#: Une position et l'identité de son appareil : ce que la fiche et les filtres
+#: lisent, qu'elle vienne de la carte ou du globe. À compléter par un `where`.
+AVION_SQL = """
+    select
+        p.latitude, p.longitude, p.callsign, p.origin_country, p.heading_deg,
+        p.barometric_altitude_ft, p.ground_speed_kt, p.flight_phase,
+        p.aircraft_icao24, p.snapshot_at, p.emergency_kind,
+        coalesce(a.manufacturer_group, 'Inconnu') as manufacturer_group,
+        a.airline_name, a.registration, a.aircraft_type, a.manufacturer,
+        a.model, a.operator, a.built_year, a.airline_country, a.airline_source
+    from marts.fct_aircraft_positions p
+    left join marts.dim_aircraft a using (aircraft_icao24)
+"""
+
+
+def premier_appareil(lignes: pd.DataFrame) -> dict | None:
+    """Le premier appareil du tableau, pour sa fiche, ou None s'il est vide.
+
+    Une colonne vide devient NaN en sortie de pandas, et NaN est "vrai" au
+    sens booléen : sans cette normalisation, `airline or operator` rendrait
+    le NaN et la fiche afficherait "nan" comme nom de compagnie.
+    """
+    if lignes.empty:
+        return None
+    return {
+        cle: None if isinstance(val, float) and pd.isna(val) else val
+        for cle, val in lignes.iloc[0].to_dict().items()
+    }
+
 
 #: Valeurs qui signalent une absence de donnée. La fiche détaillée ne
 #: consacre pas une ligne à dire qu'elle ne sait pas : elle omet la ligne.
@@ -188,7 +218,7 @@ def _mesure(aircraft: dict, cle: str, unite: str) -> str:
         return "-"
     # Le degré se colle au nombre ; les autres unités s'en séparent.
     espace = "" if unite.startswith("°") else " "
-    return f"{float(brute):,.0f}{espace}{unite}".replace(",", " ")
+    return f"{nombre(float(brute))}{espace}{unite}"
 
 
 def _annee(aircraft: dict) -> str:

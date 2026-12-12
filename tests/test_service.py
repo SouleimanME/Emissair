@@ -265,7 +265,7 @@ def test_une_panne_de_r2_n_est_pas_une_absence(settings, tmp_path, monkeypatch):
         def open_input_stream(self, _chemin):
             raise OSError("R2 injoignable")
 
-    monkeypatch.setattr(service, "_stockage", lambda _settings: (Panne(), "racine"))
+    monkeypatch.setattr("skytrace.storage.stockage", lambda _settings: (Panne(), "racine"))
     with pytest.raises(OSError, match="injoignable"):
         service.telecharger(settings, tmp_path / "x.duckdb")
 

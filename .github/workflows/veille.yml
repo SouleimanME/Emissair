@@ -1,30 +1,12 @@
 name: Veille de la collecte
 
-# CE QUE CE WORKFLOW AJOUTE. GitHub previent deja par courriel quand un
-# workflow ECHOUE. Il ne dit rien de trois pannes silencieuses, pourtant les
-# plus probables sur ce montage :
+# Les pannes SILENCIEUSES : une collecte verte qui n'ecrit rien, un cron
+# desactive, des identifiants R2 expires. Une question les couvre toutes : quand
+# le LAC a-t-il ete ecrit pour la derniere fois ? Le lac et non l'entrepot, qu'on
+# peut reconstruire tout frais a partir d'un lac fige.
 #
-#   * la collecte reussit mais n'ecrit rien - source muette, quota OpenSky
-#     epuise, ecriture qui part dans le vide ;
-#   * GitHub desactive les taches planifiees d'un depot public reste soixante
-#     jours sans commit, et la collecte s'arrete sans un seul echec ;
-#   * les identifiants R2 expirent.
-#
-# Dans ces trois cas tout reste vert et la donnee cesse d'arriver. La seule
-# question qui les couvre est : quand le LAC a-t-il ete ecrit pour la
-# derniere fois ? On interroge donc le lac, et non l'entrepot - un entrepot
-# fraichement reconstruit a partir d'un lac fige donnerait l'illusion que
-# tout va bien.
-#
-# L'alerte emprunte le canal qu'on regarde deja : une tache rouge dans
-# l'onglet Actions et le courriel que GitHub envoie a la premiere execution
-# en echec. Pas de service de plus, pas de compte de plus, pas de jeton de
-# plus a faire tourner.
-#
-# LA LIMITE EST ASSUMEE. Si GitHub desactive les taches planifiees du depot,
-# il desactive aussi celle-ci : la veille s'eteint avec ce qu'elle surveille.
-# Elle couvre les pannes de la collecte, pas la disparition de
-# l'ordonnanceur. Un commit de temps en temps suffit a garder les deux en vie.
+# Limite : si GitHub desactive les crons du depot, celui-ci s'eteint aussi. C'est
+# le battement de `collect.yml` qui couvre ce cas.
 
 on:
   schedule:
@@ -44,16 +26,9 @@ permissions:
   contents: read
 
 concurrency:
-  # GROUPE `collecte` ET NON `veille`, DEPUIS QUE CETTE TACHE REPARE.
-  #
-  # Elle ne se contentait plus de lire : son etape de reparation lance une
-  # collecte, donc elle ECRIT dans l'entrepot. Avec un groupe distinct, elle
-  # pouvait le faire pendant que `collect.yml` ecrivait aussi - et DuckDB
-  # n'autorise qu'un seul ecrivain. Le partage du groupe met les deux en file
-  # au lieu de les laisser se marcher dessus.
-  #
-  # Le passage normal ne coute que quelques secondes : attendre une collecte
-  # en cours ne retarde rien de perceptible.
+  # Groupe partage avec `collect.yml` : l'etape de reparation ecrit dans
+  # l'entrepot, et DuckDB n'admet qu'un seul ecrivain. Elle attend son tour :
+  # a `true`, elle annulait la collecte en cours.
   group: collecte
   cancel-in-progress: false
 
@@ -124,22 +99,9 @@ jobs:
 
       - name: Reparation - collecter puisque personne ne l'a fait
         if: steps.garde.outputs.active == 'true' && steps.fraicheur.outcome == 'failure'
-        # CE QUE CETTE ETAPE CHANGE, ET POURQUOI ELLE EXISTE.
-        #
-        # Cette tache constatait l'arret de la collecte et faisait passer le
-        # workflow au rouge. Un courriel partait, et il fallait aller cliquer.
-        # Une surveillance qui exige une intervention humaine pour une panne
-        # dont la reparation tient en une commande n'est pas de
-        # l'automatisation : c'est un rappel de corvee.
-        #
-        # Elle collecte donc elle-meme. La panne la plus frequente - le cron
-        # de collecte n'a pas ete declenche - se repare sans que personne ne
-        # soit prevenu, ce qui est le comportement attendu d'un systeme
-        # automatise.
-        #
-        # Le workflow ne passe au rouge QUE si cette reparation echoue aussi.
-        # A ce moment-la seulement, le courriel est merite : il signale
-        # quelque chose que le systeme ne sait pas resoudre seul.
+        # Collecte elle-meme plutot que d'envoyer un courriel : la panne la plus
+        # frequente est un cron non declenche. Le workflow ne passe au rouge que si
+        # cette reparation echoue aussi.
         run: |
           echo "Lac perime : collecte de rattrapage."
           skytrace pipeline
@@ -147,21 +109,9 @@ jobs:
 
       - name: Rattrapage des trous de la serie
         if: steps.garde.outputs.active == 'true'
-        # SANS IDENTIFIANTS OPENSKY, CETTE ETAPE NE FAIT RIEN ET SORT EN 0.
-        #
-        # Mesure sur ce depot : 102 heures perdues sur environ 250, dont un
-        # trou de 35 heures pendant que l'ordonnanceur GitHub se taisait. Ces
-        # positions ne revenaient jamais - la collecte reprend au present et la
-        # serie garde son vide pour toujours. Une serie temporelle trouee ne se
-        # compare pas a elle-meme d'une periode a l'autre.
-        #
-        # Le rattrapage exige un compte OpenSky : l'API refuse l'historique aux
-        # requetes anonymes. La commande s'en apercoit et s'abstient plutot que
-        # d'echouer, parce qu'une alerte pour une capacite non configuree ne
-        # demande aucune action.
-        #
-        # Le plafond de 12 releves par passage borne la depense en credits :
-        # les trous se comblent par tranches, deux fois par jour.
+        # Ne rejoue que les releves manques de moins d'une heure, ce qu'OpenSky
+        # sert a un compte. Sans identifiants, ne fait rien et sort en 0. Douze
+        # releves au plus par passage, pour borner la depense en credits.
         run: skytrace backfill --max-snapshots 12
 
       - name: Battement de coeur apres reparation

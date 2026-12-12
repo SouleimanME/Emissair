@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import plotly.express as px
 import streamlit as st
 
 from socle.cadre import stat_card
 from socle.entrepot import load
-from socle.graphes import graphique, style_fig
-from socle.texte import virgule
-from socle.theme import jetons
+from socle.graphes import barres
+from socle.texte import nombre, virgule
 
 
 def render_collection_footprint() -> None:
@@ -56,7 +54,7 @@ def render_collection_footprint() -> None:
         + "".join(
             stat_card(
                 str(ligne["zone"] or "non renseignée").capitalize(),
-                f"{int(ligne['aeronefs_median']):,}".replace(",", " "),
+                nombre(int(ligne["aeronefs_median"])),
                 f"{int(ligne['releves'])} relevés · médiane d'aéronefs",
             )
             for _, ligne in empreintes.iterrows()
@@ -80,7 +78,7 @@ def render_collection_footprint() -> None:
             f"- **{str(ligne['zone'] or 'non renseignée')}** : "
             f"{int(ligne['releves'])} relevés, du {str(ligne['debut'])[:10]} "
             f"au {str(ligne['fin'])[:10]}, "
-            f"{int(ligne['aeronefs_median']):,} aéronefs en médiane".replace(",", " ")
+            f"{nombre(int(ligne['aeronefs_median']))} aéronefs en médiane"
         )
     st.markdown("\n".join(lignes))
 
@@ -103,7 +101,7 @@ def render_collection_footprint() -> None:
         else:
             st.caption(
                 f"Dernier relevé collecté sur la zone **{zone}**, "
-                f"{int(derniere.iloc[0]['aeronefs']):,} aéronefs.".replace(",", " ")
+                f"{nombre(int(derniere.iloc[0]['aeronefs']))} aéronefs."
             )
 
 
@@ -184,7 +182,7 @@ def render_model_drift() -> None:
                 ),
                 stat_card(
                     "Trous comblés",
-                    f"{int(etat['sans_etiquette']):,}".replace(",", " "),
+                    nombre(int(etat["sans_etiquette"])),
                     "appareils sans constructeur déclaré",
                 ),
             ]
@@ -228,7 +226,7 @@ def render_model_drift() -> None:
                 stat_card(
                     str(ligne["cohorte"]),
                     virgule(float(ligne["fiabilite"]), 3),
-                    f"{int(ligne['appareils']):,}".replace(",", " ")
+                    nombre(int(ligne["appareils"]))
                     + f" appareils · {100 * int(ligne['appareils']) / total:.0f} % de la flotte",
                 )
                 for _, ligne in cohortes.iterrows()
@@ -257,20 +255,17 @@ def render_model_drift() -> None:
         """
     )
     if not desaccords.empty:
-        barres = px.bar(
-            desaccords.sort_values("appareils"),
-            x="appareils",
-            y="declared_group",
-            orientation="h",
-            labels={"appareils": "Appareils", "declared_group": ""},
+        barres(
+            desaccords,
+            "appareils",
+            "declared_group",
+            cle="derive_modele",
+            titre="Désaccords francs avec la base déclarée",
+            hauteur=240,
+            couleur="warn",
+            legende="Appareils",
+            intitule=True,
         )
-        barres.update_traces(marker={"color": jetons()["warn"], "opacity": 0.9})
-        style_fig(barres, height=240)
-        barres.update_layout(
-            title={"text": "Désaccords francs avec la base déclarée", "y": 0.97},
-            margin={"l": 8, "r": 8, "t": 46, "b": 6},
-        )
-        graphique(barres, "derive_modele", "Désaccords francs avec la base déclarée")
 
     st.caption(
         f"Modèle entraîné le **{str(etat['version'])[:10]}**, exactitude "

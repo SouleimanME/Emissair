@@ -13,34 +13,17 @@ import streamlit as st
 
 from socle.reglages import LECTURE_DUCKDB, SETTINGS
 
-#: Plafond de duree de CHAQUE etape d'une reconstruction (une tranche, ou le
-#: `dbt build` final). Il n'existe que pour garantir que la page rend la main.
-#:
-#: Mesure le 18 septembre 2026 sur 509 Mo de lac : environ 100 s pour un
-#: `dbt build` d'un seul bloc, et 300 s en tout pour une construction complete
-#: par tranches. L'ancienne valeur (300 s pour l'ensemble) ne laissait plus
-#: aucune marge, et sa justification ("une dizaine de secondes") etait fausse
-#: depuis longtemps.
+#: Plafond de duree de CHAQUE etape d'une reconstruction, pour que la page rende
+#: toujours la main. Mesure sur 509 Mo de lac : environ 100 s par `dbt build`.
 REBUILD_TIMEOUT_SECONDS = 900
 
-#: Plafond de memoire donne a DuckDB pendant la reconstruction.
-#:
-#: Sans lui, DuckDB prend 80 % de la RAM qu'il voit, ce qui n'a aucun rapport
-#: avec le plafond du conteneur : le processus est tue sans trace avant que
-#: DuckDB ne cherche a deborder sur disque, et la page affiche seulement
-#: "Oh no. Error running app". Avec ce plafond, la reconstruction complete
-#: mesuree culmine a 2,0 Go pour le processus entier, contre 6,7 Go avant.
-#: Surchargeable par la variable d'environnement du meme nom.
+#: Plafond de memoire donne a DuckDB. Sans lui, il vise 80 % de la RAM de la
+#: machine, pas du conteneur, et le processus est tue sans trace. Surchargeable
+#: par la variable d'environnement du meme nom.
 DUCKDB_MEMORY_LIMIT = "1500MB"
 
-#: Modeles dbt executes en parallele pendant la reconstruction.
-#:
-#: Le plafond ci-dessus est PARTAGE entre les modeles concurrents. Mesure sous
-#: 1,5 Go : avec 2 threads la reconstruction complete passe 5 fois sur 5, avec
-#: 4 threads elle echoue 2 fois sur 2 en `Out of Memory` (fct_airport_activity
-#: et fct_airline_airport_activity, qui agregent tous deux l'historique en meme
-#: temps). Le gain de vitesse des 4 threads n'existe donc pas : un build qui
-#: echoue ne va pas plus vite qu'un build qui reussit.
+#: Modeles dbt executes en parallele, qui se PARTAGENT le plafond ci-dessus : sous
+#: 1,5 Go, la reconstruction passe avec 2 threads et manque de memoire avec 4.
 DBT_THREADS = "2"
 
 #: Colonnes que le tableau de bord LIT et que l'entrepot doit donc porter.

@@ -27,6 +27,7 @@ import html
 import json
 
 import client
+from socle.texte import decimal
 
 #: Onglets de la page Radar, dans leur ordre d'affichage. Le libelle est
 #: aussi la cle : le script du hall retrouve l'onglet a son texte.
@@ -38,10 +39,6 @@ PAGES = {
     "Données ouvertes": "donnees",
     "Architecture": "architecture",
 }
-
-
-def _nombre(valeur: int) -> str:
-    return f"{valeur:,}".replace(",", "\u00a0")
 
 
 def apercus(
@@ -65,14 +62,14 @@ def apercus(
         carbone = "Quelles compagnies émettent le moins de CO₂ par siège-kilomètre"
     return {
         "Radar": (
-            f"<b>{_nombre(en_vol)}</b> appareils sur la carte, à filtrer par phase, "
+            f"<b>{decimal(en_vol, 0)}</b> appareils sur la carte, à filtrer par phase, "
             "constructeur, pays ou compagnie"
         ),
         "Carbone": carbone,
         "Journal": "Le récit de la journée du ciel, rédigé par Claude, sources jointes",
         "Trafic": (
             f"Prévision à 24 heures, cycle jour et nuit, liaisons entre "
-            f"<b>{_nombre(aeroports)}</b> aéroports actifs"
+            f"<b>{decimal(aeroports, 0)}</b> aéroports actifs"
         ),
         "Flotte": "Compagnies, constructeurs et âge des appareils observés",
         "Analyse": "Trafic aérien et dioxyde d'azote mesuré près des aéroports",
@@ -167,19 +164,10 @@ _RUBRIQUES = [{"nom": nom, "genre": "onglet", "chemin": "#", "voir": ""} for nom
     {"nom": nom, "genre": "page", "chemin": chemin, "voir": ""} for nom, chemin in PAGES.items()
 ]
 
-#: Le script du hall : un composant sans rendu, comme la sonde de theme.
-#: Il s'installe une seule fois par page (voir le commentaire en tete).
-#:
-#: Les liens du tableau et du bandeau portent `data-hall` ; un seul
-#: ecouteur, pose sur le document, les sert tous, y compris ceux que
-#: Streamlit redessine. Un onglet s'ouvre en cliquant son bouton, une page
-#: en cliquant son lien de navigation : la session reste la meme, rien ne
-#: se recharge. Sans script, un lien de page reste un lien.
-#:
-#: La PALETTE (Ctrl K, Cmd K ou /) cherche dans les memes rubriques que le
-#: tableau, avec leur apercu du moment, plus deux actions. Elle est
-#: construite avec `createElement` et `textContent` : les apercus y entrent
-#: comme du texte, jamais comme du HTML.
+#: Le script du hall, installe une seule fois par page. Un ecouteur sur le document
+#: sert tous les liens `data-hall`, y compris ceux que Streamlit redessine, et rien
+#: ne se recharge. La palette (Ctrl K, Cmd K ou /) cherche dans les memes rubriques ;
+#: les apercus y entrent par `textContent`, jamais comme du HTML.
 _NAVIGATION_JS = client.lire("hall.js")
 
 NAVIGATION_JS = _NAVIGATION_JS.replace(

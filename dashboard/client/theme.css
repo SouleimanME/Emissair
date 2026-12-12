@@ -99,15 +99,6 @@ code{ font-family:'JetBrains Mono',monospace; }
 /* Un st.html qui ne porte qu'un script ne prend pas de place dans la pile. */
 [data-testid="stElementContainer"]:has(> [data-testid="stHtml"] > script:only-child){ display:none; }
 
-/* Le titre de la page est une PHRASE, composee en grand : c'est le chiffre
-   du releve dit en francais, pas un indicateur sous une etiquette. */
-.lead-title{
-  font-stretch:var(--wide); font-weight:650; font-size:var(--t-hero);
-  line-height:1.04; letter-spacing:-0.025em; color:var(--ink);
-  max-width:20ch; margin:0 0 var(--s-4);
-  font-variant-numeric:lining-nums tabular-nums;
-}
-
 /* ------------------------------------------------------------------ */
 /* Etat de la collecte : un carre de couleur, comme un symbole de carte */
 /* ------------------------------------------------------------------ */
@@ -518,7 +509,6 @@ table.liaisons td{ padding:var(--s-1) var(--s-2) var(--s-1) 0; border:0;
 /* ------------------------------------------------------------------ */
 @media (max-width: 640px){
   .block-container{ padding-top:calc(60px + var(--s-4)); padding-left:var(--s-3); padding-right:var(--s-3); }
-  .lead-title{ font-size:2.125rem; }
   .page-title{ font-size:var(--t-xl); }
   h2{ font-size:var(--t-md) !important; }
   .kpi-band{ grid-template-columns:1fr; }

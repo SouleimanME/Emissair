@@ -94,18 +94,9 @@ export default {
       return reponse({ etat: "DOCUMENT_ILLISIBLE" }, 502);
     }
 
-    // DEUX PANNES DISTINCTES, ET IL FAUT LES DEUX.
-    //
-    // `uploaded` dit si le PUBLIEUR tourne encore. Le champ `etat` du corps
-    // dit si la COLLECTE est fraiche. Les deux peuvent diverger, et cette
-    // divergence n'est pas theorique : elle s'est produite pendant l'ecriture
-    // de ce Worker. La collecte etait arretee depuis 33 heures, mais un
-    // `skytrace publier-sante` lance a la main venait de deposer un document
-    // tout frais. Un Worker qui ne regarderait que `uploaded` aurait repondu
-    // 200 sur un pipeline mort.
-    //
-    // Le code HTTP doit donc porter les deux : c'est la seule information que
-    // lit un moniteur de disponibilite, et il n'ouvrira jamais le corps.
+    // Deux pannes distinctes : `uploaded` dit si le PUBLIEUR tourne, `etat` si la
+    // COLLECTE est fraiche. Le code HTTP porte les deux, car un moniteur de
+    // disponibilite n'ouvre jamais le corps.
     const publicationArretee = ageHeures > seuil;
     const collecteArretee = corps.etat !== "OK";
 

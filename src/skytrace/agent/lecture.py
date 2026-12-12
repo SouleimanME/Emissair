@@ -35,11 +35,10 @@ import pandas as pd
 
 from skytrace.agent.evals import extract_numbers
 from skytrace.agent.journal import chiffres_inconnus, nombres_des_faits
-from skytrace.agent.loop import FALLBACK_BETA, Usage
+from skytrace.agent.redaction import Redacteur
 
 #: Petit modèle : la tâche est de lire des chiffres déjà calculés.
 MODELE_PAR_DEFAUT = "claude-haiku-5-5"
-SANS_REPLI = {"claude-haiku-5-5"}
 
 #: En dessous, une série est envoyée en entier ; au-delà, résumée.
 POINTS_COMPLETS = 40
@@ -212,43 +211,27 @@ def lignes_fausses(lignes: list[str], donnees: dict[str, Any]) -> dict[int, list
     }
 
 
-def _appeler(
-    client: Any, modele: str, messages: list[dict[str, Any]], usage: Usage
-) -> tuple[list[str], str]:
-    parametres: dict[str, Any] = {
-        "model": modele,
-        "max_tokens": 2_000,
-        "system": CONSIGNE,
-        "messages": messages,
-        "output_config": {"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}},
-    }
-    if modele not in SANS_REPLI:
-        parametres |= {"betas": [FALLBACK_BETA], "fallbacks": "default"}
-    reponse = client.beta.messages.create(**parametres)
-    usage.add(reponse.usage)
-    if reponse.stop_reason == "refusal":
-        raise RuntimeError("Lecture déclinée par le modèle.")
-    texte = next(b.text for b in reponse.content if b.type == "text")
-    lignes = [
-        str(ligne).strip() for ligne in json.loads(texte).get("lignes", []) if str(ligne).strip()
-    ]
-    return lignes[:3], texte
+def _lignes(document: dict[str, Any]) -> list[str]:
+    lignes = (str(ligne).strip() for ligne in document.get("lignes", []))
+    return [ligne for ligne in lignes if ligne][:3]
 
 
 def expliquer(
     donnees: dict[str, Any], *, client: Any = None, model: str | None = None
 ) -> dict[str, Any]:
     """Trois lignes vérifiées sur un graphique. Deux appels au plus."""
-    if client is None:
-        import anthropic
-
-        client = anthropic.Anthropic()
-    modele = model or os.environ.get("SKYTRACE_LECTURE_MODEL", MODELE_PAR_DEFAUT)
-    usage = Usage()
+    redacteur = Redacteur(
+        modele=model or os.environ.get("SKYTRACE_LECTURE_MODEL", MODELE_PAR_DEFAUT),
+        consigne=CONSIGNE,
+        schema=SCHEMA,
+        max_tokens=2_000,
+        client=client,
+    )
     messages: list[dict[str, Any]] = [
         {"role": "user", "content": json.dumps(donnees, ensure_ascii=False, default=str)}
     ]
-    lignes, brut = _appeler(client, modele, messages, usage)
+    document, brut = redacteur.demander(messages)
+    lignes = _lignes(document)
     fautes = lignes_fausses(lignes, donnees)
     tentatives = 1
     if fautes:
@@ -265,7 +248,7 @@ def expliquer(
                 + "\nRends les trois phrases corrigées, sans eux.",
             },
         ]
-        lignes, _ = _appeler(client, modele, messages, usage)
+        lignes = _lignes(redacteur.demander(messages)[0])
         fautes = lignes_fausses(lignes, donnees)
         tentatives = 2
 
@@ -279,6 +262,6 @@ def expliquer(
             len(s.get("points", [])) or s.get("resume", {}).get("points", 0)
             for s in donnees["series"]
         ),
-        "modele": modele,
-        "cout_usd": usage.cost_usd(modele),
+        "modele": redacteur.modele,
+        "cout_usd": redacteur.cout_usd,
     }

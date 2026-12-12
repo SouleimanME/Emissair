@@ -8,7 +8,7 @@ import pytest
 import respx
 
 from skytrace.ingestion.reference import AIRPORTS_URL, ingest_airports
-from skytrace.ingestion.states import ingest_states, partition_path, write_snapshot
+from skytrace.ingestion.states import ingest_states, partition_key
 from skytrace.opensky.client import BASE_URL, OpenSkyClient, StatesSnapshot
 
 STATES_URL = f"{BASE_URL}/states/all"
@@ -26,47 +26,39 @@ AIRPORTS_CSV = (
 )
 
 
-class TestPartitionPath:
-    def test_layout_is_hive_compatible(self, tmp_path):
-        # 2026-08-17 14:00:00 UTC
-        path = partition_path(tmp_path, 1786968000)
-        assert path.parent.parent.name.startswith("ingest_date=")
-        assert path.parent.name.startswith("ingest_hour=")
-        assert path.name == "states_1786968000.parquet"
-
-    def test_same_timestamp_always_maps_to_the_same_file(self, tmp_path):
-        # C'est ce qui rend l'ingestion rejouable : relancer un snapshot
-        # deja collecte ecrase le fichier au lieu d'en creer un second.
-        assert partition_path(tmp_path, 1786968000) == partition_path(tmp_path, 1786968000)
-
-
-class TestWriteSnapshot:
-    def test_writes_a_readable_parquet_file(self, tmp_path, state_vector):
-        snapshot = StatesSnapshot(
-            snapshot_ts=1786968000, region="france", vectors=[state_vector], credits_spent=3
+class TestPartitionKey:
+    def test_layout_is_hive_compatible(self):
+        # 2026-08-17 12:00:00 UTC
+        assert partition_key(1786968000) == (
+            "opensky_states/ingest_date=2026-08-17/ingest_hour=12/states_1786968000.parquet"
         )
-        result = write_snapshot(snapshot, tmp_path)
 
+
+class _Client:
+    """Un client OpenSky qui rend toujours le meme releve."""
+
+    def __init__(self, vectors):
+        self.snapshot = StatesSnapshot(
+            snapshot_ts=1786968000, region="france", vectors=vectors, credits_spent=3
+        )
+
+    def get_states(self):
+        return self.snapshot
+
+
+class TestCeQuiEstEcrit:
+    def test_writes_a_readable_parquet_file(self, settings, state_vector):
+        result = ingest_states(settings, client=_Client([state_vector]))
         assert result.rows == 1
-        assert result.path.exists()
+        assert pq.read_table(result.path).to_pylist()[0]["icao24"] == "3944ef"
 
-        table = pq.read_table(result.path)
-        assert table.num_rows == 1
-        assert table.to_pylist()[0]["icao24"] == "3944ef"
-
-    def test_uses_zstd_compression(self, tmp_path, state_vector):
-        snapshot = StatesSnapshot(
-            snapshot_ts=1786968000, region="france", vectors=[state_vector], credits_spent=3
-        )
-        result = write_snapshot(snapshot, tmp_path)
+    def test_uses_zstd_compression(self, settings, state_vector):
+        result = ingest_states(settings, client=_Client([state_vector]))
         metadata = pq.ParquetFile(result.path).metadata
         assert metadata.row_group(0).column(0).compression == "ZSTD"
 
-    def test_an_empty_snapshot_still_produces_a_file(self, tmp_path):
-        snapshot = StatesSnapshot(
-            snapshot_ts=1786968000, region="france", vectors=[], credits_spent=3
-        )
-        result = write_snapshot(snapshot, tmp_path)
+    def test_an_empty_snapshot_still_produces_a_file(self, settings):
+        result = ingest_states(settings, client=_Client([]))
         assert result.rows == 0
         assert result.path.exists()
 

@@ -77,18 +77,10 @@ TOKENS_NUIT = {
     "canevas": "#1B2C39",
 }
 
-#: Sonde de theme : un composant sans rendu qui lit, dans le navigateur, la
-#: couleur de fond REELLEMENT affichee.
-#:
-#: POURQUOI. Le lecteur choisit son theme dans le menu de Streamlit, et le
-#: serveur ne l'apprend que par `st.context.theme`, que Streamlit documente
-#: comme faux pendant un changement (issue 11920) : passer de Sombre a Clair
-#: laissait les encres de nuit sur une page claire, texte blanc sur blanc.
-#:
-#: La sonde fait deux choses. Elle pose `data-skytrace` sur la page, et la
-#: feuille de style bascule aussitot, sans attendre le serveur. Et si le
-#: serveur a rendu l'autre theme, elle lui renvoie le bon, ce qui relance le
-#: script : Plotly et deck.gl, qui ne lisent pas le CSS, suivent alors.
+#: Lit dans le navigateur le fond REELLEMENT affiche : `st.context.theme` est faux
+#: pendant un changement (issue Streamlit 11920). Elle pose `data-skytrace`, que la
+#: feuille de style suit aussitot, et previent le serveur si son theme differe,
+#: pour que Plotly et deck.gl, qui ne lisent pas le CSS, suivent aussi.
 SONDE_THEME_JS = client.lire("sonde_theme.js")
 
 

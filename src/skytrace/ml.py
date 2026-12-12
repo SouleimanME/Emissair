@@ -42,24 +42,9 @@ import pandas as pd
 #: est de l'aviation generale ou d'affaires.
 COMMERCIAL = ("Airbus", "Boeing", "Embraer", "Bombardier", "ATR")
 
-#: Nombre minimal de releves pour qu'un appareil soit classe.
-#:
-#: Ce plancher etait a trois, au motif qu'une mediane sur moins de trois
-#: points n'est pas une mediane. Le raisonnement etait juste, la conclusion
-#: mauvaise : il ecartait 43 % de la flotte - 32 581 appareils vus une ou
-#: deux fois - pour proteger sept dixiemes de point sur une majorite deja
-#: a 0.94.
-#:
-#: Mesure, a decoupage identique : entraine sur tout plutot que sur le seul
-#: sous-ensemble bien observe, le modele passe de 0.635 a 0.781 sur les
-#: appareils vus une fois, de 0.743 a 0.815 sur ceux vus deux fois, et ne
-#: cede que 0.942 -> 0.935 sur les autres. En appareils correctement
-#: classes sur la flotte reelle : 40 451 -> 66 042.
-#:
-#: Le refus n'etait donc pas de la prudence, c'etait de l'abstention. Un
-#: appareil peu vu est desormais classe ET signale comme tel, sa fiabilite
-#: reelle etant portee par `ModelCard.scores_by_observations`. Dire "je ne
-#: sais pas bien" informe ; ne rien dire n'informe pas.
+#: Nombre minimal de releves pour classer un appareil. Un seul : exiger trois
+#: ecartait 43 % de la flotte pour 0,7 point sur le reste. Un appareil peu vu est
+#: classe ET signale (`ModelCard.scores_by_observations`).
 MIN_OBSERVATIONS = 1
 
 #: Cohortes de fiabilite, par nombre de releves. Un score global masque un
@@ -110,11 +95,15 @@ FEATURES = (
 
 ROTORCRAFT_RE = "|".join(ROTORCRAFT_PATTERNS)
 
-# Les valeurs interpolees ici sont des CONSTANTES du module - la liste des
-# constructeurs, l'expression des voilures tournantes, le plancher
-# d'observation. Aucune entree exterieure n'y parvient, et un identifiant
-# SQL ne peut de toute facon pas etre lie comme un parametre.
-DATASET_SQL = f"""
+
+def _vols_par_appareil(filtre: str = "") -> str:
+    """Les statistiques de vol d'un appareil : les MEMES a l'entrainement et a l'usage.
+
+    Seules des CONSTANTES du module sont interpolees, ici comme dans les
+    requetes ci-dessous. Les adresses OACI, qui viennent de l'exterieur, sont
+    LIEES (voir `predict_aircraft`).
+    """
+    return f"""
     with vol as (
         select
             p.aircraft_icao24,
@@ -128,10 +117,13 @@ DATASET_SQL = f"""
             count(distinct p.callsign)                  as indicatifs_distincts
         from marts.fct_aircraft_positions p
         -- Les positions perimees decriraient un vol qui n'a pas eu lieu.
-        where not p.is_position_stale
+        where not p.is_position_stale {filtre}
         group by 1
         having count(*) >= {MIN_OBSERVATIONS}
-    )
+    )"""  # noqa: S608
+
+
+DATASET_SQL = f"""{_vols_par_appareil()}
     select
         vol.*,
         a.manufacturer_group,
@@ -200,15 +192,9 @@ def split_by_aircraft(
     )
 
 
-#: Variable de la ligne de base. Ce choix a ete MESURE, pas suppose, et la
-#: mesure a corrige une premiere intuition : un seuil sur l'altitude mediane
-#: plafonne a 0,828, un seuil sur la vitesse maximale atteint 0,892. Six
-#: points d'ecart pour la meme regle d'une ligne, simplement en regardant la
-#: bonne colonne.
-#:
-#: La consequence porte sur ce qu'on a le droit d'attribuer au modele. Compare
-#: a la premiere reference, il gagnait dix points ; compare a la bonne, il en
-#: gagne trois et demi. C'est le second chiffre qui est honnete.
+#: Variable de la ligne de base, choisie par la mesure : un seuil sur la vitesse
+#: maximale atteint 0,892, contre 0,828 sur l'altitude mediane. Le modele ne gagne
+#: que trois points et demi sur elle, et c'est ce chiffre qui est honnete.
 BASELINE_FEATURE = "vitesse_max_kt"
 
 
@@ -279,20 +265,9 @@ def evaluate(reel: np.ndarray, predit: np.ndarray) -> dict[str, float]:
     }
 
 
-#: Reglages du modele. HistGradientBoosting est retenu pour deux raisons
-#: concretes, pas par mode : il traite les valeurs manquantes nativement - un
-#: appareil sans taux vertical recoit quand meme une prediction, ce qui compte
-#: au moment de scorer - et il fait jeu egal avec une foret aleatoire (0,9329
-#: contre 0,9324) sans imputation a maintenir.
-#: Une recherche aleatoire sur 40 configurations - taux d'apprentissage,
-#: profondeur, regularisation, echantillonnage - n'a RIEN gagne : -0,0002 sur
-#: le test, soit du bruit. Le modele n'est pas limite par ses reglages, il
-#: l'est par ses variables et par la qualite de son etiquette. Les deux gains
-#: reels sont venus de la : +0,013 en ajoutant les indicatifs distincts,
-#: +0,004 en corrigeant l'etiquette des voilures tournantes.
-#:
-#: On garde donc des reglages simples et lisibles plutot qu'un jeu de
-#: parametres optimises a la troisieme decimale sur un seul decoupage.
+#: HistGradientBoosting accepte les valeurs manquantes et fait jeu egal avec une
+#: foret aleatoire. Une recherche sur 40 configurations n'a rien gagne : les gains
+#: sont venus des variables et de l'etiquette, d'ou des reglages simples.
 MODEL_PARAMS = {
     "max_iter": 300,
     "learning_rate": 0.08,
@@ -487,35 +462,18 @@ def list_versions(settings=None) -> list[str]:
     )
 
 
-#: Statistiques de vol d'appareils DESIGNES, pour les scorer a la demande.
-#: Meme calcul que le jeu d'entrainement - il doit le rester, sans quoi le
-#: modele verrait a l'usage des variables construites autrement qu'a
-#: l'entrainement.
-# Meme situation que `DATASET_SQL` : seules des constantes du module sont
-# interpolees. Les adresses OACI, elles, sont LIEES dans `predict_aircraft`.
-PREDICT_SQL = f"""
-    with vol as (
-        select
-            p.aircraft_icao24,
-            median(p.barometric_altitude_ft)            as altitude_mediane_ft,
-            max(p.barometric_altitude_ft)               as altitude_max_ft,
-            median(p.ground_speed_kt)                   as vitesse_mediane_kt,
-            max(p.ground_speed_kt)                      as vitesse_max_kt,
-            median(abs(p.vertical_rate_ms))             as taux_vertical_median_ms,
-            avg(case when p.is_on_ground then 1.0 else 0.0 end) as part_au_sol,
-            count(*)                                    as observations,
-            count(distinct p.callsign)                  as indicatifs_distincts
-        from marts.fct_aircraft_positions p
-        where not p.is_position_stale
-          and p.aircraft_icao24 in ({{adresses}})
-        group by 1
-        having count(*) >= {MIN_OBSERVATIONS}
-    )
+_APPAREILS_SQL = """
     select vol.*, a.manufacturer_group, a.registration, a.model,
            a.most_frequent_callsign
     from vol
     left join marts.dim_aircraft a using (aircraft_icao24)
-"""  # noqa: S608
+"""
+#: Des appareils DESIGNES, pour les scorer a la demande.
+PREDICT_SQL = _vols_par_appareil("and p.aircraft_icao24 in ({adresses})") + _APPAREILS_SQL
+#: Tous les appareils assez observes, etiquetes ou non. Le scoring couvre les
+#: DEUX : sur ceux dont on connait le constructeur, la prediction sert de
+#: controle permanent ; sur les autres, elle comble le trou.
+SCORE_SQL = _vols_par_appareil() + _APPAREILS_SQL
 
 
 def _est_adresse_oaci(valeur: str) -> bool:
@@ -529,18 +487,8 @@ def predict_aircraft(connection, modele, icao24: list[str]) -> pd.DataFrame:
     Renvoie la classe predite ET sa probabilite. Une prediction sans son
     degre de certitude invite a la prendre pour un fait.
     """
-    # DEUX PROTECTIONS, ET ELLES NE FONT PAS DOUBLON.
-    #
-    # Ces adresses viennent de la ligne de commande, donc de l'exterieur. La
-    # version precedente les inserait telles quelles dans la requete par
-    # interpolation de chaine : une valeur contenant une apostrophe cassait
-    # la requete, et une valeur choisie pouvait en changer le sens.
-    #
-    # Le FILTRE ecarte ce qui n'est pas une adresse OACI - six caracteres
-    # hexadecimaux, rien d'autre - et rend donc l'erreur de frappe visible
-    # plutot que silencieuse. La LIAISON garantit que le contenu reste une
-    # valeur et ne devienne jamais de la syntaxe, quoi qu'il traverse le
-    # filtre un jour.
+    # Ces adresses viennent de l'exterieur. Le filtre rend une faute de frappe
+    # visible ; la liaison garantit qu'une valeur ne devient jamais du SQL.
     valides = [a.lower() for a in icao24 if a and _est_adresse_oaci(a)]
     if not valides:
         return pd.DataFrame()
@@ -553,15 +501,6 @@ def predict_aircraft(connection, modele, icao24: list[str]) -> pd.DataFrame:
         probabilite_commercial=proba,
         classe_predite=np.where(proba >= 0.5, "transport commercial", "aviation generale"),
     )
-
-
-#: Tous les appareils assez observes, etiquetes ou non. Le scoring couvre les
-#: DEUX : sur ceux dont on connait le constructeur, la prediction sert de
-#: controle permanent - on peut comparer a la verite ; sur les autres, elle
-#: comble le trou.
-SCORE_SQL = PREDICT_SQL.replace("and p.aircraft_icao24 in ({adresses})", "").replace(
-    "PREDICT", "SCORE"
-)
 
 
 def reliability_for(card: ModelCard, observations) -> pd.Series:

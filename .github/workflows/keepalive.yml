@@ -1,38 +1,16 @@
 name: Maintien en eveil
 
-# Streamlit Community Cloud arrete le conteneur d'une application restee sans
-# visiteur : le lien du portfolio affiche alors une page "Zzzz" au lieu du
-# tableau de bord. Ce workflow ouvre la page dans un vrai navigateur, ce qui
-# compte comme une visite, et clique le bouton de reveil si besoin.
+# Streamlit arrete une application sans visiteur. Ce workflow ouvre la page dans
+# un vrai navigateur et clique le bouton de reveil si besoin. Un `curl` ne compte
+# pas : le proxy repond 200 a tout sans toucher au conteneur endormi.
 #
-# Un `curl` ne suffirait pas : quand l'application dort, le proxy de Streamlit
-# repond 200 a toutes les URL sans jamais toucher au conteneur. Seule une
-# session websocket - donc un navigateur - est comptee.
-#
-# Deliberement peu frequent. L'offre gratuite est faite pour des applications
-# peu visitees ; la maintenir eveillee va contre cet esprit, et battre a la
-# minute serait du gaspillage pour un gain nul. Quatre visites par jour
-# suffisent a empecher la veille, et bornent a six heures la duree pendant
-# laquelle l'application resterait endormie si elle l'etait quand meme.
-#
-# Ce workflow est SEPARE de la collecte a dessein : son echec est cosmetique
-# et ne doit jamais faire passer au rouge le workflow qui porte les donnees.
-#
-# Activation : definir la variable de depot SKYTRACE_APP_URL
-# (Settings -> Secrets and variables -> Actions -> Variables) avec l'adresse
-# publique du tableau de bord. Sans elle, le workflow ne fait rien : un depot
-# forke ne doit pas aller visiter l'application de quelqu'un d'autre.
+# Activation : definir la variable de depot SKYTRACE_APP_URL (Settings -> Secrets
+# and variables -> Actions -> Variables). Sans elle, rien : un depot forke ne doit
+# pas visiter l'application d'un autre.
 
 on:
   schedule:
-    # Toutes les huit heures, decale des heures rondes ou la contention est
-    # maximale (meme raison que pour la collecte).
-    #
-    # Streamlit endort une application inactive au bout d'une douzaine
-    # d'heures : trois passages par jour laissent une marge confortable, et
-    # un de moins qu'avant. Ce workflow pilote un navigateur vers un site
-    # tiers, c'est le plus voyant des trois - raison de plus pour ne pas le
-    # faire tourner plus souvent que necessaire.
+    # Streamlit endort l'application au bout d'une douzaine d'heures.
     - cron: "23 3,11,19 * * *"
   workflow_dispatch: {}
 

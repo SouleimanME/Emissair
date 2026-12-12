@@ -56,14 +56,8 @@ jobs:
         run: ruff format --check .
 
       - name: Convention des messages de commit
-        # PORTEE VOLONTAIREMENT LIMITEE AUX NOUVEAUX COMMITS. L'historique
-        # porte trois ecarts anterieurs a cette regle - un accent isole, un
-        # sujet trop long, le commit initial sans prefixe. Les corriger
-        # imposerait de reecrire l'historique et de forcer un push, pour un
-        # benefice cosmetique : on prend la regle a partir de maintenant.
-        #
-        # Une seule version de Python suffit : la verification ne depend pas
-        # de l'interpreteur.
+        # Les nouveaux commits seulement : trois sujets anterieurs a la regle ne
+        # la respectent pas. Une version de Python suffit.
         if: matrix.python-version == '3.12'
         run: |
           plage="HEAD~1..HEAD"
@@ -71,40 +65,14 @@ jobs:
           python scripts/verifier_commits.py $plage
 
       - name: Vulnerabilites connues des dependances
-        # SUR LA SEULE VERSION DEPLOYEE, ET C'EST DELIBERE.
-        #
-        # Cette etape tournait sur les trois versions de la matrice. Elle a
-        # echoue sur 3.11 : la resolution des dependances y differe, et des
-        # versions plus anciennes - donc porteuses d'avis - y sont retenues.
-        #
-        # Or 3.11 ne tourne NULLE PART. Tous les workflows de production -
-        # collecte, veille, reentrainement, maintien en eveil - sont sur 3.12.
-        # La matrice existe pour verifier que le CODE fonctionne sur trois
-        # versions, pas pour certifier trois jeux de dependances dont deux ne
-        # seront jamais installes.
-        #
-        # Auditer une combinaison qui n'est jamais deployee produit une alerte
-        # que personne ne peut traiter : ni exploitable, ni corrigeable sans
-        # renoncer au support de 3.11. C'est le genre d'alarme qui apprend a
-        # ignorer les suivantes.
-        #
-        # CE QUE CELA NE COUVRE PLUS : une installation manuelle sur 3.11
-        # pourrait recuperer des dependances vulnerables. Le projet
-        # fonctionne, mais son jeu de dependances n'y est pas audite.
+        # Sur la seule version deployee : les autres servent a verifier le code, et
+        # une alerte sur des dependances jamais installees serait sans objet.
         if: matrix.python-version == '3.12'
-        # POURQUOI UN CONTROLE ET NON UN AUDIT PONCTUEL. Un audit ne protege
-        # que le jour ou il est fait. Cette etape le rejoue a chaque commit :
-        # une faille publiee demain sur une dependance fera rougir la CI, sans
-        # que personne n'ait a y penser.
+        # A chaque commit : une faille publiee demain fera rougir la CI.
         #
-        # LES QUATRE EXCEPTIONS. `sqlparse` 0.5.5 porte quatre avis, tous des
-        # denis de service sur du SQL FOURNI PAR UN ATTAQUANT. Ici sqlparse ne
-        # lit que les modeles dbt du depot : qui pourrait lui soumettre du SQL
-        # controlerait deja le code source, auquel cas la faille est le moindre
-        # souci. La version corrigee (0.6.0) exige dbt-core >= 1.12, que
-        # `dagster-dbt` interdit encore (<1.12) - y compris dans sa derniere
-        # version. L'exception tombera d'elle-meme quand dagster-dbt suivra,
-        # et l'etape le signalera puisque l'avis deviendra inconnu.
+        # Les quatre exceptions sont des denis de service de `sqlparse` 0.5.5 sur du
+        # SQL fourni par un attaquant ; ici il ne lit que les modeles du depot. La
+        # version corrigee exige dbt-core >= 1.12, que `dagster-dbt` interdit encore.
         run: |
           pip-audit --progress-spinner off             --ignore-vuln PYSEC-2026-3696             --ignore-vuln PYSEC-2026-3697             --ignore-vuln PYSEC-2026-3698             --ignore-vuln PYSEC-2026-3699
 
@@ -151,21 +119,10 @@ jobs:
         run: skytrace dbt build --full-refresh
 
       - name: Migration - le code neuf sur un entrepot ancien
-        # CE QUE CETTE ETAPE ATTRAPE, ET QUE LES DEUX PRECEDENTES LAISSENT
-        # PASSER. Les etapes ci-dessus rejouent `dbt build` deux fois avec le
-        # MEME code : c'est de l'idempotence, et c'est necessaire. Ce n'est
-        # pas ce qui casse en production.
-        #
-        # Ce qui casse, c'est un entrepot bati avec les ANCIENS modeles puis
-        # du dbt NEUF par-dessus - la sequence que vit tout deploiement. Une
-        # colonne ajoutee a un modele incremental n'est pas retro-remplie :
-        # `append_new_columns` l'ajoute a la table mais laisse l'historique a
-        # NULL. Un test `not_null` echoue alors sur tout le passe, le build
-        # s'arrete, et l'aval est ignore - dimensions comprises. C'est arrive.
-        #
-        # On rejoue donc la migration : on construit avec les modeles du
-        # commit precedent, puis on lance ceux d'aujourd'hui sur le meme
-        # entrepot. Aucun modele ignore n'est tolere.
+        # La sequence de tout deploiement : un entrepot bati avec les ANCIENS
+        # modeles, puis le dbt d'aujourd'hui par-dessus. Une colonne ajoutee a un
+        # modele incremental y laisse l'historique a NULL, un test `not_null` echoue
+        # et l'aval est ignore. Aucun modele ignore n'est tolere.
         run: |
           set -euo pipefail
 

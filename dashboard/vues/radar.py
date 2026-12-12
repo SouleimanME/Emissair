@@ -20,9 +20,9 @@ from socle.cadre import choix_obligatoire, section
 from socle.entrepot import load
 from socle.graphes import graphique, style_fig
 from socle.reglages import SETTINGS
-from socle.texte import phase_label
+from socle.texte import nombre, phase_label
 from socle.theme import couleurs_phases, is_handheld, jetons, rgb_phases
-from vues.fiche import render_aircraft_card
+from vues.fiche import AVION_SQL, premier_appareil, render_aircraft_card
 from vues.filtres import active_filters, apply_filters, noms_de_compagnies, render_filters
 from vues.fond import (
     AIRCRAFT_ICON_ATLAS,
@@ -96,15 +96,7 @@ def avion_choisi(cle_carte: str, positions: pd.DataFrame) -> dict | None:
 
     icao = etat.get("avion_choisi")
     ligne = positions.loc[positions["aircraft_icao24"] == icao] if icao else positions.iloc[0:0]
-    if ligne.empty:
-        return None
-    # Une colonne vide devient NaN en sortie de pandas, et NaN est "vrai" au
-    # sens booleen : sans cette normalisation, `airline or operator` rendrait
-    # le NaN et la fiche afficherait "nan" comme nom de compagnie.
-    return {
-        cle: None if isinstance(val, float) and pd.isna(val) else val
-        for cle, val in ligne.iloc[0].to_dict().items()
-    }
+    return premier_appareil(ligne)
 
 
 #: Les deux sources de la carte. Le reste de la page lit toujours l'entrepot.
@@ -169,19 +161,11 @@ def positions_en_direct() -> tuple[pd.DataFrame | None, live.Direct]:
 
 #: La jointure avec la dimension aéronef apporte le constructeur et la
 #: compagnie, qui servent de filtres sur la carte.
-REQUETE_DERNIER_RELEVE = """
-    select
-        p.latitude, p.longitude, p.callsign, p.origin_country, p.heading_deg,
-        p.barometric_altitude_ft, p.ground_speed_kt, p.flight_phase,
-        p.aircraft_icao24, p.snapshot_at, p.emergency_kind,
-        coalesce(a.manufacturer_group, 'Inconnu') as manufacturer_group,
-        a.airline_name, a.registration, a.aircraft_type, a.manufacturer,
-        a.model, a.operator, a.built_year, a.airline_country, a.airline_source
-    from marts.fct_aircraft_positions p
-    left join marts.dim_aircraft a using (aircraft_icao24)
+_AU_DERNIER_RELEVE = """
     where p.snapshot_at = (select max(snapshot_at) from marts.fct_aircraft_positions)
       and not p.is_position_stale
 """
+REQUETE_DERNIER_RELEVE = AVION_SQL + _AU_DERNIER_RELEVE
 
 REQUETE_ECARTEES = """
     select count(*) as n
@@ -235,7 +219,7 @@ def _donnees_du_calque(latest: pd.DataFrame) -> pd.DataFrame:
             "flight_phase": latest["flight_phase"].map(phase_label),
             "aircraft_icao24": latest["aircraft_icao24"],
             "altitude_txt": latest["barometric_altitude_ft"].map(
-                lambda v: "-" if pd.isna(v) else f"{v:,.0f} ft".replace(",", " ")
+                lambda v: "-" if pd.isna(v) else f"{nombre(v)} ft"
             ),
             "vitesse_txt": latest["ground_speed_kt"].map(
                 lambda v: "-" if pd.isna(v) else f"{v:.0f} kt"
@@ -330,12 +314,12 @@ def _render_legende(n: int, ecartees: int, direct: live.Direct | None, handheld:
     """Ce que la carte montre, ce qu'elle écarte, et pourquoi elle a des vides."""
     if direct is not None:
         compte = (
-            f"{n:,}".replace(",", " ") + " aéronefs en ce moment, lus chez OpenSky à "
+            f"{nombre(n)} aéronefs en ce moment, lus chez OpenSky à "
             f"{direct.lu_le:%H h %M} UTC, mis à jour toutes les "
             f"{-(-live.intervalle_s(SETTINGS) // 60)} minutes environ. "
         )
     else:
-        compte = f"{n:,} aéronefs du dernier relevé. ".replace(",", " ")
+        compte = f"{nombre(n)} aéronefs du dernier relevé. "
     if ecartees:
         compte += f"{ecartees} position(s) écartée(s), transmises il y a plus de cinq minutes. "
     biais = (
@@ -441,7 +425,7 @@ def _render_phases(latest_all: pd.DataFrame, latest: pd.DataFrame) -> None:
         color_discrete_map=couleurs_phases(),
         labels={"aeronefs": "", "libelle": ""},
         text=[
-            f"{n:,}".replace(",", " ") + f"  ({100 * p:.0f} %)"
+            f"{nombre(n)}  ({100 * p:.0f} %)"
             for n, p in zip(phases["aeronefs"], phases["part"], strict=True)
         ],
     )
@@ -470,7 +454,7 @@ def _render_phases(latest_all: pd.DataFrame, latest: pd.DataFrame) -> None:
 
     st.metric(
         "Altitude médiane",
-        f"{latest['barometric_altitude_ft'].median():,.0f} ft".replace(",", " "),
+        f"{nombre(latest['barometric_altitude_ft'].median())} ft",
     )
     st.metric("Vitesse médiane", f"{latest['ground_speed_kt'].median():.0f} kt")
 

@@ -37,9 +37,10 @@ from typing import TYPE_CHECKING, Any
 import pandas as pd
 
 from skytrace.agent.evals import extract_numbers
-from skytrace.agent.loop import FALLBACK_BETA, Usage
+from skytrace.agent.redaction import Redacteur
 from skytrace.edition import jour_lisible
 from skytrace.logging_conf import get_logger
+from skytrace.storage import ecrire_json, fichiers, lire_json
 
 if TYPE_CHECKING:
     from skytrace.agent.sql import Sandbox
@@ -66,9 +67,6 @@ RELEVES_MIN = 8
 #: plus fort écrirait mieux, il ne serait pas plus juste : la justesse est
 #: garantie par la vérification. Réglable par SKYTRACE_JOURNAL_MODEL.
 MODELE_PAR_DEFAUT = "claude-haiku-5-5"
-
-#: Modèles sans repli côté serveur : le paramètre `fallbacks` y est refusé.
-SANS_REPLI = {"claude-haiku-5-5"}
 
 #: Jours rattrapés au plus d'un coup : borne le coût d'un premier passage.
 RATTRAPAGE_MAX = 14
@@ -515,29 +513,6 @@ def _message_faits(faits: dict[str, dict[str, Any]], jour: date) -> str:
     )
 
 
-def _appeler(
-    client: Any, modele: str, messages: list[dict[str, Any]], usage: Usage
-) -> tuple[dict, str]:
-    parametres: dict[str, Any] = {
-        "model": modele,
-        "max_tokens": 8_000,
-        "system": CONSIGNE,
-        "messages": messages,
-        # Rédiger sur des faits fournis demande peu de raisonnement.
-        "output_config": {"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}},
-    }
-    if modele not in SANS_REPLI:
-        parametres |= {"betas": [FALLBACK_BETA], "fallbacks": "default"}
-    reponse = client.beta.messages.create(**parametres)
-    usage.add(reponse.usage)
-    if reponse.stop_reason == "refusal":
-        raise RuntimeError("Rédaction du journal déclinée par le modèle.")
-    if reponse.stop_reason == "max_tokens":
-        raise RuntimeError("Rédaction du journal tronquée (max_tokens).")
-    texte = next(b.text for b in reponse.content if b.type == "text")
-    return json.loads(texte), texte
-
-
 def _correction(controle: Controle) -> str:
     lignes = [
         f"- {ou} : {', '.join(f'{v:g}' for v in nombres)}"
@@ -559,15 +534,16 @@ def rediger(
     maintenant: datetime | None = None,
 ) -> dict[str, Any]:
     """Rédige et vérifie l'édition d'une journée. Deux appels au plus. Rend l'édition."""
-    if client is None:
-        import anthropic
-
-        client = anthropic.Anthropic()
-    modele = model or os.environ.get("SKYTRACE_JOURNAL_MODEL", MODELE_PAR_DEFAUT)
-    usage = Usage()
+    redacteur = Redacteur(
+        modele=model or os.environ.get("SKYTRACE_JOURNAL_MODEL", MODELE_PAR_DEFAUT),
+        consigne=CONSIGNE,
+        schema=SCHEMA,
+        max_tokens=8_000,
+        client=client,
+    )
 
     messages: list[dict[str, Any]] = [{"role": "user", "content": _message_faits(faits, jour)}]
-    redaction, brut = _appeler(client, modele, messages, usage)
+    redaction, brut = redacteur.demander(messages)
     controle = verifier(redaction, faits, jour)
     tentatives = 1
     if not controle.conforme:
@@ -576,7 +552,7 @@ def rediger(
             {"role": "assistant", "content": brut},
             {"role": "user", "content": _correction(controle)},
         ]
-        redaction, _ = _appeler(client, modele, messages, usage)
+        redaction, _ = redacteur.demander(messages)
         controle = verifier(redaction, faits, jour)
         tentatives = 2
 
@@ -616,8 +592,8 @@ def rediger(
             "titre_remplace": "titre" in controle.erreurs,
             "chapeau_retire": "chapeau" in controle.erreurs,
         },
-        "modele": modele,
-        "cout_usd": usage.cost_usd(modele),
+        "modele": redacteur.modele,
+        "cout_usd": redacteur.cout_usd,
         "redige_le": (maintenant or datetime.now(UTC)).isoformat(timespec="seconds"),
     }
 
@@ -630,30 +606,12 @@ def cle(jour: date) -> str:
 
 
 def jours_publies(settings: Settings) -> set[date]:
-    from pyarrow.fs import FileSelector, FileType
-
-    from skytrace.warehouse.service import _stockage
-
-    fs, racine = _stockage(settings)
-    selecteur = FileSelector(f"{racine}/{PREFIXE}", allow_not_found=True)
-    jours = set()
-    for info in fs.get_file_info(selecteur):
-        relatif = info.path[len(racine) :].lstrip("/")
-        if info.type == FileType.File and (m := _CLE.fullmatch(relatif)):
-            jours.add(date.fromisoformat(m.group(1)))
-    return jours
+    cles = (f"{PREFIXE}/{info.base_name}" for info in fichiers(PREFIXE, settings))
+    return {date.fromisoformat(m[1]) for une_cle in cles if (m := _CLE.fullmatch(une_cle))}
 
 
 def ecrire(settings: Settings, edition: dict[str, Any]) -> str:
-    from skytrace.warehouse.service import _stockage
-
-    fs, racine = _stockage(settings)
-    fs.create_dir(f"{racine}/{PREFIXE}", recursive=True)
-    chemin = f"{racine}/{cle(date.fromisoformat(edition['jour']))}"
-    corps = json.dumps(edition, ensure_ascii=False, indent=1).encode("utf-8")
-    with fs.open_output_stream(chemin, metadata={"Content-Type": "application/json"}) as sortie:
-        sortie.write(corps)
-    return chemin
+    return ecrire_json(cle(date.fromisoformat(edition["jour"])), edition, settings).uri
 
 
 def lire_editions(settings: Settings) -> list[dict[str, Any]]:
@@ -662,14 +620,10 @@ def lire_editions(settings: Settings) -> list[dict[str, Any]]:
     Une édition illisible est ignorée et signalée : elle ne doit pas priver
     la démo de toutes les autres.
     """
-    from skytrace.warehouse.service import _stockage
-
-    fs, racine = _stockage(settings)
     editions = []
     for jour in sorted(jours_publies(settings)):
         try:
-            with fs.open_input_stream(f"{racine}/{cle(jour)}") as flux:
-                edition = json.loads(flux.read())
+            edition = lire_json(cle(jour), settings) or {}
             if edition.get("jour") != jour.isoformat():
                 raise ValueError("date de l'édition différente de sa clé")
             editions.append(edition)

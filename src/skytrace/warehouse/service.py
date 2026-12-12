@@ -35,6 +35,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import tempfile
 import threading
 import time
@@ -44,10 +45,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from skytrace.logging_conf import get_logger
+from skytrace.storage import ecrire_flux, ecrire_json, fichiers, lire_json, stockage
 
 if TYPE_CHECKING:
-    from pyarrow.fs import FileSystem
-
     from skytrace.config import Settings
 
 logger = get_logger(__name__)
@@ -248,19 +248,6 @@ def empreinte(chemin: Path) -> str:
     return sha.hexdigest()
 
 
-def _stockage(settings: Settings) -> tuple[FileSystem, str]:
-    """Systeme de fichiers et racine : le bucket R2, ou le dossier de donnees local."""
-    if settings.uses_r2:
-        from skytrace.storage import _s3_filesystem
-
-        return _s3_filesystem(settings), settings.r2_bucket or ""
-    from pyarrow.fs import LocalFileSystem
-
-    racine = settings.resolved_data_dir
-    (racine / PREFIXE).mkdir(parents=True, exist_ok=True)
-    return LocalFileSystem(), racine.as_posix()
-
-
 def publier(
     settings: Settings,
     source: Path | None = None,
@@ -270,15 +257,12 @@ def publier(
 ) -> dict:
     """Construit, televerse puis designe le nouvel entrepot de service. Rend le manifeste."""
     source = source or settings.resolved_duckdb_path
-    fs, racine = _stockage(settings)
     horodatage = (maintenant or datetime.now(UTC)).strftime("%Y%m%dT%H%M%SZ")
     cle = f"{PREFIXE}/skytrace-{horodatage}.duckdb"
 
     with tempfile.TemporaryDirectory() as dossier:
         fichier = Path(dossier) / "service.duckdb"
-        resume = construire(
-            source, fichier, jours, _editions(settings), _passages(settings), _previsions(settings)
-        )
+        resume = construire(source, fichier, jours, *_supplements(settings))
         manifeste = {
             "cle": cle,
             "sha256": empreinte(fichier),
@@ -286,18 +270,14 @@ def publier(
             "construit_le": (maintenant or datetime.now(UTC)).isoformat(),
             **resume,
         }
-        with fichier.open("rb") as entree, fs.open_output_stream(f"{racine}/{cle}") as sortie:
-            while bloc := entree.read(_BLOC):
-                sortie.write(bloc)
+        with fichier.open("rb") as entree:
+            ecrire_flux(cle, lambda sortie: shutil.copyfileobj(entree, sortie, _BLOC), settings)
 
     # Le manifeste EN DERNIER : avant cette ligne, aucun lecteur ne connait
     # le nouveau fichier.
-    with fs.open_output_stream(
-        f"{racine}/{MANIFESTE}", metadata={"Content-Type": "application/json"}
-    ) as sortie:
-        sortie.write(json.dumps(manifeste, indent=2).encode("utf-8"))
+    ecrire_json(MANIFESTE, manifeste, settings)
 
-    _elaguer(fs, racine, garder=cle)
+    _elaguer(settings, garder=cle)
     logger.info(
         "Entrepot de service publie : %s (%.0f Mo, %d positions detaillees sur %d jours)",
         cle,
@@ -308,59 +288,39 @@ def publier(
     return manifeste
 
 
-def _editions(settings: Settings) -> list[dict]:
-    """Les editions du Journal du ciel ; aucune si l'archive est illisible.
+def _supplements(settings: Settings) -> list[list[dict]]:
+    """Editions du journal, passages de la collecte, previsions ; vide si l'archive est illisible.
 
-    Le journal est un supplement : son absence ne doit jamais empecher de
-    publier les donnees.
+    Des supplements : leur absence ne doit jamais empecher de publier les donnees.
     """
+    from skytrace import passages, prevision
     from skytrace.agent import journal
 
-    try:
-        return journal.lire_editions(settings)
-    except Exception as exc:  # noqa: BLE001 - le journal ne bloque pas la publication
-        logger.warning("Editions du journal illisibles, publiees sans elles : %s", exc)
-        return []
+    trouves = []
+    for nom, lire in (
+        ("Editions du journal", journal.lire_editions),
+        ("Passages", passages.lire),
+        ("Previsions", prevision.lire),
+    ):
+        try:
+            trouves.append(lire(settings))
+        except Exception as exc:  # noqa: BLE001 - un supplement ne bloque pas la publication
+            logger.warning("%s illisibles, publication sans : %s", nom, exc)
+            trouves.append([])
+    return trouves
 
 
-def _passages(settings: Settings) -> list[dict]:
-    """Les derniers passages de la collecte ; aucun si le journal est illisible."""
-    from skytrace import passages
-
-    try:
-        return passages.lire(settings)
-    except Exception as exc:  # noqa: BLE001 - le journal ne bloque pas la publication
-        logger.warning("Passages illisibles, publies sans eux : %s", exc)
-        return []
-
-
-def _previsions(settings: Settings) -> list[dict]:
-    """Les previsions archivees ; aucune si l'archive est illisible."""
-    from skytrace import prevision
-
-    try:
-        return prevision.lire(settings)
-    except Exception as exc:  # noqa: BLE001 - la prevision ne bloque pas la publication
-        logger.warning("Previsions illisibles, publiees sans elles : %s", exc)
-        return []
-
-
-def _elaguer(fs: FileSystem, racine: str, *, garder: str) -> None:
+def _elaguer(settings: Settings, *, garder: str) -> None:
     """Supprime les anciennes versions, sauf les VERSIONS_GARDEES plus recentes."""
-    from pyarrow.fs import FileSelector, FileType
-
-    versions = sorted(
-        info.path
-        for info in fs.get_file_info(FileSelector(f"{racine}/{PREFIXE}"))
-        if info.type == FileType.File and info.path.endswith(".duckdb")
-    )
-    a_garder = set(versions[-VERSIONS_GARDEES:]) | {f"{racine}/{garder}"}
-    for chemin in versions:
-        if chemin not in a_garder:
-            try:
-                fs.delete_file(chemin)
-            except OSError as exc:  # l'elagage ne doit jamais faire echouer la publication
-                logger.warning("Ancienne version non supprimee (%s) : %s", chemin, exc)
+    fs, racine = stockage(settings)
+    versions = sorted(i.path for i in fichiers(PREFIXE, settings) if i.path.endswith(".duckdb"))
+    for chemin in versions[:-VERSIONS_GARDEES]:
+        if chemin == f"{racine}/{garder}":
+            continue
+        try:
+            fs.delete_file(chemin)
+        except OSError as exc:  # l'elagage ne doit jamais faire echouer la publication
+            logger.warning("Ancienne version non supprimee (%s) : %s", chemin, exc)
 
 
 # ---------------------------------------------------------------------------
@@ -372,12 +332,7 @@ def lire_manifeste(settings: Settings) -> dict | None:
     Une panne de lecture LEVE : la confondre avec « rien n'est publie » faisait
     reconstruire tout l'entrepot par le site, qui n'en a pas la memoire.
     """
-    fs, racine = _stockage(settings)
-    try:
-        with fs.open_input_stream(f"{racine}/{MANIFESTE}") as flux:
-            return json.loads(flux.read())
-    except FileNotFoundError:
-        return None
+    return lire_json(MANIFESTE, settings)
 
 
 def telecharger(
@@ -413,7 +368,7 @@ def telecharger(
         except (ValueError, OSError):
             pass  # marque illisible : on retelecharge
 
-    fs, racine = _stockage(settings)
+    fs, racine = stockage(settings)
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporaire = destination.with_name(destination.name + ".telechargement")
     sha = hashlib.sha256()

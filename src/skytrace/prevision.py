@@ -65,11 +65,6 @@ HEURES_MIN = 24 * 7 * (SEMAINES_NORMALE + 2)
 OBSERVE_JOURS = 30
 
 MODELES = ("veille", "saisonniere", "boosting")
-LIBELLES = {
-    "veille": "même heure la veille",
-    "saisonniere": "normale des quatre semaines",
-    "boosting": "gradient boosting",
-}
 VARIABLES = ("horizon", "heure", "jour", "r24", "r168", "niveau", "n6", "n24")
 PARAMETRES = {
     "max_iter": 200,

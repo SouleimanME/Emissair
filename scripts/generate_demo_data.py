@@ -35,7 +35,7 @@ import pyarrow.parquet as pq
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from skytrace.config import get_settings  # noqa: E402
-from skytrace.ingestion.states import partition_path  # noqa: E402
+from skytrace.ingestion.states import partition_key  # noqa: E402
 from skytrace.opensky.schema import states_to_arrow  # noqa: E402
 
 SEED = 20260817
@@ -398,7 +398,7 @@ def main() -> int:
         vectors = [build_state_vector(rng, index, snapshot_ts) for index in range(count)]
 
         table = states_to_arrow(vectors, snapshot_ts=snapshot_ts, region=settings.region)
-        destination = partition_path(settings.states_dir, snapshot_ts)
+        destination = settings.raw_dir / partition_key(snapshot_ts)
         destination.parent.mkdir(parents=True, exist_ok=True)
         pq.write_table(table, destination, compression="zstd")
 

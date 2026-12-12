@@ -8,7 +8,7 @@ import streamlit as st
 
 import recherche
 from socle.entrepot import load
-from socle.graphes import graphique, style_fig
+from socle.graphes import barres, graphique, style_fig
 from socle.texte import virgule
 from socle.theme import jetons
 from vues.filtres import active_filters
@@ -55,32 +55,21 @@ def render_fleet_age() -> None:
     st.subheader("Âge des flottes")
 
     extremes = pd.concat([ages.head(6), ages.tail(6)]).drop_duplicates(subset="compagnie")
-    graphe = px.bar(
-        extremes.sort_values("age_moyen"),
-        x="age_moyen",
-        y="compagnie",
-        orientation="h",
-        labels={"age_moyen": "Âge moyen de la flotte (années)", "compagnie": ""},
-        text="appareils",
-    )
     # Les deux extremes racontent l'histoire : le fret vole vieux, le
     # low-cost vole neuf. Une couleur par groupe le rend lisible d'un coup.
     mediane = ages["age_moyen"].median()
-    graphe.update_traces(
-        marker={
-            "color": [
-                jetons()["warn"] if a > mediane else jetons()["ok"]
-                for a in extremes.sort_values("age_moyen")["age_moyen"]
-            ]
-        },
-        texttemplate="%{text} appareils",
-        textposition="outside",
-        textfont={"color": jetons()["muted"], "size": 10},
-        cliponaxis=False,
+    barres(
+        extremes,
+        "age_moyen",
+        "compagnie",
+        cle="age_flottes",
+        titre="Âge des flottes",
+        hauteur=430,
+        couleur=lambda ligne: "warn" if ligne["age_moyen"] > mediane else "ok",
+        legende="Âge moyen de la flotte (années)",
+        texte="appareils",
+        unite=" appareils",
     )
-    style_fig(graphe, height=430)
-    graphe.update_layout(margin={"l": 8, "r": 70, "t": 8, "b": 6})
-    graphique(graphe, "age_flottes", "Âge des flottes")
 
     plus_vieille = ages.iloc[0]
     plus_jeune = ages.iloc[-1]
@@ -147,48 +136,24 @@ def render_fleet() -> None:
                 "group by 1 order by 2 desc limit 10",
                 (choice,),
             )
-            bar = px.bar(
-                here.sort_values("aeronefs"),
-                x="aeronefs",
-                y="airline_name",
-                orientation="h",
-                labels={"aeronefs": "Aéronefs distincts", "airline_name": ""},
+            choisie = active_filters().get("airline_name")
+            barres(
+                here,
+                "aeronefs",
+                "airline_name",
+                cle="compagnies",
+                titre="Compagnies les plus présentes",
+                hauteur=360,
+                couleur=lambda ligne: (
+                    "accent" if recherche.correspond(ligne["airline_name"], choisie) else "blue"
+                ),
+                legende="Aéronefs distincts",
             )
-            selected_airline = active_filters().get("airline_name")
-            bar.update_traces(
-                marker={
-                    "color": [
-                        jetons()["accent"]
-                        if recherche.correspond(a, selected_airline)
-                        else jetons()["blue"]
-                        for a in here.sort_values("aeronefs")["airline_name"]
-                    ],
-                    "opacity": 0.9,
-                }
-            )
-            style_fig(bar, height=360)
-            graphique(bar, "compagnies", "Compagnies les plus présentes")
 
         with fleet_right:
-            # DEUX FACONS DE COMPTER, ET ELLES NE DISENT PAS LA MEME CHOSE.
-            #
-            # La premiere version comptait les CELLULES : tous les appareils
-            # observes, confondus. Elle donnait Airbus et Boeing a 19 % a eux
-            # deux, ce qui semble absurde pour un duopole - jusqu'a regarder
-            # ce qu'il y avait dans "Autre" : des Cessna, des Piper, des
-            # Beechcraft. De l'aviation generale, innombrable en cellules et
-            # surtout tres presente au-dessus des Etats-Unis.
-            #
-            # 36 726 appareils sans compagnie sont vus 2,8 fois chacun, contre
-            # 27 195 avec compagnie vus 9,2 fois : les petits appareils sont
-            # nombreux mais volent peu, les avions de ligne sont moins
-            # nombreux et volent en permanence.
-            #
-            # On compte donc les POSITIONS des appareils rattaches a une
-            # compagnie : c'est le trafic commercial, ce que l'on veut dire
-            # quand on parle de parts de marche. L'autre lecture n'est pas
-            # fausse, elle repond a une autre question - elle est donnee en
-            # legende.
+            # On compte les POSITIONS des appareils rattaches a une compagnie, donc le
+            # trafic commercial. Compter les cellules noierait Airbus et Boeing sous
+            # l'aviation generale, nombreuse mais qui vole peu ; la legende le dit.
             makers = load(
                 """
                 select
@@ -215,7 +180,7 @@ def render_fleet() -> None:
             makers["part"] = makers["positions"] / max(total, 1)
             selected_maker = active_filters().get("manufacturer_group")
 
-            barres = px.bar(
+            figure = px.bar(
                 makers.sort_values("positions"),
                 x="positions",
                 y="constructeur",
@@ -224,7 +189,7 @@ def render_fleet() -> None:
                 labels={"positions": "", "constructeur": ""},
                 text=[f"{virgule(100 * p)} %" for p in makers.sort_values("positions")["part"]],
             )
-            barres.update_traces(
+            figure.update_traces(
                 textposition="outside",
                 textfont={"family": "Archivo, sans-serif", "size": 10},
                 marker={
@@ -235,15 +200,15 @@ def render_fleet() -> None:
                 },
                 cliponaxis=False,
             )
-            style_fig(barres, height=360)
-            barres.update_layout(
+            style_fig(figure, height=360)
+            figure.update_layout(
                 showlegend=False,
                 title={"text": "Constructeurs, part du trafic commercial", "y": 0.97},
                 margin={"l": 8, "r": 52, "t": 46, "b": 6},
                 bargap=0.35,
             )
-            barres.update_xaxes(visible=False)
-            graphique(barres, "constructeurs", "Constructeurs, part du trafic commercial")
+            figure.update_xaxes(visible=False)
+            graphique(figure, "constructeurs", "Constructeurs, part du trafic commercial")
 
             duopole = makers.loc[makers["constructeur"].isin(["Airbus", "Boeing"]), "part"].sum()
             duopole_cellules = cellules.loc[
@@ -281,23 +246,15 @@ def render_fleet() -> None:
                 f"{m} {t}" if m else t
                 for m, t in zip(models["manufacturer"], models["aircraft_type"], strict=False)
             ]
-            model_chart = px.bar(
-                models.sort_values("aeronefs"),
-                x="aeronefs",
-                y="label",
-                orientation="h",
-                labels={"aeronefs": "Aéronefs distincts", "label": ""},
-                text="aeronefs",
+            barres(
+                models,
+                "aeronefs",
+                "label",
+                cle="modeles",
+                titre="Modèles d'avions les plus vus",
+                hauteur=480,
+                couleur="blue",
+                legende="Aéronefs distincts",
+                texte="aeronefs",
+                intitule=True,
             )
-            model_chart.update_traces(
-                marker={"color": jetons()["blue"], "opacity": 0.9},
-                textposition="outside",
-                textfont={"color": jetons()["muted"], "family": "Archivo, sans-serif"},
-                cliponaxis=False,
-            )
-            style_fig(model_chart, height=480)
-            model_chart.update_layout(
-                title={"text": "Modèles d'avions les plus vus", "y": 0.97},
-                margin={"l": 8, "r": 44, "t": 48, "b": 6},
-            )
-            graphique(model_chart, "modeles", "Modèles d'avions les plus vus")

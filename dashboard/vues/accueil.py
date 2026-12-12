@@ -18,7 +18,7 @@ from socle.chargement import Composition
 from socle.entrepot import assurer_entrepot, gardien, load, version_des_donnees
 from socle.reconstruction import schema_drift
 from socle.reglages import SETTINGS, logger
-from socle.texte import anciennete, moment_lisible
+from socle.texte import anciennete, moment_lisible, nombre
 from vues.air import render_air_quality
 from vues.carbone import (
     charger_indice_carbone,
@@ -207,7 +207,7 @@ def _render_indicateurs(overview: pd.Series, en_vol: list[int], airports_active:
     cartes = (
         hero_card(
             "En vol, sur les derniers relevés",
-            f"{dernier:,}".replace(",", " "),
+            nombre(dernier),
             courbe=en_vol,
             delta=variation,
             note=f"Variation par rapport au relevé précédent. Courbe sur {len(en_vol)} relevés.",
@@ -217,22 +217,22 @@ def _render_indicateurs(overview: pd.Series, en_vol: list[int], airports_active:
             [
                 stat_card(
                     "Positions collectées",
-                    f"{int(overview['positions']):,}".replace(",", " "),
+                    nombre(int(overview["positions"])),
                     "depuis le début",
                 ),
                 stat_card(
                     "Aéronefs distincts",
-                    f"{int(overview['aeronefs']):,}".replace(",", " "),
+                    nombre(int(overview["aeronefs"])),
                     "chaque appareil compté une fois",
                 ),
                 stat_card(
                     "Relevés",
-                    f"{int(overview['snapshots']):,}".replace(",", " "),
+                    nombre(int(overview["snapshots"])),
                     "collectes abouties",
                 ),
                 stat_card(
                     "Aéroports actifs",
-                    f"{int(airports_active):,}".replace(",", " "),
+                    nombre(int(airports_active)),
                     "au moins un passage",
                 ),
             ]

@@ -11,7 +11,7 @@ import streamlit as st
 
 import copilote
 from socle.entrepot import load
-from socle.graphes import graphique, style_fig
+from socle.graphes import barres, graphique, style_fig
 from socle.reglages import SCHEDULE_MINUTES
 from socle.texte import decimal, dollars, duree_lisible, virgule
 from socle.theme import jetons
@@ -115,7 +115,7 @@ def render_signal_section() -> None:
         )
         ordre = ["5 s", "30 s", "1 min", "5 min", "> 5 min"]
         distribution["tranche"] = pd.Categorical(distribution["tranche"], ordre, ordered=True)
-        barres = px.bar(
+        figure = px.bar(
             distribution.sort_values("tranche"),
             x="tranche",
             y="positions",
@@ -123,7 +123,7 @@ def render_signal_section() -> None:
         )
         # La dernière tranche est celle qu'on ecarte de la carte : elle se
         # distingue, sinon le graphe ne dit pas ce qui a ete decide.
-        barres.update_traces(
+        figure.update_traces(
             marker={
                 "color": [
                     jetons()["err"] if t == "> 5 min" else jetons()["accent"]
@@ -131,8 +131,8 @@ def render_signal_section() -> None:
                 ]
             }
         )
-        style_fig(barres, height=240)
-        graphique(barres, "qualite_signal", "Qualité du signal reçu")
+        style_fig(figure, height=240)
+        graphique(figure, "qualite_signal", "Qualité du signal reçu")
         st.caption(
             f"Écart entre l'instant du relevé et la dernière position émise par "
             f"l'appareil. La médiane est d'une seconde, mais la queue de "
@@ -216,7 +216,7 @@ def _render_passages(passages: pd.DataFrame) -> None:
         )
     c.metric(
         "Crédits OpenSky restants",
-        f"{int(restants.iloc[-1]):,}".replace(",", "\u00a0") if len(restants) else "n. d.",
+        decimal(int(restants.iloc[-1]), 0) if len(restants) else "n. d.",
         help="Solde annoncé par OpenSky dans sa réponse (en-tête X-Rate-Limit-Remaining).",
     )
     c.caption(f"{int(passages['credits_depenses'].fillna(0).sum())} dépensés en {SANTE_JOURS} j")
@@ -241,7 +241,7 @@ def _render_passages(passages: pd.DataFrame) -> None:
         "réussi, avec avertissements": jetons()["warn"],
         "échec": jetons()["err"],
     }
-    barres = px.bar(
+    figure = px.bar(
         par_jour,
         x="jour",
         y="passages",
@@ -250,9 +250,9 @@ def _render_passages(passages: pd.DataFrame) -> None:
         category_orders={"categorie": list(couleurs)},
         labels={"jour": "Jour (UTC)", "passages": "Passages", "categorie": "Issue"},
     )
-    style_fig(barres, height=260)
-    barres.update_layout(margin={"l": 8, "r": 8, "t": 18, "b": 6}, legend_title_text="")
-    graphique(barres, "passages_par_jour", "Passages de la collecte par jour et par issue")
+    style_fig(figure, height=260)
+    figure.update_layout(margin={"l": 8, "r": 8, "t": 18, "b": 6}, legend_title_text="")
+    graphique(figure, "passages_par_jour", "Passages de la collecte par jour et par issue")
 
     if len(restants) >= 2:
         solde = passages.dropna(subset=["credits_restants"])
@@ -407,7 +407,7 @@ def render_collection_punctuality() -> None:
     )
     tranches.columns = ["tranche", "intervalles"]
 
-    barres = px.bar(
+    figure = px.bar(
         tranches,
         x="tranche",
         y="intervalles",
@@ -416,7 +416,7 @@ def render_collection_punctuality() -> None:
     )
     # La première tranche est la seule conforme à la cadence annoncee : elle
     # se distingue, sinon le graphe ne dit pas ou est la cible.
-    barres.update_traces(
+    figure.update_traces(
         marker={
             "color": [jetons()["ok"]] + [jetons()["accent"]] * (len(etiquettes) - 1),
             "opacity": 0.9,
@@ -425,9 +425,9 @@ def render_collection_punctuality() -> None:
         textfont={"color": jetons()["muted"], "size": 10},
         cliponaxis=False,
     )
-    style_fig(barres, height=280)
-    barres.update_layout(margin={"l": 8, "r": 8, "t": 18, "b": 6})
-    graphique(barres, "ponctualite", "Ponctualité de la collecte : écarts entre relevés")
+    style_fig(figure, height=280)
+    figure.update_layout(margin={"l": 8, "r": 8, "t": 18, "b": 6})
+    graphique(figure, "ponctualite", "Ponctualité de la collecte : écarts entre relevés")
     st.caption(
         f"Cadence déclarée : {SCHEDULE_MINUTES} min. Écart médian réellement "
         f"observé : **{ecarts['minutes'].median():.0f} min**, soit plus du "
@@ -465,16 +465,15 @@ def render_coverage() -> None:
         order by positions desc
         """
     )
-    barres = px.bar(
-        couverture.sort_values("positions"),
-        x="positions",
-        y="region",
-        orientation="h",
-        labels={"positions": "Positions collectées", "region": ""},
+    barres(
+        couverture,
+        "positions",
+        "region",
+        cle="couverture",
+        titre="Couverture du réseau de récepteurs",
+        hauteur=290,
+        legende="Positions collectées",
     )
-    barres.update_traces(marker={"color": jetons()["accent"], "opacity": 0.9})
-    style_fig(barres, height=290)
-    graphique(barres, "couverture", "Couverture du réseau de récepteurs")
 
     total = couverture["positions"].sum()
     deux_premieres = couverture.head(2)["positions"].sum()

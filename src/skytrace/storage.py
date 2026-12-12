@@ -13,10 +13,17 @@ sans faire exploser le depot git.
 
 from __future__ import annotations
 
+import json
+import re
+import time
 from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from typing import Any
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+from pyarrow.fs import FileInfo, FileSelector, FileSystem, FileType, LocalFileSystem
 
 from skytrace.config import Settings, get_settings
 from skytrace.logging_conf import get_logger
@@ -30,48 +37,80 @@ class WriteResult:
     size_bytes: int
 
 
-def _s3_filesystem(settings: Settings):
+def stockage(settings: Settings | None = None) -> tuple[FileSystem, str]:
+    """Le systeme de fichiers et sa racine : le bucket R2, ou le dossier de donnees local.
+
+    Le SEUL endroit qui distingue les deux. Partout ailleurs, un chemin est
+    `f"{racine}/{cle}"`, et le lac brut vit sous `raw/`.
+    """
+    settings = settings or get_settings()
+    if not settings.uses_r2:
+        return LocalFileSystem(), settings.resolved_data_dir.as_posix()
+
     from pyarrow.fs import S3FileSystem
 
-    return S3FileSystem(
+    fs = S3FileSystem(
         access_key=settings.r2_access_key_id,
         secret_key=settings.r2_secret_access_key,
         endpoint_override=settings.r2_endpoint,
         scheme="https",
         region="auto",
     )
+    return fs, settings.r2_bucket or ""
+
+
+def ecrire_flux(cle: str, ecriture, settings: Settings | None, **options) -> WriteResult:
+    """Ouvre `cle` en ecriture, la confie a `ecriture(flux)`, et rend l'URI et la taille."""
+    fs, racine = stockage(settings)
+    chemin = f"{racine}/{cle}"
+    en_local = isinstance(fs, LocalFileSystem)
+    if en_local:
+        fs.create_dir(chemin.rpartition("/")[0])
+    with fs.open_output_stream(chemin, **options) as flux:
+        ecriture(flux)
+    uri = str(Path(chemin)) if en_local else f"s3://{chemin}"
+    return WriteResult(uri=uri, size_bytes=fs.get_file_info(chemin).size)
+
+
+def ecrire_json(
+    cle: str, document: Any, settings: Settings | None = None, *, indent: int = 1
+) -> WriteResult:
+    """Ecrit un document JSON. `cle` part de la RACINE du stockage, pas de `raw/`."""
+    corps = json.dumps(document, ensure_ascii=False, indent=indent).encode()
+    type_json = {"Content-Type": "application/json"}
+    return ecrire_flux(cle, lambda flux: flux.write(corps), settings, metadata=type_json)
+
+
+def lire_json(cle: str, settings: Settings | None = None) -> Any | None:
+    """Relit un document JSON, ou rend None s'il n'existe pas. Une panne de lecture LEVE."""
+    fs, racine = stockage(settings)
+    try:
+        with fs.open_input_stream(f"{racine}/{cle}") as flux:
+            return json.loads(flux.read())
+    except FileNotFoundError:
+        return None
+
+
+def fichiers(
+    prefixe: str, settings: Settings | None = None, *, recursif: bool = False
+) -> list[FileInfo]:
+    """Les fichiers sous un prefixe (chemin, taille, date d'ecriture), sans en lire aucun."""
+    fs, racine = stockage(settings)
+    ou = FileSelector(f"{racine}/{prefixe}", allow_not_found=True, recursive=recursif)
+    return [info for info in fs.get_file_info(ou) if info.type == FileType.File]
 
 
 def write_parquet(
-    key: str,
-    table: pa.Table,
-    settings: Settings | None = None,
-    *,
-    compression: str = "zstd",
+    key: str, table: pa.Table, settings: Settings | None = None, *, compression: str = "zstd"
 ) -> WriteResult:
-    """Ecrit une table Arrow dans le lac sous la cle donnee.
-
-    `key` est relatif a la racine du lac (couche bronze), par exemple
-    "ourairports/airports.parquet". Renvoie l'URI ecrite et la taille.
-    """
-    settings = settings or get_settings()
-
-    if settings.uses_r2:
-        fs = _s3_filesystem(settings)
-        # pyarrow attend "bucket/cle" (sans schema s3://).
-        path = f"{settings.r2_bucket}/raw/{key}"
-        pq.write_table(table, path, filesystem=fs, compression=compression)
-        info = fs.get_file_info(path)
-        uri = f"s3://{settings.r2_bucket}/raw/{key}"
-        logger.info("Ecrit %d lignes -> %s (%.1f Ko)", table.num_rows, uri, info.size / 1024)
-        return WriteResult(uri=uri, size_bytes=info.size)
-
-    local = settings.raw_dir / key
-    local.parent.mkdir(parents=True, exist_ok=True)
-    pq.write_table(table, str(local), compression=compression)
-    size = local.stat().st_size
-    logger.info("Ecrit %d lignes -> %s (%.1f Ko)", table.num_rows, local, size / 1024)
-    return WriteResult(uri=str(local), size_bytes=size)
+    """Ecrit une table Arrow dans le lac, sous une cle relative a `raw/`."""
+    ecrit = ecrire_flux(
+        f"raw/{key}", lambda flux: pq.write_table(table, flux, compression=compression), settings
+    )
+    logger.info(
+        "Ecrit %d lignes -> %s (%.1f Ko)", table.num_rows, ecrit.uri, ecrit.size_bytes / 1024
+    )
+    return ecrit
 
 
 def read_parquet(key: str, settings: Settings | None = None) -> pa.Table | None:
@@ -80,93 +119,49 @@ def read_parquet(key: str, settings: Settings | None = None) -> pa.Table | None:
     Pour les fichiers que l'ingestion complete au fil de l'eau (lire, ajouter,
     reecrire) : un fichier absent n'est pas une erreur, c'est le debut.
     """
-    settings = settings or get_settings()
-    if settings.uses_r2:
-        from pyarrow.fs import FileType
-
-        fs = _s3_filesystem(settings)
-        path = f"{settings.r2_bucket}/raw/{key}"
-        if fs.get_file_info(path).type == FileType.NotFound:
-            return None
-        return pq.read_table(path, filesystem=fs)
-
-    local = settings.raw_dir / key
-    return pq.read_table(str(local)) if local.exists() else None
+    fs, racine = stockage(settings)
+    chemin = f"{racine}/raw/{key}"
+    if fs.get_file_info(chemin).type == FileType.NotFound:
+        return None
+    return pq.read_table(chemin, filesystem=fs)
 
 
 def object_age_seconds(key: str, settings: Settings | None = None) -> float | None:
     """Age (en secondes) d'un objet du lac, ou None s'il n'existe pas.
 
-    Fonctionne en local comme sur R2 : indispensable pour les verifications
-    de fraicheur des dimensions a evolution lente, sinon un runner ephemere
-    (sans fichiers locaux) re-telechargerait tout a chaque execution.
+    Interroge le lac et non des fichiers locaux : un runner ephemere, qui n'en
+    a pas, re-telechargerait sinon chaque referentiel a chaque execution.
     """
-    import time
-
-    settings = settings or get_settings()
-    if settings.uses_r2:
-        from pyarrow.fs import FileType
-
-        fs = _s3_filesystem(settings)
-        info = fs.get_file_info(f"{settings.r2_bucket}/raw/{key}")
-        if info.type == FileType.NotFound or info.mtime is None:
-            return None
-        return time.time() - info.mtime.timestamp()
-
-    local = settings.raw_dir / key
-    if not local.exists():
+    fs, racine = stockage(settings)
+    info = fs.get_file_info(f"{racine}/raw/{key}")
+    if info.type == FileType.NotFound or info.mtime is None:
         return None
-    return time.time() - local.stat().st_mtime
+    return time.time() - info.mtime.timestamp()
+
+
+def releves(settings: Settings | None = None) -> list[FileInfo]:
+    """Les fichiers de positions du lac ; aucun s'il est vide ou injoignable."""
+    try:
+        infos = fichiers("raw/opensky_states", settings, recursif=True)
+    except OSError:
+        return []
+    return [info for info in infos if info.path.endswith(".parquet")]
 
 
 def newest_snapshot_age_seconds(settings: Settings | None = None) -> float | None:
     """Age du releve de trafic le plus recent du lac, ou None s'il n'y en a pas.
 
-    `object_age_seconds` interroge une cle precise ; ici on cherche la plus
-    recente d'un prefixe entier, ce qui est la question que pose la veille :
-    "quand la collecte a-t-elle ecrit pour la derniere fois ?".
-
-    On regarde le LAC et non l'entrepot : c'est le lac qui recoit la
-    collecte. Un entrepot frais reconstruit a partir d'un lac fige donnerait
-    l'illusion que tout va bien.
+    On regarde le LAC et non l'entrepot : un entrepot frais, reconstruit a
+    partir d'un lac fige, donnerait l'illusion que tout va bien.
     """
-    import time
-
-    settings = settings or get_settings()
-    if settings.uses_r2:
-        from pyarrow.fs import FileSelector, FileType
-
-        fs = _s3_filesystem(settings)
-        prefixe = f"{settings.r2_bucket}/raw/opensky_states"
-        try:
-            fichiers = [
-                info
-                for info in fs.get_file_info(FileSelector(prefixe, recursive=True))
-                if info.type == FileType.File and info.mtime is not None
-            ]
-        except OSError:
-            # Prefixe absent : aucune collecte n'a encore eu lieu. Ce n'est
-            # pas une erreur de connexion, c'est une absence de donnee.
-            return None
-        if not fichiers:
-            return None
-        return time.time() - max(info.mtime.timestamp() for info in fichiers)
-
-    fichiers = list(settings.states_dir.rglob("*.parquet"))
-    if not fichiers:
-        return None
-    return time.time() - max(chemin.stat().st_mtime for chemin in fichiers)
+    dates = [info.mtime.timestamp() for info in releves(settings) if info.mtime is not None]
+    return time.time() - max(dates) if dates else None
 
 
-def _date_from_key(path: str):
-    """Extrait la date de partition (ingest_date=YYYY-MM-DD) d'un chemin."""
-    import re
-    from datetime import date
-
-    match = re.search(r"ingest_date=(\d{4})-(\d{2})-(\d{2})", path)
-    if not match:
-        return None
-    return date(int(match[1]), int(match[2]), int(match[3]))
+def date_de_partition(chemin: str) -> date | None:
+    """La date `ingest_date=AAAA-MM-JJ` d'un chemin du lac."""
+    trouve = re.search(r"ingest_date=(\d{4}-\d{2}-\d{2})", chemin)
+    return date.fromisoformat(trouve[1]) if trouve else None
 
 
 def prune_old_states(keep_days: int, settings: Settings | None = None) -> int:
@@ -176,39 +171,20 @@ def prune_old_states(keep_days: int, settings: Settings | None = None) -> int:
     positions (le gros du volume) ; les referentiels sont petits et rafraichis
     par ecrasement. Renvoie le nombre de fichiers supprimes.
     """
-    from datetime import UTC, datetime, timedelta
-
-    settings = settings or get_settings()
     if keep_days <= 0:
         return 0
-    cutoff = (datetime.now(UTC) - timedelta(days=keep_days)).date()
-    deleted = 0
-
-    if settings.uses_r2:
-        from pyarrow.fs import FileSelector
-
-        fs = _s3_filesystem(settings)
-        base = f"{settings.r2_bucket}/raw/opensky_states"
-        try:
-            infos = fs.get_file_info(FileSelector(base, recursive=True))
-        except OSError:
-            return 0
-        for info in infos:
-            date_part = _date_from_key(info.path)
-            if info.path.endswith(".parquet") and date_part and date_part < cutoff:
-                fs.delete_file(info.path)
-                deleted += 1
-    else:
-        base = settings.raw_dir / "opensky_states"
-        for parquet in base.rglob("*.parquet"):
-            date_part = _date_from_key(str(parquet))
-            if date_part and date_part < cutoff:
-                parquet.unlink()
-                deleted += 1
-
-    if deleted:
-        logger.info("Retention : %d snapshots de plus de %d j supprimes", deleted, keep_days)
-    return deleted
+    limite = (datetime.now(UTC) - timedelta(days=keep_days)).date()
+    perimes = [
+        info.path
+        for info in releves(settings)
+        if (jour := date_de_partition(info.path)) and jour < limite
+    ]
+    fs, _ = stockage(settings)
+    for chemin in perimes:
+        fs.delete_file(chemin)
+    if perimes:
+        logger.info("Retention : %d snapshots de plus de %d j supprimes", len(perimes), keep_days)
+    return len(perimes)
 
 
 def check_connectivity(settings: Settings | None = None) -> str:
@@ -216,25 +192,15 @@ def check_connectivity(settings: Settings | None = None) -> str:
 
     Sert a verifier des identifiants R2 fraichement crees.
     """
-    settings = settings or get_settings()
-    probe = pa.table({"ok": [1]})
-    result = write_parquet("_healthcheck/probe.parquet", probe, settings)
-
-    if settings.uses_r2:
-        fs = _s3_filesystem(settings)
-        back = pq.read_table(f"{settings.r2_bucket}/raw/_healthcheck/probe.parquet", filesystem=fs)
-    else:
-        back = pq.read_table(result.uri)
-
-    assert back.num_rows == 1  # noqa: S101 - controle interne de sante
-    return result.uri
+    cle = "_healthcheck/probe.parquet"
+    ecrit = write_parquet(cle, pa.table({"ok": [1]}), settings)
+    relu = read_parquet(cle, settings)
+    assert relu is not None and relu.num_rows == 1  # noqa: S101 - controle interne de sante
+    return ecrit.uri
 
 
-#: Cle du document de sante, a la racine du lac et non sous `raw/`.
-#:
-#: Sous `raw/`, il serait melange aux donnees brutes que dbt lit avec des
-#: motifs larges, et finirait un jour dans une source. Un document
-#: d'exploitation n'est pas de la donnee metier : il vit a cote.
+#: Cle du document de sante, a la racine du lac et non sous `raw/`, que dbt lit
+#: avec des motifs larges : un document d'exploitation n'est pas de la donnee.
 HEALTH_KEY = "sante.json"
 
 #: Au-dela, la collecte est consideree a l'arret. Meme valeur que le seuil
@@ -249,9 +215,6 @@ def build_health_document(settings: Settings | None = None) -> dict:
     Le contenu est deliberement plat et stable : c'est un contrat public.
     Ajouter une cle est sans danger, en renommer une casse les lecteurs.
     """
-    from datetime import UTC, datetime
-
-    settings = settings or get_settings()
     age = newest_snapshot_age_seconds(settings)
     maintenant = datetime.now(UTC)
 
@@ -289,23 +252,6 @@ def publish_health(settings: Settings | None = None) -> WriteResult:
     expose une adresse publique, ce qui se configure chez Cloudflare et non
     ici ; sans cela il reste ecrit, mais prive.
     """
-    import json
-
-    settings = settings or get_settings()
-    corps = json.dumps(build_health_document(settings), indent=2, ensure_ascii=False)
-    donnees = corps.encode("utf-8")
-
-    if settings.uses_r2:
-        fs = _s3_filesystem(settings)
-        path = f"{settings.r2_bucket}/{HEALTH_KEY}"
-        with fs.open_output_stream(path, metadata={"Content-Type": "application/json"}) as flux:
-            flux.write(donnees)
-        uri = f"s3://{settings.r2_bucket}/{HEALTH_KEY}"
-        logger.info("Sante publiee -> %s (%d octets)", uri, len(donnees))
-        return WriteResult(uri=uri, size_bytes=len(donnees))
-
-    local = settings.resolved_data_dir / HEALTH_KEY
-    local.parent.mkdir(parents=True, exist_ok=True)
-    local.write_bytes(donnees)
-    logger.info("Sante publiee -> %s (%d octets)", local, len(donnees))
-    return WriteResult(uri=str(local), size_bytes=len(donnees))
+    ecrit = ecrire_json(HEALTH_KEY, build_health_document(settings), settings, indent=2)
+    logger.info("Sante publiee -> %s (%d octets)", ecrit.uri, ecrit.size_bytes)
+    return ecrit

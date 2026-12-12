@@ -11,7 +11,7 @@ import streamlit as st
 
 from socle.entrepot import load
 from socle.graphes import graphique, style_fig
-from socle.texte import pourcent
+from socle.texte import decimal, pourcent
 from socle.theme import jetons, mode_nuit
 
 #: Heures observees tracees avant la prevision : deux jours situent la courbe.
@@ -53,12 +53,10 @@ def render_prevision() -> None:
     dernier_point = points.iloc[-1]
     a.metric(
         f"Dans {int(dernier_point['horizon'])} h, à {dernier_point['heure']:%H} h UTC",
-        f"{dernier_point['prevision']:,.0f}".replace(",", "\u00a0") + " avions",
+        f"{decimal(dernier_point['prevision'], 0)} avions",
     )
     a.caption(
-        f"plage habituelle {dernier_point['bas']:,.0f} à {dernier_point['haut']:,.0f}".replace(
-            ",", "\u00a0"
-        )
+        f"plage habituelle {decimal(dernier_point['bas'], 0)} à {decimal(dernier_point['haut'], 0)}"
     )
     # Le pic, sauf s'il tombe a la derniere heure : il repeterait la carte
     # voisine. Le creux de la nuit dit alors davantage.
@@ -66,7 +64,7 @@ def render_prevision() -> None:
     titre_extreme = "Pic attendu"
     if int(pic["horizon"]) == len(points):
         pic, titre_extreme = points.loc[points["prevision"].idxmin()], "Creux attendu"
-    b.metric(titre_extreme, f"{pic['prevision']:,.0f}".replace(",", " "))
+    b.metric(titre_extreme, decimal(pic["prevision"], 0))
     b.caption(f"vers {pic['heure']:%H} h UTC, le {pic['heure']:%d/%m}")
     c.metric(
         "Erreur en backtest",

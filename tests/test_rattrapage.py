@@ -21,24 +21,12 @@ import pytest
 from skytrace.ingestion import states as mod
 
 
-class FauxReglages:
-    uses_r2 = False
-
-    def __init__(self, dossier):
-        self.states_dir = dossier
-
-    def ensure_directories(self):
-        pass
-
-
 @pytest.fixture
-def lac(tmp_path, monkeypatch):
+def lac(settings, monkeypatch):
     """Un lac local dont on choisit les instants de releve."""
-    dossier = tmp_path / "states"
-    dossier.mkdir()
-    reglages = FauxReglages(dossier)
-    monkeypatch.setattr(mod, "get_settings", lambda: reglages)
-    return dossier
+    settings.states_dir.mkdir(parents=True)
+    monkeypatch.setattr(mod, "get_settings", lambda: settings)
+    return settings.states_dir
 
 
 def deposer(dossier, instants):

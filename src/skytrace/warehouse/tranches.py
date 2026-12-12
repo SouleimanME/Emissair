@@ -26,12 +26,6 @@ comme le carre de l'historique.
 La memoire ne depend plus que de la taille d'une tranche. La derniere tranche
 n'est PAS construite ici : le `dbt build` qui suit la traite de facon
 incrementale, en meme temps qu'il execute les tests.
-
-CE QUE CE MODULE NE FAIT PAS. Il ne touche pas au chemin de collecte du
-workflow : le runner GitHub dispose de 16 Go et n'a pas ce probleme aujourd'hui.
-Le meme mur l'attend pourtant plus tard : 6,7 Go de pic mesures pour
-11,8 millions de lignes, soit environ 125 jours de collecte horaire avant
-de saturer 16 Go.
 """
 
 from __future__ import annotations
@@ -40,12 +34,14 @@ import json
 import os
 import subprocess
 import sys
+from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING
 
 from skytrace.logging_conf import get_logger
+from skytrace.storage import date_de_partition, releves
 
 if TYPE_CHECKING:
     from skytrace.config import Settings
@@ -147,30 +143,10 @@ def volumes_du_lac(settings: Settings) -> dict[date, int]:
 
     Le listing donne la taille de chaque objet : aucune lecture de donnees.
     """
-    from collections import defaultdict
-
-    from skytrace.storage import _date_from_key, _s3_filesystem
-
-    if settings.uses_r2:
-        from pyarrow.fs import FileSelector
-
-        fs = _s3_filesystem(settings)
-        prefixe = f"{settings.r2_bucket}/raw/opensky_states"
-        try:
-            fichiers = [
-                (i.path, i.size) for i in fs.get_file_info(FileSelector(prefixe, recursive=True))
-            ]
-        except OSError:
-            return {}
-    else:
-        base = settings.raw_dir / "opensky_states"
-        fichiers = [(str(p), p.stat().st_size) for p in base.rglob("*.parquet")]
-
     volumes: dict[date, int] = defaultdict(int)
-    for chemin, taille in fichiers:
-        jour = _date_from_key(chemin)
-        if chemin.endswith(".parquet") and jour and taille:
-            volumes[jour] += taille
+    for info in releves(settings):
+        if (jour := date_de_partition(info.path)) and info.size:
+            volumes[jour] += info.size
     return dict(volumes)
 
 

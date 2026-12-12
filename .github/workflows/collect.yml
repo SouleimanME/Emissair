@@ -1,45 +1,19 @@
 name: Collecte planifiee
 
-# Ce workflow EST l'ordonnanceur de la version publique du projet.
+# L'ordonnanceur de la version publique (en local, c'est Dagster) : chaque heure,
+# un runner collecte un releve mondial, l'ecrit sur Cloudflare R2, transforme avec
+# dbt et publie l'entrepot que lit la demo. Cout nul : minutes illimitees sur un
+# depot public, R2 gratuit jusqu'a 10 Go.
 #
-# En local, c'est Dagster qui declenche la collecte. Dans le cloud, GitHub
-# Actions joue ce role gratuitement : le cron reveille un runner, collecte un
-# snapshot du trafic, l'ecrit sur Cloudflare R2 (stockage objet), et lance dbt
-# comme garde-fou qualite. Les donnees ne transitent plus par git : le depot
-# reste leger, et on peut passer a l'echelle (monde, haute frequence) sans le
-# faire exploser.
-#
-# Cout : nul (minutes Actions illimitees sur depot public ; R2 gratuit jusqu'a
-# 10 Go). Aucun secret OpenSky requis (mode anonyme).
-#
-# Secrets a definir dans le depot (Settings -> Secrets and variables -> Actions)
-# une fois le bucket R2 cree :
+# Secrets a definir (Settings -> Secrets and variables -> Actions) :
 #   SKYTRACE_R2_ACCOUNT_ID, SKYTRACE_R2_BUCKET,
 #   SKYTRACE_R2_ACCESS_KEY_ID, SKYTRACE_R2_SECRET_ACCESS_KEY
 
 on:
   schedule:
-    # Une fois par heure, DECALE des heures rondes ou la contention est
-    # maximale : GitHub execute les crons "au mieux" et tout le monde
-    # planifie a la minute zero. Mesure faite sur ce depot, les ecarts reels
-    # allaient de 52 a 226 min.
-    #
-    # POURQUOI UNE HEURE ET NON TRENTE MINUTES. Deux raisons, et la seconde
-    # compte davantage.
-    #
-    # D'abord parce que demander plus ne donnait pas plus : a 48 demandes par
-    # jour, GitHub n'en honorait qu'une quinzaine. L'ecart median mesure
-    # etait de 80 min, soit plus du double de la cadence annoncee. Reclamer
-    # une cadence que l'ordonnanceur ne tient pas ne collecte rien de plus,
-    # cela rend seulement le decalage illisible.
-    #
-    # Ensuite parce qu'une heure EST la resolution de l'analyse. La
-    # correlation trafic / NO2 est horaire, la meteo d'Open-Meteo est
-    # horaire : un releve par heure est la cadence du sujet, pas un
-    # compromis de repli.
-    #
-    # Les trous restants sont assumes et rendus visibles par le bandeau de
-    # fraicheur du tableau de bord.
+    # Hors des heures rondes, ou GitHub est le plus charge. Une heure est la
+    # resolution de l'analyse (NO2 et meteo sont horaires), et demander plus ne
+    # donnait pas plus : GitHub n'honorait qu'une quinzaine des 48 passages.
     - cron: "17 * * * *"
   workflow_dispatch: {} # declenchement manuel depuis l'onglet Actions
 
@@ -112,15 +86,9 @@ jobs:
         run: skytrace storage-check
 
       - name: Restauration de l'entrepot
-        # L'ENTREPOT EST CONSERVE D'UNE EXECUTION A L'AUTRE. Sans cela, chaque
-        # heure reconstruisait toute la table de faits depuis le lac : 13 min
-        # par tentative en decembre 2026, et un echec memoire quand le lac a
-        # depasse 1,6 Go. Avec le cache, dbt ne traite que le nouveau releve.
-        #
-        # La cle contient l'empreinte des modeles dbt : un modele modifie
-        # repart d'un entrepot neuf, construit par tranches (voir
-        # src/skytrace/warehouse/tranches.py), plutot que de risquer une table
-        # au schema perime.
+        # Conserve d'une execution a l'autre : dbt ne traite que le nouveau releve.
+        # La cle contient l'empreinte des modeles : un modele modifie repart d'un
+        # entrepot neuf, construit par tranches (src/skytrace/warehouse/tranches.py).
         uses: actions/cache/restore@v6
         with:
           path: data/warehouse
@@ -129,30 +97,13 @@ jobs:
             entrepot-${{ hashFiles('dbt/skytrace/models/**', 'dbt/skytrace/macros/**', 'dbt/skytrace/dbt_project.yml') }}-
 
       - name: Collecte et transformation
-        # `pipeline` = ingestion d'un snapshot (ecrit sur R2) + referentiels si
-        # absents + dbt build (lit R2). dbt build sert de garde-fou qualite :
-        # si un test dur echoue sur la donnee fraiche, le workflow passe au
-        # rouge - un signal honnete et visible.
+        # Ingestion d'un releve, referentiels manquants, `dbt build`. Un test dur
+        # qui echoue sur la donnee fraiche met le workflow au rouge.
         #
-        # POURQUOI TROIS TENTATIVES. Ce workflow appelle deux services par le
-        # reseau : OpenSky et R2. Un delai depasse, un 502 passager ou une
-        # coupure de quelques secondes faisaient echouer la collecte et
-        # envoyaient un courriel - pour une panne qui n'existait plus a la
-        # minute suivante.
-        #
-        # Une alerte qui ne demande aucune action est pire qu'inutile : elle
-        # apprend a ignorer les suivantes. On retente donc, espace, et on ne
-        # signale que ce qui resiste aux trois essais. Le pipeline est
-        # idempotent - la table de faits est incrementale en `delete+insert`
-        # sur la cle (appareil, instant) - donc rejouer ne duplique rien.
-        #
-        # MAIS ON NE RETENTE QUE CE QUI PEUT REUSSIR. Rejouer une cause qui ne
-        # peut pas disparaitre d'elle-meme ne fait que re-collecter un snapshot
-        # et redepenser des credits pour obtenir le meme echec.
-        #
-        # `skytrace pipeline` distingue donc les deux par son code de sortie
-        # (constantes de src/skytrace/commandes/codes.py, et ce que le melange a
-        # coute dans tests/test_codes_de_sortie.py).
+        # Trois tentatives, parce qu'OpenSky et R2 ont des pannes de quelques
+        # secondes et que rejouer ne duplique rien (`delete+insert`). Mais on ne
+        # retente que ce qui peut reussir : `skytrace pipeline` le dit par son code
+        # de sortie (src/skytrace/commandes/codes.py).
         run: |
           for tentative in 1 2 3; do
             echo "::group::Tentative $tentative/3"
@@ -193,18 +144,10 @@ jobs:
           exit 1
 
       - name: Journal du ciel
-        # Une edition par journee UTC refermee, redigee par Claude a partir
-        # de requetes SQL fixes, chaque chiffre verifie avant parution (voir
-        # src/skytrace/agent/journal.py). Une journee deja publiee n'est pas
-        # reecrite : l'appel au modele n'a lieu qu'une fois par jour, deux en
-        # cas de correction, avec Claude Haiku 5.5 (environ 0,2 centime l'edition).
-        # `--rattraper 7` complete la semaine passee si
-        # des editions manquent (premiere mise en service, panne).
-        #
-        # Placee AVANT la publication de l'entrepot de service, pour que
-        # l'edition du jour y figure des cette heure-ci. Et jamais bloquante :
-        # un journal manque n'est pas une collecte ratee. Sans la cle,
-        # la commande ne fait rien et le dit.
+        # Une edition par journee UTC refermee, chaque chiffre verifie avant
+        # parution (src/skytrace/agent/journal.py), environ 0,2 centime. `--rattraper 7`
+        # complete la semaine. Avant la publication, pour que l'edition y figure ;
+        # jamais bloquante, et sans effet si la cle manque.
         continue-on-error: true
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -243,43 +186,18 @@ jobs:
         run: skytrace publier-sante
 
       - name: Battement vers le moniteur externe
-        # LE SEUL SIGNAL QUI DETECTE L'ARRET DES CRONS, et il fonctionne a
-        # l'envers des autres.
-        #
-        # Les autres surveillances INTERROGENT le pipeline. Elles ne peuvent
-        # donc rien dire quand ce qui les execute s'arrete : le 26 aout 2026,
-        # GitHub a cesse d'executer les taches planifiees du compte et les
-        # trois surveillances se sont tues avec la collecte. Le document de
-        # sante ci-dessus a la meme faiblesse : c'est un fichier statique, il
-        # se fige sur son dernier contenu et continue d'afficher "OK".
-        #
-        # Ici c'est le pipeline qui ANNONCE qu'il a tourne. L'absence
-        # d'annonce est le signal, et une absence ne peut pas etre falsifiee
-        # par un composant a l'arret. Le service tiers alerte quand le
-        # battement n'arrive pas dans le delai imparti - que la cause soit
-        # GitHub, R2, OpenSky ou le reseau.
-        #
-        # L'etape ne s'execute que si tout ce qui precede a reussi : un
-        # battement envoye apres un echec dirait "tout va bien" alors que
-        # rien n'a ete collecte.
-        #
-        # Sans le secret, l'etape ne fait rien : le depot reste clonable et
-        # utilisable sans compte chez un tiers.
+        # Le seul signal qui detecte l'arret des crons : le pipeline ANNONCE qu'il
+        # a tourne, et un service tiers alerte quand l'annonce manque. Les autres
+        # surveillances tournent sur GitHub et se taisent avec lui. Envoye
+        # seulement si tout a reussi ; sans le secret, l'etape est sautee.
         if: ${{ env.HEARTBEAT_URL != '' }}
         run: curl --fail --silent --show-error --max-time 20 --retry 3 "$HEARTBEAT_URL"
 
   reveil:
-    # LE MAINTIEN EN EVEIL S'APPUIE SUR CE WORKFLOW-CI, PARCE QU'IL EST LE SEUL
-    # A TOURNER A L'HEURE. Les crons de GitHub sont honores "au mieux" : sur
-    # novembre et decembre 2026, `keepalive.yml` n'a tourne qu'une a deux fois
-    # par jour sur trois prevues, et la demo s'endormait (Streamlit l'arrete
-    # apres une douzaine d'heures sans visite). Ce workflow-ci, lui, est
-    # relance chaque heure par un declencheur externe.
-    #
-    # Toutes les quatre heures, il declenche donc la visite. Job SEPARE, aux
-    # permissions minimales, qui tourne que la collecte ait reussi ou non :
-    # garder la demo eveillee n'a rien a voir avec la fraicheur des donnees,
-    # et un echec ici ne fait pas passer la collecte au rouge.
+    # Garde la demo eveillee : Streamlit l'arrete apres une douzaine d'heures sans
+    # visite, et le cron de `keepalive.yml` n'est honore qu'une a deux fois par jour.
+    # Ce workflow-ci, relance chaque heure de l'exterieur, declenche la visite toutes
+    # les quatre heures. Job separe : son echec ne met pas la collecte au rouge.
     runs-on: ubuntu-latest
     if: ${{ always() }}
     needs: collect

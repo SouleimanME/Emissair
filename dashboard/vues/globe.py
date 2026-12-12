@@ -10,7 +10,7 @@ import couches
 from socle.entrepot import load
 from socle.reglages import logger
 from socle.texte import moment_lisible
-from vues.fiche import render_aircraft_card
+from vues.fiche import AVION_SQL, premier_appareil, render_aircraft_card
 from vues.parcours import lignes_horaires, vol_de
 
 
@@ -49,33 +49,10 @@ def _couche(requete: str, mise_en_forme):
         return None
 
 
-#: L'avion suivi sur le globe, a son dernier releve (un parametre : l'icao24).
-#: Memes colonnes que la carte : la fiche complete est la meme fonction.
-REQUETE_AVION = """
-select
-    p.latitude, p.longitude, p.callsign, p.origin_country, p.heading_deg,
-    p.barometric_altitude_ft, p.ground_speed_kt, p.flight_phase,
-    p.aircraft_icao24, p.snapshot_at, p.emergency_kind,
-    coalesce(a.manufacturer_group, 'Inconnu') as manufacturer_group,
-    a.airline_name, a.registration, a.aircraft_type, a.manufacturer,
-    a.model, a.operator, a.built_year, a.airline_country, a.airline_source
-from marts.fct_aircraft_positions p
-left join marts.dim_aircraft a using (aircraft_icao24)
-where p.aircraft_icao24 = ?
-order by p.snapshot_at desc
-limit 1
-"""
-
-
 def avion_du_globe(icao24: str) -> dict | None:
-    """La ligne du dernier releve de l'avion suivi, comme `avion_choisi` la rend."""
-    ligne = load(REQUETE_AVION, (icao24,))
-    if ligne.empty:
-        return None
-    return {
-        cle: None if isinstance(val, float) and pd.isna(val) else val
-        for cle, val in ligne.iloc[0].to_dict().items()
-    }
+    """L'avion suivi sur le globe, a son dernier releve."""
+    requete = AVION_SQL + " where p.aircraft_icao24 = ? order by p.snapshot_at desc limit 1"
+    return premier_appareil(load(requete, (icao24,)))
 
 
 def render_avion_pose(icao24: str) -> None:

@@ -40,6 +40,7 @@ from typing import Any
 
 from skytrace.config import Settings
 from skytrace.logging_conf import get_logger
+from skytrace.storage import ecrire_json, fichiers, lire_json
 
 logger = get_logger(__name__)
 
@@ -209,59 +210,39 @@ def cle(jour: date, prefixe: str = PREFIXE) -> str:
     return f"{prefixe}/{jour.isoformat()}.json"
 
 
-def _lire_jour(fs, chemin: str) -> list[dict[str, Any]]:
-    from pyarrow.fs import FileType
-
-    if fs.get_file_info(chemin).type != FileType.File:
-        return []
-    with fs.open_input_stream(chemin) as flux:
-        contenu = json.loads(flux.read())
-    if not isinstance(contenu, list):
+def _lire_jour(une_cle: str, settings: Settings) -> list[dict[str, Any]]:
+    contenu = lire_json(une_cle, settings)
+    if not isinstance(contenu, list | None):
         raise ValueError("le fichier du jour n'est pas une liste de documents")
-    return [p for p in contenu if isinstance(p, dict)]
+    return [p for p in contenu or [] if isinstance(p, dict)]
 
 
 def ajouter_au_jour(settings: Settings, prefixe: str, jour: date, doc: dict[str, Any]) -> str:
     """Ajoute un document au fichier de son jour, sous `prefixe`."""
-    from skytrace.warehouse.service import _stockage
-
-    fs, racine = _stockage(settings)
-    fs.create_dir(f"{racine}/{prefixe}", recursive=True)
-    chemin = f"{racine}/{cle(jour, prefixe)}"
+    fichier = cle(jour, prefixe)
     try:
-        documents = _lire_jour(fs, chemin)
+        documents = _lire_jour(fichier, settings)
     except (OSError, ValueError) as exc:
         # Un fichier abîmé ne doit pas empêcher d'écrire les suivants.
-        logger.warning("%s illisible, fichier recommencé : %s", chemin, exc)
+        logger.warning("%s illisible, fichier recommencé : %s", fichier, exc)
         documents = []
-    documents.append(doc)
-    corps = json.dumps(documents, ensure_ascii=False, indent=1).encode("utf-8")
-    with fs.open_output_stream(chemin, metadata={"Content-Type": "application/json"}) as sortie:
-        sortie.write(corps)
-    return chemin
+    return ecrire_json(fichier, [*documents, doc], settings).uri
 
 
 def lire_jours(
     settings: Settings, prefixe: str, *, jours: int, aujourd_hui: date | None = None
 ) -> list[dict[str, Any]]:
     """Les documents des `jours` derniers jours sous `prefixe`, fichier par fichier."""
-    from pyarrow.fs import FileSelector, FileType
-
-    from skytrace.warehouse.service import _stockage
-
-    motif = re.compile(rf"{re.escape(prefixe)}/(\d{{4}}-\d{{2}}-\d{{2}})\.json")
-    fs, racine = _stockage(settings)
     limite = (aujourd_hui or datetime.now(UTC).date()) - timedelta(days=jours)
     documents: list[dict[str, Any]] = []
-    for info in fs.get_file_info(FileSelector(f"{racine}/{prefixe}", allow_not_found=True)):
-        relatif = info.path[len(racine) :].lstrip("/")
-        m = motif.fullmatch(relatif)
-        if info.type != FileType.File or not m or date.fromisoformat(m.group(1)) < limite:
+    for info in fichiers(prefixe, settings):
+        m = re.fullmatch(r"(\d{4}-\d{2}-\d{2})\.json", info.base_name)
+        if not m or date.fromisoformat(m[1]) < limite:
             continue
         try:
-            documents += _lire_jour(fs, info.path)
+            documents += _lire_jour(f"{prefixe}/{info.base_name}", settings)
         except (OSError, ValueError) as exc:
-            logger.warning("Documents illisibles, ignorés : %s (%s)", relatif, exc)
+            logger.warning("Documents illisibles, ignorés : %s (%s)", info.base_name, exc)
     return documents
 
 

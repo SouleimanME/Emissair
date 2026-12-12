@@ -19,6 +19,7 @@ import streamlit as st
 from skytrace import donnees_ouvertes as ouvert
 from skytrace.agent.sql import QueryFailedError, Sandbox, UnsafeQueryError
 from socle.chargement import attente
+from socle.texte import nombre
 
 #: Requêtes par session de navigateur. Au-delà, la console se tait jusqu'au
 #: rechargement ; le seau partagé (`LIMITEUR`) borne, lui, l'ensemble.
@@ -196,7 +197,7 @@ def _tables(base: str, comptes: dict[str, int], dbt_project_dir: Path) -> None:
               <p>Source : <a href="{html.escape(t.source_url)}">{html.escape(t.source)}</a>.
               Licence : <a href="{html.escape(t.licence_url)}">{html.escape(t.licence)}</a>.
               À citer : « {html.escape(t.attribution)} ».
-              {f"{lignes:,} lignes.".replace(",", " ") if lignes else "Pas encore publiée."}
+              {f"{nombre(lignes)} lignes." if lignes else "Pas encore publiée."}
               </p>
             </div>
             """,

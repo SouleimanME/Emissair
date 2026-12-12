@@ -12,7 +12,7 @@ import streamlit as st
 import pays
 from skytrace import vols
 from socle.entrepot import load
-from socle.graphes import graphique, style_fig
+from socle.graphes import barres, graphique, style_fig
 from socle.reglages import SCHEDULE_MINUTES
 from socle.texte import nombre, virgule
 from socle.theme import jetons
@@ -131,26 +131,20 @@ def render_rankings() -> None:
         )
         selected_country = pays.en_francais(active_filters().get("origin_country"))
         countries["origin_country"] = countries["origin_country"].map(pays.en_francais)
-        chart = px.bar(
-            countries.sort_values("positions"),
-            x="positions",
-            y="origin_country",
-            orientation="h",
-            labels={"positions": "Positions", "origin_country": ""},
-        )
-        # La barre filtrée passe en vert : le filtre actif se repère d'un
+        # La barre filtrée change de couleur : le filtre actif se repère d'un
         # coup d'œil sur le graphe, sans lire le bandeau.
-        chart.update_traces(
-            marker={
-                "color": [
-                    jetons()["text"] if c == selected_country else jetons()["accent"]
-                    for c in countries.sort_values("positions")["origin_country"]
-                ],
-                "opacity": 0.9,
-            }
+        barres(
+            countries,
+            "positions",
+            "origin_country",
+            cle="pays_immatriculation",
+            titre="Pays d'immatriculation",
+            hauteur=420,
+            couleur=lambda ligne: (
+                "text" if ligne["origin_country"] == selected_country else "accent"
+            ),
+            legende="Positions",
         )
-        style_fig(chart, height=420)
-        graphique(chart, "pays_immatriculation", "Pays d'immatriculation")
 
     with airports_column:
         st.subheader("Aéroports les plus actifs")

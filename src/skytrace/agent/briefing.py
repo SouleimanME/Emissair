@@ -20,7 +20,8 @@ from typing import Any
 
 import pandas as pd
 
-from skytrace.agent.loop import DEFAULT_MODEL, FALLBACK_BETA
+from skytrace.agent.loop import DEFAULT_MODEL
+from skytrace.agent.redaction import Redacteur
 from skytrace.agent.sql import Sandbox
 
 #: Requetes des faits. Fenetre : les 24 h qui precedent le DERNIER releve,
@@ -154,46 +155,21 @@ def write_briefing(
     faits: dict[str, Any], *, client: Any = None, model: str | None = None
 ) -> Briefing:
     """Fait rediger le briefing a partir des faits. Un seul appel, sortie structuree."""
-    from skytrace.agent.loop import Usage
-
-    if client is None:
-        import anthropic
-
-        client = anthropic.Anthropic()
-    modele = model or os.environ.get("SKYTRACE_BRIEFING_MODEL", DEFAULT_MODEL)
-
-    response = client.beta.messages.create(
-        model=modele,
+    redacteur = Redacteur(
+        modele=model or os.environ.get("SKYTRACE_BRIEFING_MODEL", DEFAULT_MODEL),
+        consigne=BRIEFING_SYSTEM,
+        schema=BRIEFING_SCHEMA,
         max_tokens=4_000,
-        system=BRIEFING_SYSTEM,
-        messages=[
-            {
-                "role": "user",
-                "content": "Faits des dernieres 24 h :\n"
-                + json.dumps(faits, ensure_ascii=False, indent=1),
-            }
-        ],
-        # Tache de redaction sur des faits fournis : peu de raisonnement utile.
-        output_config={
-            "effort": "low",
-            "format": {"type": "json_schema", "schema": BRIEFING_SCHEMA},
-        },
-        betas=[FALLBACK_BETA],
-        fallbacks="default",
+        client=client,
     )
-    if response.stop_reason == "refusal":
-        raise RuntimeError("Rédaction du briefing déclinée par le modèle.")
-
-    texte = next(b.text for b in response.content if b.type == "text")
-    contenu = json.loads(texte)
-    usage = Usage()
-    usage.add(response.usage)
+    question = "Faits des dernieres 24 h :\n" + json.dumps(faits, ensure_ascii=False, indent=1)
+    contenu, _ = redacteur.demander([{"role": "user", "content": question}])
     return Briefing(
         titre=contenu["titre"],
         resume=contenu["resume"],
         points=contenu["points"][:4],
         vigilance=contenu.get("vigilance", ""),
         faits=faits,
-        model=modele,
-        cost_usd=usage.cost_usd(modele),
+        model=redacteur.modele,
+        cost_usd=redacteur.cout_usd,
     )

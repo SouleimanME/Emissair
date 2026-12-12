@@ -14,6 +14,7 @@ import recherche
 from socle.cadre import choix_obligatoire
 from socle.entrepot import load
 from socle.graphes import graphique, style_fig
+from socle.texte import decimal, nombre
 from socle.theme import jetons
 from vues.filtres import active_filters
 
@@ -72,10 +73,10 @@ def phrase_carbone(indice: pd.DataFrame) -> str | None:
         return None
     categorie, ici = extremes
     sobre, gourmande = ici.iloc[0], ici.iloc[-1]
-    nombre = f"{int(indice['vols'].sum()):,}".replace(",", "\u00a0")
+    estimes = decimal(int(indice["vols"].sum()), 0)
     libelle = CATEGORIES_CARBONE.get(categorie, categorie).lower()
     return (
-        f"<b>Indice carbone.</b> Sur {nombre} vols estimés, parmi les "
+        f"<b>Indice carbone.</b> Sur {estimes} vols estimés, parmi les "
         f"{len(ici)} compagnies classées en {libelle}, "
         f"<b>{html.escape(str(sobre['airline_name']))}</b> émet le moins de CO₂ "
         f"par siège-kilomètre (indice {sobre['indice_efficacite']:.0f}) et "
@@ -139,10 +140,9 @@ def render_carbone() -> None:
 
     debut, fin = indice["debut"].min(), indice["fin"].max()
     col_vols, col_cie, col_co2, col_periode = st.columns(4)
-    col_vols.metric("Vols estimés", f"{int(ici['vols'].sum()):,}".replace(",", " "))
+    col_vols.metric("Vols estimés", nombre(int(ici["vols"].sum())))
     col_cie.metric("Compagnies classées", len(ici))
-    kt = f"{ici['co2_tonnes'].sum() / 1000:,.1f}".replace(",", " ").replace(".", ",")
-    col_co2.metric("CO₂ estimé", f"{kt} kt")
+    col_co2.metric("CO₂ estimé", f"{decimal(ici['co2_tonnes'].sum() / 1000)} kt")
     col_periode.metric("Période", f"{debut:%d/%m} – {fin:%d/%m}")
 
     # Replie, le classement montre ses deux bouts ; l'interrupteur n'apparait

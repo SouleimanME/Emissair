@@ -15,18 +15,17 @@ Pourquoi ce decoupage :
 
 from __future__ import annotations
 
+import re
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-import pyarrow.parquet as pq
-
 from skytrace.config import Settings, get_settings
 from skytrace.logging_conf import get_logger
-from skytrace.opensky.client import OpenSkyClient, StatesSnapshot
+from skytrace.opensky.client import OpenSkyClient
 from skytrace.opensky.schema import states_to_arrow
-from skytrace.storage import write_parquet
+from skytrace.storage import releves, write_parquet
 
 logger = get_logger(__name__)
 
@@ -59,31 +58,6 @@ def partition_key(snapshot_ts: int) -> str:
     return (
         f"opensky_states/ingest_date={moment:%Y-%m-%d}"
         f"/ingest_hour={moment:%H}/states_{snapshot_ts}.parquet"
-    )
-
-
-def partition_path(root: Path, snapshot_ts: int) -> Path:
-    """Chemin local du fichier Parquet pour un horodatage donne."""
-    return root / partition_key(snapshot_ts).removeprefix("opensky_states/")
-
-
-def write_snapshot(snapshot: StatesSnapshot, root: Path) -> IngestedSnapshot:
-    """Serialise un snapshot en Parquet LOCAL (helper de test)."""
-    table = states_to_arrow(
-        snapshot.vectors,
-        snapshot_ts=snapshot.snapshot_ts,
-        region=snapshot.region,
-    )
-    destination = partition_path(root, snapshot.snapshot_ts)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    pq.write_table(table, destination, compression="zstd")
-    return IngestedSnapshot(
-        uri=str(destination),
-        rows=table.num_rows,
-        snapshot_ts=snapshot.snapshot_ts,
-        region=snapshot.region,
-        credits_spent=snapshot.credits_spent,
-        size_bytes=destination.stat().st_size,
     )
 
 
@@ -125,24 +99,9 @@ def ingest_states(
     )
 
 
-#: Profondeur d'historique reellement servie par OpenSky, MESUREE.
-#:
-#: Le rattrapage a d'abord ete ecrit en supposant qu'un compte authentifie
-#: donnait acces a l'historique. C'etait faux, et la mesure l'a montre :
-#:
-#:     t-5 min   200   t-55 min  200
-#:     t-65 min  403   t-2 h     403   t-24 h  403
-#:     "Historical data more than 1 hour ago can only be retrieved with /states/own"
-#:
-#: Au-dela d'une heure, OpenSky ne sert que `/states/own`, reserve a ceux qui
-#: alimentent le reseau avec leur propre recepteur. Un simple compte ne suffit
-#: pas.
-#:
-#: CE QUE CELA CHANGE POUR CE PROJET. Les trous de plusieurs heures - dont les
-#: 35 heures de la panne d'ordonnanceur - sont DEFINITIFS. Aucun reglage n'y
-#: change rien. Le rattrapage ne peut servir qu'un cas : une collecte en
-#: retard de moins d'une heure, rejouee a l'instant manque. C'est modeste, et
-#: il vaut mieux le dire que laisser croire le contraire.
+#: Profondeur d'historique servie par OpenSky, MESUREE : 200 a t-55 min, 403 des
+#: t-65 min, meme avec un compte. Au-dela, seul `/states/own` repond, reserve a qui
+#: possede un recepteur. Les trous de plusieurs heures sont donc definitifs.
 HISTORICAL_WINDOW_SECONDS = 3600
 
 
@@ -196,31 +155,8 @@ def _snapshot_timestamps(settings: Settings) -> list[int]:
     mega-octets, et l'instant est deja dans la cle - le relire depuis les
     Parquet serait payer cher une information gratuite.
     """
-    import re
-
-    motif = re.compile(r"states_(\d+)\.parquet$")
-    instants = []
-
-    if settings.uses_r2:
-        from pyarrow.fs import FileSelector, FileType
-
-        from skytrace.storage import _s3_filesystem
-
-        fs = _s3_filesystem(settings)
-        prefixe = f"{settings.r2_bucket}/raw/opensky_states"
-        try:
-            entrees = fs.get_file_info(FileSelector(prefixe, recursive=True))
-        except OSError:
-            return []
-        noms = [i.path for i in entrees if i.type == FileType.File]
-    else:
-        noms = [str(p) for p in settings.states_dir.rglob("states_*.parquet")]
-
-    for nom in noms:
-        trouve = motif.search(nom.replace("\\", "/"))
-        if trouve:
-            instants.append(int(trouve.group(1)))
-    return instants
+    noms = (info.base_name for info in releves(settings))
+    return [int(m[1]) for nom in noms if (m := re.fullmatch(r"states_(\d+)\.parquet", nom))]
 
 
 def backfill_gaps(

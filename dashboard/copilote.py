@@ -125,10 +125,6 @@ def warehouse_epoch(database: Path) -> int:
         return 0
 
 
-def _fmt_nombre(valeur: float, decimales: int = 0) -> str:
-    return f"{valeur:,.{decimales}f}".replace(",", " ").replace(".", ",")
-
-
 # ---------------------------------------------------------------------------
 # Graphes produits par l'agent
 # ---------------------------------------------------------------------------

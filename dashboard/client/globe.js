@@ -194,34 +194,24 @@ function echantillonner(geo) {
   const g = cache.getContext('2d', { willReadFrequently: true });
   g.fillStyle = '#fff';
   g.beginPath();
-  for (const f of geo.features || []) {
-    const forme = f.geometry;
-    if (!forme) continue;
-    const polys = forme.type === 'Polygon' ? [forme.coordinates]
-      : forme.type === 'MultiPolygon' ? forme.coordinates : [];
-    for (const p of polys) for (const anneau of p) {
+  const cotes = [];
+  for (const { geometry: forme } of geo.features || []) {
+    const polys = forme?.type === 'Polygon' ? [forme.coordinates]
+      : forme?.type === 'MultiPolygon' ? forme.coordinates : [];
+    for (const anneau of polys.flat()) {
       let avant = null;
-      anneau.forEach(([lo, la], j) => {
+      for (const [lo, la] of anneau) {
         const x = ((lo + 180) / 360) * L, y = ((90 - la) / 180) * Hc;
-        if (j === 0 || (avant !== null && Math.abs(x - avant) > L / 2)) g.moveTo(x, y);
+        if (avant === null || Math.abs(x - avant) > L / 2) g.moveTo(x, y);
         else g.lineTo(x, y);
         avant = x;
-      });
+        cotes.push(...vecteur(la, lo));
+      }
       g.closePath();
-    }
-  }
-  g.fill('evenodd');
-  const cotes = [];
-  for (const f of geo.features || []) {
-    const forme = f.geometry;
-    if (!forme) continue;
-    const polys = forme.type === 'Polygon' ? [forme.coordinates]
-      : forme.type === 'MultiPolygon' ? forme.coordinates : [];
-    for (const p of polys) for (const anneau of p) {
-      for (const [lo, la] of anneau) cotes.push(...vecteur(la, lo));
       cotes.push(NaN, NaN, NaN);
     }
   }
+  g.fill('evenodd');
   const pix = g.getImageData(0, 0, L, Hc).data;
   const pts = [];
   const PAS = 0.8;

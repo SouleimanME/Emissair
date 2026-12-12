@@ -74,18 +74,8 @@ PAGE_TIMEOUT_MS = 60_000
 #: elle qui constitue la "visite" ; partir aussitot la rendrait inutile.
 DWELL_MS = 10_000
 
-#: Nombre de tentatives avant de conclure a une panne.
-#:
-#: POURQUOI PLUSIEURS. La premiere version n'en faisait qu'une, et le verdict
-#: reposait sur une unique verification HTTP finale. Le 30 aout 2026, le
-#: workflow a echoue et envoye une alerte alors que l'application repondait
-#: parfaitement : un alea reseau, ou un demarrage de conteneur plus lent que
-#: d'habitude, suffisait a declencher un courriel d'alarme.
-#:
-#: Une alerte fausse coute plus cher qu'une alerte manquante : elle apprend a
-#: ignorer les suivantes. Piloter un navigateur sans fil est intrinsequement
-#: capricieux - un clic peut manquer sa cible, une page peut mettre trop
-#: longtemps - et ces aleas ne disent rien de la sante de l'application.
+#: Nombre de tentatives avant de conclure a une panne : un clic manque ou un
+#: demarrage lent ne dit rien de la sante de l'application.
 TENTATIVES = 3
 
 #: Pause entre deux tentatives. Assez longue pour qu'un conteneur en cours de

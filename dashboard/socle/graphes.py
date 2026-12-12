@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date
 
 import numpy as np
 import pandas as pd
+import plotly.express as px
 import streamlit as st
 
 import copilote
@@ -115,6 +117,52 @@ def graphique(figure, cle: str, titre: str) -> None:
     # carte) faisaient echouer toute la section.
     st.plotly_chart(figure, width="stretch", config=chart_config(), key=f"graphique_{cle}")
     copilote.render_lecture(figure, cle, titre)
+
+
+def barres(
+    donnees: pd.DataFrame,
+    valeur: str,
+    nom: str,
+    *,
+    cle: str,
+    titre: str,
+    hauteur: int,
+    couleur: str | Callable[[pd.Series], str] = "accent",
+    legende: str = "",
+    texte: str | None = None,
+    unite: str = "",
+    intitule: bool = False,
+) -> None:
+    """Un classement en barres horizontales, de la plus grande à la plus petite.
+
+    `couleur` nomme un jeton du thème, ou le rend pour chaque ligne : c'est
+    ainsi que la barre filtrée se repère. `texte` est la colonne écrite au bout
+    des barres, suivie de `unite`. `intitule` pose le titre dans la figure,
+    quand aucun titre de section ne la précède.
+    """
+    donnees = donnees.sort_values(valeur)
+    figure = px.bar(
+        donnees, x=valeur, y=nom, orientation="h", labels={valeur: legende, nom: ""}, text=texte
+    )
+    if callable(couleur):
+        couleurs = [jetons()[couleur(ligne)] for _, ligne in donnees.iterrows()]
+    else:
+        couleurs = jetons()[couleur]
+    figure.update_traces(marker={"color": couleurs, "opacity": 0.9})
+    if texte:
+        figure.update_traces(
+            texttemplate=f"%{{text}}{unite}",
+            textposition="outside",
+            textfont={"color": jetons()["muted"], "family": "Archivo, sans-serif"},
+            cliponaxis=False,
+        )
+    style_fig(figure, height=hauteur)
+    if texte or intitule:
+        haut, droite = 47 if intitule else 8, 70 if unite else 44 if texte else 8
+        figure.update_layout(margin={"l": 8, "r": droite, "t": haut, "b": 6})
+    if intitule:
+        figure.update_layout(title={"text": titre, "y": 0.97})
+    graphique(figure, cle, titre)
 
 
 def theme_copilote() -> copilote.Theme:
