@@ -45,7 +45,7 @@
     a jour et plante sur une colonne manquante.
 
     Le tableau de bord detecte desormais cet ecart et force lui-meme un
-    `--full-refresh` (voir `schema_drift` dans dashboard/app.py), mais mieux
+    `--full-refresh` (voir `schema_drift` dans dashboard/socle/reconstruction.py), mais mieux
     vaut le savoir en ecrivant le modele qu'en lisant une trace d'exception.
 */
 
@@ -54,21 +54,7 @@ with positions as (
     select * from {{ ref('int_positions_deduplicated') }}
 
     where true
-    {% if is_incremental() and execute %}
-    -- Ne relire que ce qui est arrive depuis le dernier chargement.
-    --
-    -- LA BORNE EST UN LITTERAL, calcule ici, et non une sous-requete. Avec
-    -- `snapshot_at > (select max(snapshot_at) from {{ this }})`, DuckDB ne
-    -- peut pas descendre le filtre sous la fenetre de deduplication : la
-    -- comparaison porte sur une valeur inconnue a l'optimisation. Chaque
-    -- execution incrementale faisait alors passer l'historique ENTIER dans
-    -- `row_number()`, ce qui est exactement ce que le mode incremental devait
-    -- eviter. Avec un litteral, le filtre est applique a la lecture.
-    {% set dernier = run_query(
-        "select coalesce(max(snapshot_at), timestamptz '1970-01-01') from " ~ this
-    ).columns[0].values()[0] %}
-    and snapshot_at > timestamptz '{{ dernier.isoformat() }}'
-    {% endif %}
+    {{ seulement_le_nouveau('snapshot_at') }}
     {% if var('snapshot_limite', none) %}
     -- Borne haute EXCLUE, facultative : sert a construire la table par
     -- tranches quand l'historique entier ne tient pas en memoire (voir la

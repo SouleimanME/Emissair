@@ -82,8 +82,8 @@ survient. Un test unitaire couvre ce cas
 | `int_positions_deduplicated` | vue | Une ligne par (appareil, instant) |
 | `int_positions_near_airports` | incrémental | Rapprochement spatial avion <-> aéroport : seules les nouvelles positions sont rapprochées à chaque passage |
 | `fct_aircraft_positions` | **incrémental** | Table de faits centrale |
-| `fct_traffic_hourly` | table | Agrégat horaire par pays |
-| `fct_airport_activity` | table | Agrégat horaire par aéroport |
+| `fct_traffic_hourly` | incrémental | Agrégat horaire par pays, repris à la dernière heure chargée |
+| `fct_airport_activity` | incrémental | Agrégat horaire par aéroport, repris à la dernière heure chargée |
 | `dim_aircraft` | table | Dimension appareil |
 | `dim_airport` | table | Dimension aéroport |
 | `stg_eea__carburant` | vue | Carburant par type d'avion et distance (EMEP/EEA 2023) |
@@ -134,13 +134,12 @@ vignette manquante ne doit jamais empêcher l'affichage de la fiche.
 avec la clé `(aircraft_icao24, snapshot_at)`.
 
 ```sql
-{% if is_incremental() %}
-where snapshot_at > (
-    select coalesce(max(snapshot_at), '1970-01-01'::timestamptz)
-    from {{ this }}
-)
-{% endif %}
+where true {{ seulement_le_nouveau('snapshot_at') }}
 ```
+
+La macro écrit la borne comme une **valeur**, pas comme une sous-requête :
+DuckDB la descend alors jusqu'à la lecture des fichiers, au lieu de relire
+l'historique entier pour en garder une heure.
 
 **`delete+insert` plutôt que `append`** : un rejeu remplace les lignes du
 snapshot concerné au lieu de les ajouter une seconde fois. C'est ce qui
@@ -285,7 +284,26 @@ Le multiplicateur de backoff est un paramètre de configuration
 (`SKYTRACE_RETRY_BACKOFF_SECONDS`), mis à zéro dans les tests pour que la
 suite s'exécute instantanément.
 
-## 9. Chemin de migration vers le cloud
+## 9. Passage à l'échelle
+
+La règle : **une heure de collecte coûte la même chose, quel que soit l'âge du
+projet**. Chaque passage ne lit que le nouveau, à trois endroits.
+
+| Étape | Relit tout | Ne lit que le nouveau |
+|---|---|---|
+| Un contrôle dbt sur le lac R2 (4 368 fichiers) | 148 s, 8 736 requêtes | 2,4 s, 42 requêtes |
+| `fct_traffic_hourly`, 42 millions de positions | 17,9 s | 0,11 s |
+| `fct_airport_activity`, 42 millions de positions | 15,1 s | 0,23 s |
+
+La première ligne tient à une variable, `lac_debut`, que la collecte passe à
+dbt (`warehouse/tranches.py`, `lecture_bornee`) : le jour du dernier relevé
+chargé. Sans elle, les contrôles de la couche brute rouvraient tous les fichiers
+du lac à chaque heure, et la facture de lectures grandissait avec l'historique.
+
+Mesures de décembre 2026, depuis un PC ; les 42 millions de positions sont un
+entrepôt local de 10,5 millions recopié quatre fois.
+
+### Vers un autre entrepôt
 
 Le projet est conçu pour que le passage à l'échelle ne soit pas une
 réécriture :

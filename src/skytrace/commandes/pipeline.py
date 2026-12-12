@@ -157,8 +157,7 @@ def _pipeline(args: argparse.Namespace) -> int:
             return CODE_ECHEC_PASSAGER
         logger.info("Table de faits pre-remplie en %d tranche(s).", n)
 
-    build_args = argparse.Namespace(dbt_args=["build"])
-    code = cmd_dbt(build_args)
+    code = cmd_dbt(argparse.Namespace(dbt_args=["build", *tranches.lecture_bornee(settings)]))
     if code == CODE_OK:
         return CODE_OK
 

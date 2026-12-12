@@ -299,3 +299,28 @@ class TestPreRemplissage:
         )
 
         assert n == 0 and appels == []
+
+
+class TestLectureBornee:
+    """Un passage ne rouvre pas tout le lac pour un seul nouveau fichier."""
+
+    def _avec(self, settings, instant):
+        import duckdb
+
+        settings.ensure_directories()
+        with duckdb.connect(str(settings.resolved_duckdb_path)) as connexion:
+            connexion.execute("create schema marts")
+            connexion.execute(
+                "create table marts.fct_aircraft_positions as select ?::timestamptz as snapshot_at",
+                [instant],
+            )
+        return tranches.lecture_bornee(settings)
+
+    def test_part_du_jour_utc_du_dernier_releve(self, settings):
+        # 00 h 30 a Paris : encore la veille en UTC, et les partitions sont en UTC.
+        instant = datetime.fromisoformat("2026-12-12T00:30:00+01:00")
+        assert self._avec(settings, instant) == ["--vars", '{"lac_debut": "2026-12-11"}']
+
+    def test_lit_tout_quand_rien_n_est_charge(self, settings):
+        assert tranches.lecture_bornee(settings) == []
+        assert self._avec(settings, None) == []

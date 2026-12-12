@@ -1,6 +1,10 @@
 {{
     config(
-        materialized = "table"
+        materialized = "incremental",
+        unique_key = "activity_hour",
+        incremental_strategy = "delete+insert",
+        on_schema_change = "append_new_columns",
+        post_hook = "{{ purger_retention('activity_hour') }}"
     )
 }}
 
@@ -13,11 +17,15 @@
     d'activite fiable en tendance, pas un comptage officiel de mouvements.
     Cette approximation est documentee ici plutot que dissimulee dans un
     nom de colonne trompeur.
+
+    Incremental : seule la derniere heure change, les autres sont definitives.
+    La recalculer toutes coutait 15 s par passage sur 42 millions de positions.
 */
 
 with proximity as (
 
     select * from {{ ref('int_positions_near_airports') }}
+    where true {{ seulement_le_nouveau('snapshot_at', 'activity_hour', '>=') }}
 
 ),
 

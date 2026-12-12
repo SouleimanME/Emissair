@@ -37,6 +37,8 @@ def test_chaque_table_incrementale_suit_la_retention_du_lac():
         "fct_aircraft_positions": "snapshot_at",
         "int_positions_near_airports": "snapshot_at",
         "fct_flights": "last_seen",
+        "fct_traffic_hourly": "traffic_hour",
+        "fct_airport_activity": "activity_hour",
         # Une dimension : sa taille est celle du referentiel, pas celle de
         # l'historique. Elle garde les aeroports fermes, a dessein.
         "dim_airport": None,

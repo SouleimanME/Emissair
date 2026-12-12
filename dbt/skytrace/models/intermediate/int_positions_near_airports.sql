@@ -58,14 +58,7 @@ with low_positions as (
     from {{ ref('fct_aircraft_positions') }}
     where (is_on_ground
        or barometric_altitude_m <= {{ approach_altitude_m }})
-    {% if is_incremental() and execute %}
-    -- Borne en litteral, pas en sous-requete : voir fct_aircraft_positions,
-    -- le filtre descend ainsi jusqu'a la lecture de la table.
-    {% set dernier = run_query(
-        "select coalesce(max(snapshot_at), timestamptz '1970-01-01') from " ~ this
-    ).columns[0].values()[0] %}
-    and snapshot_at > timestamptz '{{ dernier.isoformat() }}'
-    {% endif %}
+    {{ seulement_le_nouveau('snapshot_at') }}
 
 ),
 

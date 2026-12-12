@@ -1,6 +1,10 @@
 {{
     config(
-        materialized = "table"
+        materialized = "incremental",
+        unique_key = "traffic_hour",
+        incremental_strategy = "delete+insert",
+        on_schema_change = "append_new_columns",
+        post_hook = "{{ purger_retention('traffic_hour') }}"
     )
 }}
 
@@ -16,11 +20,15 @@
     pas additive dans le temps (sommer 24 heures ne donne PAS le nombre
     d'appareils de la journee, un meme avion volant plusieurs heures).
     D'ou la presence de `position_count`, elle additive, a cote.
+
+    Incremental : seule la derniere heure change, les autres sont definitives.
+    La recalculer toutes coutait 18 s par passage sur 42 millions de positions.
 */
 
 with positions as (
 
     select * from {{ ref('fct_aircraft_positions') }}
+    where true {{ seulement_le_nouveau('snapshot_at', 'traffic_hour', '>=') }}
 
 ),
 

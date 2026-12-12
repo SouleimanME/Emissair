@@ -47,6 +47,7 @@ class _Reglages:
 
     def __init__(self, dossier: Path) -> None:
         self.dbt_project_dir = dossier
+        self.resolved_duckdb_path = dossier / "absent.duckdb"
 
 
 def test_un_test_en_echec_est_reconnu_comme_verdict(tmp_path):
