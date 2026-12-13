@@ -17,9 +17,9 @@ WORKDIR /app
 
 # Les dependances sont installees avant le code : tant que `pyproject.toml`
 # ne change pas, cette couche reste en cache et les rebuilds sont rapides.
-COPY pyproject.toml README.md ./
+COPY pyproject.toml contraintes.txt README.md ./
 COPY src/ ./src/
-RUN pip install --no-cache-dir -e ".[transform,orchestration,dashboard]"
+RUN pip install --no-cache-dir -c contraintes.txt -e ".[transform,orchestration,dashboard]"
 
 COPY dbt/ ./dbt/
 COPY orchestration/ ./orchestration/

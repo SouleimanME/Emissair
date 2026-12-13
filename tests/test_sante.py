@@ -21,6 +21,7 @@ def sans_r2(monkeypatch, tmp_path):
     class Reglages:
         uses_r2 = False
         resolved_data_dir = tmp_path
+        retry_backoff_seconds = 0
 
     monkeypatch.setattr(storage, "get_settings", lambda: Reglages())
     return Reglages()

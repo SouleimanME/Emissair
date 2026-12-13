@@ -14,7 +14,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-import declencher_collecte as dc  # noqa: E402
+import declencher_collecte as dc
 
 
 class TestDiagnostic:

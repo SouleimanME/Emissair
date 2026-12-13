@@ -270,8 +270,12 @@ def publier(
             "construit_le": (maintenant or datetime.now(UTC)).isoformat(),
             **resume,
         }
-        with fichier.open("rb") as entree:
-            ecrire_flux(cle, lambda sortie: shutil.copyfileobj(entree, sortie, _BLOC), settings)
+
+        def verser(sortie) -> None:
+            with fichier.open("rb") as entree:
+                shutil.copyfileobj(entree, sortie, _BLOC)
+
+        ecrire_flux(cle, verser, settings)
 
     # Le manifeste EN DERNIER : avant cette ligne, aucun lecteur ne connait
     # le nouveau fichier.

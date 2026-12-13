@@ -210,12 +210,17 @@ def test_un_resultat_enorme_est_refuse(mini_warehouse):
 def test_la_memoire_du_processus_se_lit():
     """Sans cette lecture, la surveillance ne surveillerait rien."""
     processus = subprocess.Popen(
-        [sys.executable, "-c", "input()"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL
+        [sys.executable, "-c", "print(flush=True); input()"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
     )
     try:
+        # Attendre que Python tourne : mesure trop tot, le processus n'est encore
+        # qu'une coquille de 100 Ko.
+        processus.stdout.readline()
         occupe = sql.memoire_residente(processus)
         if sys.platform in ("linux", "win32"):
-            assert occupe and 100_000 < occupe < 500_000_000
+            assert occupe and 1_000_000 < occupe < 500_000_000
     finally:
         processus.communicate(b"\n", timeout=20)
 

@@ -4,14 +4,21 @@
 PYTHON ?= python
 
 .DEFAULT_GOAL := help
-.PHONY: help install demo pipeline ingest build test lint format docs dagster dashboard clean
+.PHONY: help install contraintes demo pipeline ingest build test lint format docs dagster dashboard clean
 
 help: ## Affiche cette aide
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
 
 install: ## Installe le projet et toutes ses dependances
-	$(PYTHON) -m pip install -e ".[transform,orchestration,dashboard,dev]"
+	$(PYTHON) -m pip install -c contraintes.txt -e ".[transform,agent,orchestration,dashboard,dev]"
+
+contraintes: ## Releve les versions exactes de toutes les dependances (demande `uv`)
+	# Jamais une version de moins de sept jours : un paquet piege est en general
+	# repere et retire avant. `ruff`, lui, est fige a la main dans pyproject.toml.
+	uv pip compile pyproject.toml --upgrade --all-extras --universal --python-version 3.11 \
+		--exclude-newer "7 days" --exclude-newer-package "ruff=0 days" \
+		--no-annotate --no-header --quiet --output-file contraintes.txt
 
 demo: ## Genere un lac synthetique puis construit les modeles (sans reseau)
 	$(PYTHON) scripts/generate_demo_data.py --hours 12

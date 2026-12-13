@@ -67,7 +67,7 @@ def sujets(arguments: list[str]) -> list[tuple[str, str]]:
     """
     # `git` est resolu par le PATH : c'est voulu, l'outil doit marcher
     # partout ou git est installe, sans chemin en dur.
-    sortie = subprocess.run(  # noqa: S603
+    sortie = subprocess.run(
         ["git", "log", "--format=%H%x00%s", *arguments],  # noqa: S607
         capture_output=True,
         check=True,

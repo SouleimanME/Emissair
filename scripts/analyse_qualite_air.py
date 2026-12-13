@@ -34,14 +34,14 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")  # backend sans affichage, pour generer un PNG en CI
-import matplotlib.pyplot as plt  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from skytrace.config import get_settings  # noqa: E402
-from skytrace.stats import estimate  # noqa: E402
-from skytrace.warehouse import connect  # noqa: E402
+from skytrace.config import get_settings
+from skytrace.stats import estimate
+from skytrace.warehouse import connect
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
 REPORT = DOCS / "analyse_trafic_qualite_air.md"

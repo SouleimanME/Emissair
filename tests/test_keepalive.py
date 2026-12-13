@@ -53,7 +53,7 @@ class _Handler(SimpleHTTPRequestHandler):
         self._corps = corps
         super().__init__(*args, **kwargs)
 
-    def do_GET(self):  # noqa: N802 - nom impose par http.server
+    def do_GET(self):
         contenu = self._corps.encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")

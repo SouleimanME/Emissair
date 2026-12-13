@@ -30,6 +30,9 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
+    # Cinq minutes d'ordinaire, une demi-heure quand l'entrepot se reconstruit.
+    # Sans plafond, un passage bloque tiendrait la file six heures.
+    timeout-minutes: 55
     env:
       # Zone monde : couverture ADS-B mondiale (dense en Europe/Amerique du
       # Nord, plus clairsemee ailleurs). 4 credits/appel, 48/jour = 192/400.
@@ -71,16 +74,10 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/setup-python@v7
+      - uses: ./.github/actions/python
         with:
-          python-version: "3.12"
-          cache: pip
-
-      - name: Installation
-        # `agent` : le client Anthropic, pour le Journal du ciel.
-        # `ml` : scikit-learn, pour la prevision du trafic. Le cache pip
-        # (setup-python) evite de le retelecharger a chaque passage.
-        run: pip install -e ".[transform,agent,ml]"
+          # `agent` : le Journal du ciel. `ml` : la prevision du trafic.
+          extras: transform,agent,ml
 
       - name: Verification de l'acces R2
         run: skytrace storage-check
@@ -199,6 +196,7 @@ jobs:
     # Ce workflow-ci, relance chaque heure de l'exterieur, declenche la visite toutes
     # les quatre heures. Job separe : son echec ne met pas la collecte au rouge.
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     if: ${{ always() }}
     needs: collect
     permissions:

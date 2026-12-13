@@ -1,57 +1,40 @@
 name: Veille de la collecte
 
-# Les pannes SILENCIEUSES : une collecte verte qui n'ecrit rien, un cron
-# desactive, des identifiants R2 expires. Une question les couvre toutes : quand
+# Les pannes SILENCIEUSES : une collecte verte qui n'ecrit rien, un cron non
+# declenche, des identifiants R2 expires. Une question les couvre toutes : quand
 # le LAC a-t-il ete ecrit pour la derniere fois ? Le lac et non l'entrepot, qu'on
 # peut reconstruire tout frais a partir d'un lac fige.
+#
+# Le lac est vieux : la veille relance la collecte, la vraie, celle qui publie
+# aussi l'entrepot que lit le site. Si elle echoue a son tour, c'est elle qui passe
+# au rouge et previent.
 #
 # Limite : si GitHub desactive les crons du depot, celui-ci s'eteint aussi. C'est
 # le battement de `collect.yml` qui couvre ce cas.
 
 on:
   schedule:
-    # Deux fois par jour, decale des heures rondes ou la contention est
-    # maximale (meme raison que pour la collecte).
-    #
-    # Une veille n'a pas besoin d'etre frequente, elle a besoin d'etre
-    # fiable. Detecter en douze heures un arret de collecte est amplement
-    # suffisant : le seuil d'alerte est lui-meme a dix heures.
-    - cron: "41 5,17 * * *"
+    # Toutes les trois heures, hors des heures rondes ou GitHub est charge.
+    - cron: "5 */3 * * *"
   workflow_dispatch: {}
 
 permissions:
-  # Le jeton du workflow ne sert qu'a recuperer le code. Sans cette
-  # declaration il herite du reglage du depot, qui peut permettre l'ecriture :
-  # une dependance compromise pourrait alors pousser un commit.
   contents: read
+  # Pour relancer la collecte.
+  actions: write
 
 concurrency:
-  # Groupe partage avec `collect.yml` : l'etape de reparation ecrit dans
-  # l'entrepot, et DuckDB n'admet qu'un seul ecrivain. Elle attend son tour :
-  # a `true`, elle annulait la collecte en cours.
-  group: collecte
-  cancel-in-progress: false
+  # Surtout pas le groupe de la collecte : GitHub n'y garde qu'un passage en
+  # attente, la veille en chasserait une collecte.
+  group: veille
+  cancel-in-progress: true
 
 jobs:
   fraicheur:
     name: Fraicheur du lac
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
-      HEARTBEAT_URL: ${{ secrets.SKYTRACE_HEARTBEAT_URL }}
-      # LA REPARATION DOIT COLLECTER LA MEME ZONE QUE LA COLLECTE.
-      # Sans ces deux variables, la valeur par defaut s'applique - c'est
-      # `france`, une fenetre dix fois plus etroite. Un rattrapage
-      # deposerait alors un releve partiel indiscernable des autres, et
-      # creuserait un trou artificiel dans toutes les series. L'erreur a
-      # deja ete commise a la main : elle ne doit pas etre automatisee.
-      SKYTRACE_REGION: world
-      # Identifiants OpenSky, FACULTATIFS. Sans eux le client reste anonyme :
-      # la collecte courante fonctionne, mais l'historique est refuse et le
-      # budget quotidien est dix fois plus bas. Les definir active le
-      # rattrapage des trous sans autre changement.
-      OPENSKY_CLIENT_ID: ${{ secrets.OPENSKY_CLIENT_ID }}
-      OPENSKY_CLIENT_SECRET: ${{ secrets.OPENSKY_CLIENT_SECRET }}
-      SKYTRACE_DUCKDB_PATH: ${{ github.workspace }}/data/warehouse/skytrace.duckdb
       SKYTRACE_R2_ACCOUNT_ID: ${{ secrets.SKYTRACE_R2_ACCOUNT_ID }}
       SKYTRACE_R2_BUCKET: ${{ secrets.SKYTRACE_R2_BUCKET }}
       SKYTRACE_R2_ACCESS_KEY_ID: ${{ secrets.SKYTRACE_R2_ACCESS_KEY_ID }}
@@ -72,53 +55,16 @@ jobs:
             echo "active=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/setup-python@v7
+      - uses: ./.github/actions/python
         if: steps.garde.outputs.active == 'true'
-        with:
-          python-version: "3.12"
-          cache: pip
 
-      - name: Installation
+      - name: Le lac a moins de trois heures, ou la collecte repart
         if: steps.garde.outputs.active == 'true'
-        # La chaine de transformation est necessaire : cette tache ne se
-        # contente plus de constater, elle repare.
-        run: pip install -e ".[transform]"
-
-      - name: Age du dernier releve
-        id: fraicheur
-        if: steps.garde.outputs.active == 'true'
-        # Dix heures : les ecarts mesures entre deux collectes vont de la
-        # minute a plus de trois heures, le cron GitHub n'etant pas ponctuel.
-        # Un seuil serre alerterait en permanence, donc n'alerterait plus.
-        #
-        # `continue-on-error` n'est PAS une facon d'ignorer l'echec : c'est ce
-        # qui permet a l'etape suivante de le rattraper. Sans lui, la tache
-        # s'arreterait ici et se contenterait de prevenir.
-        continue-on-error: true
-        run: skytrace watchdog --max-age-hours 10
-
-      - name: Reparation - collecter puisque personne ne l'a fait
-        if: steps.garde.outputs.active == 'true' && steps.fraicheur.outcome == 'failure'
-        # Collecte elle-meme plutot que d'envoyer un courriel : la panne la plus
-        # frequente est un cron non declenche. Le workflow ne passe au rouge que si
-        # cette reparation echoue aussi.
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "Lac perime : collecte de rattrapage."
-          skytrace pipeline
-          skytrace publier-sante
-
-      - name: Rattrapage des trous de la serie
-        if: steps.garde.outputs.active == 'true'
-        # Ne rejoue que les releves manques de moins d'une heure, ce qu'OpenSky
-        # sert a un compte. Sans identifiants, ne fait rien et sort en 0. Douze
-        # releves au plus par passage, pour borner la depense en credits.
-        run: skytrace backfill --max-snapshots 12
-
-      - name: Battement de coeur apres reparation
-        if: >-
-          steps.garde.outputs.active == 'true'
-          && steps.fraicheur.outcome == 'failure'
-          && env.HEARTBEAT_URL != ''
-        # La reparation a produit une collecte : le battement doit partir,
-        # sinon le moniteur externe alerterait pour une panne deja resolue.
-        run: curl --fail --silent --show-error --max-time 20 --retry 3 "$HEARTBEAT_URL"
+          if skytrace watchdog --max-age-hours 3; then
+            exit 0
+          fi
+          echo "::warning::Lac perime : collecte relancee."
+          gh workflow run collect.yml --repo "${{ github.repository }}"

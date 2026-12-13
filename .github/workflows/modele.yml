@@ -3,12 +3,13 @@ name: Reentrainement du modele
 # Reentraine et applique le classifieur chaque semaine : environ 4 600 appareils
 # nouveaux par jour n'ont pas encore de prediction.
 #
-#   1. `dbt build`   - reconstruit les marts depuis le lac
-#   2. `model train` - apprend sur ces marts, enregistre une version datee
+#   1. l'entrepot de la derniere collecte, tel qu'elle l'a garde
+#   2. `model train` - apprend sur ses marts, enregistre une version datee
 #   3. `model score` - classe TOUS les appareils, ecrit dans le lac
-#   4. `dbt build`   - relit le fichier fraichement ecrit
 #
-# L'artefact n'est pas versionne : il se reconstruit ici a chaque fois.
+# La collecte suivante lit ce fichier, donc une heure plus tard au plus. Rien n'est
+# reconstruit ici : relire tout l'historique d'un bloc a fini par depasser la
+# demi-heure. L'artefact n'est pas versionne : il se refait a chaque passage.
 
 on:
   schedule:
@@ -17,9 +18,9 @@ on:
   workflow_dispatch: {}
 
 concurrency:
-  # Jamais en meme temps que la collecte : les deux ecrivent dans l'entrepot,
-  # et DuckDB n'autorise qu'un seul ecrivain.
-  group: collecte
+  # Un groupe a part : ce travail a sa propre copie de l'entrepot. Dans celui de la
+  # collecte, GitHub n'y garde qu'un passage en attente et annule les autres.
+  group: modele
   cancel-in-progress: false
 
 permissions:
@@ -29,7 +30,7 @@ jobs:
   entrainer:
     name: Entrainer et appliquer le classifieur
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 55
     env:
       SKYTRACE_R2_ACCOUNT_ID: ${{ secrets.SKYTRACE_R2_ACCOUNT_ID }}
       SKYTRACE_R2_BUCKET: ${{ secrets.SKYTRACE_R2_BUCKET }}
@@ -37,14 +38,15 @@ jobs:
       SKYTRACE_R2_SECRET_ACCESS_KEY: ${{ secrets.SKYTRACE_R2_SECRET_ACCESS_KEY }}
       SKYTRACE_REGION: world
       SKYTRACE_DUCKDB_PATH: ${{ github.workspace }}/data/warehouse/skytrace.duckdb
+      SKYTRACE_DUCKDB_MEMORY_LIMIT: 10GB
 
     steps:
       - uses: actions/checkout@v7
 
       - name: Secrets R2 presents ?
         id: garde
-        # Sur un fork, les secrets n'existent pas : on s'arrete proprement
-        # plutot que d'echouer et d'alerter pour rien.
+        # Un depot forke n'a ni lac ni secrets : rien a entrainer, et surtout
+        # rien a signaler en echec.
         run: |
           if [ -z "${SKYTRACE_R2_BUCKET}" ]; then
             echo "Secrets R2 absents : rien a faire."
@@ -53,21 +55,23 @@ jobs:
             echo "active=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/setup-python@v7
+      - uses: ./.github/actions/python
         if: steps.garde.outputs.active == 'true'
         with:
-          python-version: "3.12"
-          cache: pip
+          extras: transform,ml
 
-      - name: Installation
+      - name: Entrepot de la derniere collecte
+        id: entrepot
         if: steps.garde.outputs.active == 'true'
-        # L'extra `ml` porte scikit-learn, absent des runners de collecte :
-        # ni le collecteur ni le tableau de bord n'en ont besoin.
-        run: pip install -e ".[transform,ml]"
+        uses: actions/cache/restore@v6
+        with:
+          path: data/warehouse
+          key: entrepot-${{ hashFiles('dbt/skytrace/models/**', 'dbt/skytrace/macros/**', 'dbt/skytrace/dbt_project.yml') }}-${{ github.run_id }}
+          restore-keys: entrepot-
 
-      - name: Reconstruction des marts
-        if: steps.garde.outputs.active == 'true'
-        run: skytrace dbt build
+      - name: Sans lui, le construire par tranches
+        if: steps.garde.outputs.active == 'true' && steps.entrepot.outputs.cache-matched-key == ''
+        run: skytrace pipeline --sauter-si-recent 180
 
       - name: Entrainement
         if: steps.garde.outputs.active == 'true'
@@ -76,13 +80,3 @@ jobs:
       - name: Scoring de toute la flotte
         if: steps.garde.outputs.active == 'true'
         run: skytrace model score
-
-      - name: Republication des marts de prediction
-        if: steps.garde.outputs.active == 'true'
-        # Le mart relit le fichier que l'etape precedente vient d'ecrire.
-        # Sans cette passe, le scoring resterait invisible.
-        run: skytrace dbt build --select fct_aircraft_predictions
-
-      - name: Publication de l'etat du pipeline
-        if: steps.garde.outputs.active == 'true'
-        run: skytrace publier-sante

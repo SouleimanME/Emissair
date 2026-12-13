@@ -134,21 +134,27 @@ def _pipeline(args: argparse.Namespace) -> int:
     except Exception as exc:  # noqa: BLE001 - la purge ne doit pas casser la collecte
         logger.warning("Retention ignoree : %s", exc)
 
-    # Le compte rendu de la derniere execution est efface AVANT celle-ci. Sans
-    # cela, un build qui echoue trop tot pour en ecrire un (lac injoignable,
-    # erreur de compilation) laisserait lire celui de la veille : une coupure
-    # reseau passerait pour un verdict de qualite, et le workflow cesserait de
-    # reessayer precisement quand reessayer avait un sens.
-    compte_rendu = settings.dbt_project_dir / "target" / "run_results.json"
-    compte_rendu.unlink(missing_ok=True)
+    code = _transformer(settings)
+    if code == CODE_VERDICT_QUALITE and settings.resolved_duckdb_path.exists():
+        # L'entrepot vient du passage precedent, et une table incrementale peut y
+        # avoir garde un etat que les donnees n'expliquent plus. Il se deduit tout
+        # entier du lac : on le refait une fois avant de deranger quelqu'un.
+        logger.warning("Verdict de qualite : entrepot refait depuis le lac avant de conclure.")
+        settings.resolved_duckdb_path.unlink()
+        code = _transformer(settings)
+    return code
 
-    # Entrepot neuf (runner ephemere sans cache) : la table de faits est
-    # construite par tranches AVANT le build. Lue d'un coup, l'histoire entiere
-    # ne tenait plus dans les 16 Go du runner a partir de decembre 2026 : trois
-    # tentatives de 13 minutes, toutes tuees, a chaque heure. Le build qui suit
-    # ne traite plus que la derniere tranche, en incremental.
+
+def _transformer(settings) -> int:
+    """`dbt build` sur ce que le lac a de nouveau ; par tranches si l'entrepot est neuf."""
     from skytrace.warehouse import tranches
 
+    # Efface AVANT : un build qui echoue trop tot pour ecrire son compte rendu
+    # laisserait lire le precedent, et une coupure reseau passerait pour un verdict.
+    (settings.dbt_project_dir / "target" / "run_results.json").unlink(missing_ok=True)
+
+    # L'historique entier ne tient pas dans les 16 Go du runner : la table de faits
+    # se construit par tranches, et le build ne traite plus que la derniere.
     if tranches.faits_absents(settings):
         try:
             n = tranches.pre_remplir(settings)
@@ -158,21 +164,10 @@ def _pipeline(args: argparse.Namespace) -> int:
         logger.info("Table de faits pre-remplie en %d tranche(s).", n)
 
     code = cmd_dbt(argparse.Namespace(dbt_args=["build", *tranches.lecture_bornee(settings)]))
-    if code == CODE_OK:
-        return CODE_OK
-
-    # L'ingestion a reussi : le snapshot est ecrit, les credits sont depenses.
-    # Si ce qui a echoue est un VERDICT sur ces donnees, le rejouer ne fera que
-    # recommencer la depense pour obtenir le meme verdict. On le dit au workflow
-    # par le code de sortie, plutot que de le laisser deviner.
-    verdicts = _verdicts_de_qualite(settings)
-    if verdicts:
-        logger.error(
-            "Verdict de qualite sur des donnees deja ecrites : %s. "
-            "Rejouer la collecte rendra le meme verdict ; corriger la donnee "
-            "ou la regle.",
-            ", ".join(verdicts),
-        )
+    # Un VERDICT sur des donnees deja ecrites se repetera a l'identique : on le dit
+    # au workflow par le code de sortie, pour qu'il ne rejoue pas la collecte.
+    if code != CODE_OK and (verdicts := _verdicts_de_qualite(settings)):
+        logger.error("Verdict de qualite sur des donnees ecrites : %s.", ", ".join(verdicts))
         return CODE_VERDICT_QUALITE
     return code
 

@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import io
 import re
-import xml.etree.ElementTree as ET  # noqa: S405 - XML d'une source publique, borne en taille
+import xml.etree.ElementTree as ET
 import zipfile
 
 import httpx

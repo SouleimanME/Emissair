@@ -27,6 +27,7 @@ jobs:
   quality:
     name: Lint et tests unitaires
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -38,16 +39,10 @@ jobs:
           # Deux commits : la verification des messages compare HEAD~1..HEAD.
           fetch-depth: 2
 
-      - uses: actions/setup-python@v7
+      - uses: ./.github/actions/python
         with:
-          python-version: ${{ matrix.python-version }}
-          cache: pip
-
-      - name: Installation
-        # `dashboard` : les tests importent les modules de la page, qui importent
-        # Streamlit. Sans lui la CI echouait sur un test qui passait partout
-        # ailleurs.
-        run: pip install -e ".[transform,agent,dashboard,dev]"
+          version: ${{ matrix.python-version }}
+          extras: transform,agent,dashboard,dev
 
       - name: Lint (ruff)
         run: ruff check .
@@ -68,13 +63,9 @@ jobs:
         # Sur la seule version deployee : les autres servent a verifier le code, et
         # une alerte sur des dependances jamais installees serait sans objet.
         if: matrix.python-version == '3.12'
-        # A chaque commit : une faille publiee demain fera rougir la CI.
-        #
-        # Les quatre exceptions sont des denis de service de `sqlparse` 0.5.5 sur du
-        # SQL fourni par un attaquant ; ici il ne lit que les modeles du depot. La
-        # version corrigee exige dbt-core >= 1.12, que `dagster-dbt` interdit encore.
-        run: |
-          pip-audit --progress-spinner off             --ignore-vuln PYSEC-2026-3696             --ignore-vuln PYSEC-2026-3697             --ignore-vuln PYSEC-2026-3698             --ignore-vuln PYSEC-2026-3699
+        # A chaque commit : une faille publiee demain fera rougir la CI. La mise a
+        # jour hebdomadaire (dependances.yml) apporte le correctif.
+        run: pip-audit --progress-spinner off
 
       - name: Tests unitaires
         run: pytest --cov=skytrace --cov-report=term-missing
@@ -82,6 +73,7 @@ jobs:
   pipeline:
     name: Chaine de transformation et qualite des donnees
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # La logique metier vit dans le SQL : une CI qui ne testerait que le
     # Python passerait a cote de l'essentiel. On execute donc la chaine dbt
     # complete et ses controles sur un jeu de donnees synthetique.
@@ -92,13 +84,9 @@ jobs:
           # precedent avant de lancer ceux d'aujourd'hui.
           fetch-depth: 2
 
-      - uses: actions/setup-python@v7
+      - uses: ./.github/actions/python
         with:
-          python-version: "3.12"
-          cache: pip
-
-      - name: Installation
-        run: pip install -e ".[transform,analysis]"
+          extras: transform,analysis
 
       - name: Generation du lac de donnees synthetique
         run: python scripts/generate_demo_data.py --hours 12 --per-hour 4 --aircraft 200
@@ -186,16 +174,13 @@ jobs:
   orchestration:
     name: Validation des definitions Dagster
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v7
+      - uses: ./.github/actions/python
         with:
-          python-version: "3.12"
-          cache: pip
-
-      - name: Installation
-        run: pip install -e ".[transform,orchestration]"
+          extras: transform,orchestration
 
       - name: Generation du lac de donnees synthetique
         run: python scripts/generate_demo_data.py --hours 2 --per-hour 2 --aircraft 50

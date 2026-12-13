@@ -14,7 +14,7 @@ demande aucune action apprend a ignorer les suivantes**.
 Chaque mecanisme ci-dessous applique la meme regle : reparer d'abord, ne
 signaler que ce qui resiste.
 
-## Les quatre couches
+## Les couches
 
 ### 1. Reessais dans la collecte
 
@@ -28,22 +28,17 @@ table de faits est incrementale en `delete+insert` sur la cle
 (appareil, instant) - donc rejouer ne duplique rien. Le workflow ne rougit que
 si les trois echouent.
 
-### 2. La veille repare au lieu de prevenir
+### 2. La veille relance la collecte
 
-`veille.yml` constatait l'arret de la collecte et passait au rouge. Il fallait
-ensuite aller cliquer.
+`veille.yml` demande toutes les trois heures quand le lac a ete ecrit pour la
+derniere fois. Au-dela de trois heures, elle relance `collect.yml` : la panne
+la plus frequente, un cron que GitHub n'a pas declenche, se resout sans que
+personne ne soit prevenu. Si la collecte relancee echoue, c'est elle qui passe
+au rouge, et le courriel est merite.
 
-Elle **collecte elle-meme** desormais. La panne la plus frequente - le cron de
-collecte n'a pas ete declenche - se resout sans que personne ne soit prevenu.
-Le workflow ne passe au rouge que si la reparation echoue aussi : a ce
-moment-la, le courriel est merite.
-
-Deux passages par jour, seuil a dix heures.
-
-> La reparation force `SKYTRACE_REGION: world`. Sans cette variable, la valeur
-> par defaut (`france`) s'appliquerait et deposerait un releve dix fois plus
-> etroit, indiscernable des autres en aval. L'erreur a deja ete commise a la
-> main ; elle ne devait pas etre automatisee.
+> Jusqu'au 13 decembre 2026, la veille collectait elle-meme. Elle ne publiait
+> pas l'entrepot que lit le site : le lac repartait, la page restait figee.
+> Relancer la vraie collecte evite d'avoir deux chemins a tenir d'accord.
 
 ### 3. Le maintien en eveil ne crie plus pour un clic manque
 
@@ -56,9 +51,36 @@ navigateur.** Si le service repond a la fin, le workflow reussit meme si le
 pilotage a echoue. Faire autrement revenait a mesurer la fiabilite de
 Playwright au lieu de celle du service.
 
-### 4. Anti-inactivite : la seule extinction certaine
+### 4. Un entrepot abime se refait tout seul
 
-**C'est le mecanisme le plus important des quatre.**
+L'entrepot voyage d'une heure a l'autre dans un cache. Une seule ligne fausse
+heritee d'un passage precedent a donc arrete la collecte neuf heures, le 12
+decembre 2026 : chaque passage retrouvait la meme ligne et le meme verdict.
+
+Quand un controle de qualite echoue sur un entrepot herite, la collecte
+l'efface et le reconstruit depuis le lac, une fois. Si l'entrepot neuf echoue
+aussi, la donnee est vraiment fausse et le verdict tient.
+
+### 5. Une ecriture refusee est reessayee
+
+Un HTTP 400 passager de R2 annulait la publication d'une heure entiere. Chaque
+ecriture a maintenant quatre essais, de plus en plus espaces.
+
+### 6. Les dependances avancent seules, apres essai
+
+`contraintes.txt` fige la version exacte des 180 paquets, installee partout :
+collecte, site, CI, image Docker. Avant lui, une version publiee dans la nuit
+pouvait arreter la collecte sans qu'une ligne du depot ait change.
+
+`dependances.yml` les met a jour chaque semaine, rejoue les tests et toute la
+transformation, et n'adopte les nouvelles versions que si tout passe. Aucune
+version de moins de sept jours n'est prise : un paquet piege est en general
+retire avant. Le travail qui a le droit d'ecrire dans le depot n'execute aucune
+dependance.
+
+### 7. Anti-inactivite : la seule extinction certaine
+
+**C'est le mecanisme le plus important de tous.**
 
 GitHub desactive automatiquement les taches planifiees d'un depot public reste
 **soixante jours sans activite**. Ce n'est ni un incident ni un alea : c'est
@@ -66,7 +88,7 @@ une regle documentee qui finira par s'appliquer. Un projet termine n'est plus
 modifie, donc il s'eteint tout seul - exactement quand plus personne ne le
 surveille.
 
-Les trois couches precedentes traitent des pannes passageres. Celle-ci traite
+Les couches precedentes traitent des pannes passageres. Celle-ci traite
 la seule extinction **certaine**.
 
 `anti-inactivite.yml` ecrit la date dans `.github/derniere-activite.txt` et
@@ -75,7 +97,7 @@ deux passages, soit un quart du delai : large marge si un passage saute.
 
 Cout : vingt-six commits par an, tous marques `chore:` et `[skip ci]`.
 
-### 5. Le modele se reentraine seul
+### 8. Le modele se reentraine seul
 
 Le classifieur etait entraine et applique A LA MAIN. Mesure quatre jours
 apres le dernier passage : **18 581 appareils sur 93 652, soit 19,8 %,
@@ -84,7 +106,7 @@ et l'ecart se creusait d'environ 4 600 appareils par jour. Un tableau de bord
 qui annonce des "trous combles" alors que le nombre de trous augmente dit le
 contraire de la verite.
 
-`modele.yml` s'en charge chaque lundi : reconstruction des marts,
+`modele.yml` s'en charge chaque lundi : reprise de l'entrepot de la collecte,
 entrainement, scoring de toute la flotte, republication du mart de
 predictions. Apres passage : **0,5 % non scores**, contre 19,8 %.
 
@@ -102,11 +124,14 @@ auraient ete sous-estimes d'un an, silencieusement et pour toujours. Un
 tableau de bord cense tourner des annees ne peut pas contenir l'annee de sa
 propre ecriture.
 
-**Trois workflows ecrivaient dans l'entrepot avec des groupes de concurrence
-differents.** Depuis que la veille repare, elle collecte donc elle ecrit ; le
-reentrainement aussi. DuckDB n'autorise qu'un seul ecrivain : deux taches
-lancees en meme temps se seraient marchees dessus. Les trois partagent
-desormais le groupe `collecte` et s'attendent.
+**Les workflows partageaient la file de la collecte.** GitHub n'y garde qu'un
+passage en attente : le suivant chasse le precedent. La veille et le
+reentrainement annulaient donc des collectes. Chacun a maintenant sa file ;
+chaque machine ayant son propre disque, rien ne se marche dessus.
+
+**Aucun travail n'avait de duree maximale.** Un passage bloque aurait tenu la
+file six heures, le defaut de GitHub. Tous s'arretent desormais en moins d'une
+heure, et un test refuse un travail sans limite.
 
 ## Ce qui grandit, et jusqu'ou
 
@@ -126,11 +151,13 @@ entierement a chaque passage.
 | Situation | Courriel ? | Pourquoi |
 |---|---|---|
 | Collecte ratee une fois | non | reessayee |
-| Cron de collecte non declenche | non | la veille collecte a sa place |
+| Cron de collecte non declenche | non | la veille relance la collecte |
+| Entrepot abime | non | refait depuis le lac |
+| Ecriture refusee par R2 | non | reessayee quatre fois |
 | Navigateur capricieux | non | reessaye, verdict sur le service |
 | Application endormie | non | reveillee par le keepalive |
 | Trois collectes de suite en echec | **oui** | quelque chose resiste |
-| Reparation impossible | **oui** | le systeme ne sait pas resoudre |
+| Nouvelle version d'un paquet incompatible | **oui** | l'ancienne reste en place, rien ne presse |
 | Test dur de qualite en echec | **oui** | la donnee est fausse, il faut regarder |
 
 Les trois derniers cas sont exactement ceux qui meritent votre attention. Si

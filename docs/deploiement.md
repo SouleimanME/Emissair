@@ -184,17 +184,13 @@ fois ? On interroge donc le lac et non l'entrepot, qu'une reconstruction
 fraiche a partir d'un lac fige rendrait faussement rassurant.
 
 ```bash
-skytrace watchdog --max-age-hours 10
+skytrace watchdog --max-age-hours 3
 ```
 
-La commande sort en erreur si le dernier releve depasse le seuil, ce qui fait
-passer le workflow `veille.yml` au rouge et declenche le courriel de GitHub.
-Pas de service de plus, pas de compte de plus.
-
-Le seuil de dix heures est large a dessein : les ecarts mesures entre deux
-collectes vont de la minute a plus de trois heures, et la cadence est passee
-a une collecte par heure. Un seuil serre alerterait en permanence,
-c'est-a-dire n'alerterait plus.
+La commande sort en erreur si le dernier releve depasse le seuil. Le workflow
+`veille.yml` la lance toutes les trois heures et, dans ce cas, relance la
+collecte. C'est elle qui passe au rouge, et declenche le courriel de GitHub, si
+la panne resiste.
 
 ### L'angle mort de cette veille
 

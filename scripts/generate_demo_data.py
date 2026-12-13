@@ -34,9 +34,9 @@ import pyarrow.parquet as pq
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from skytrace.config import get_settings  # noqa: E402
-from skytrace.ingestion.states import partition_key  # noqa: E402
-from skytrace.opensky.schema import states_to_arrow  # noqa: E402
+from skytrace.config import get_settings
+from skytrace.ingestion.states import partition_key
+from skytrace.opensky.schema import states_to_arrow
 
 SEED = 20260817
 

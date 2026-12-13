@@ -65,7 +65,9 @@ dev = [
     # Plotly. Sans lui la CI s'arretait a la collecte de tests/test_lecture.py.
     "plotly>=5.22",
     "respx>=0.21",
-    "ruff>=0.5",
+    # Version exacte : une nouvelle regle ne doit pas bloquer la mise a jour
+    # automatique des autres paquets.
+    "ruff==0.17.7",
     # Audit des vulnerabilites connues des dependances. Dans le `dev` plutot
     # que dans les extras d'execution : c'est un outil de controle, il n'a
     # rien a faire dans un runner de collecte.
@@ -95,7 +97,7 @@ src = ["src", "dashboard", "tests"]
 # fichiers et le sens des dependances sont verifies par tests/test_structure.py.
 select = [
     "E", "F", "I", "UP", "B", "SIM", "N", "S",
-    "C90", "PLR0912", "PLR0915", "ARG", "ERA", "RET", "PERF", "PLW",
+    "C90", "PLR0912", "PLR0915", "ARG", "ERA", "RET", "PERF", "PLW", "BLE", "RUF100",
 ]
 ignore = ["E501"]
 

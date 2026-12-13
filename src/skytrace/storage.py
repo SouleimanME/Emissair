@@ -14,6 +14,7 @@ sans faire exploser le depot git.
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
 from dataclasses import dataclass
@@ -24,6 +25,13 @@ from typing import Any
 import pyarrow as pa
 import pyarrow.parquet as pq
 from pyarrow.fs import FileInfo, FileSelector, FileSystem, FileType, LocalFileSystem
+from tenacity import (
+    Retrying,
+    before_sleep_log,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 from skytrace.config import Settings, get_settings
 from skytrace.logging_conf import get_logger
@@ -60,7 +68,25 @@ def stockage(settings: Settings | None = None) -> tuple[FileSystem, str]:
 
 
 def ecrire_flux(cle: str, ecriture, settings: Settings | None, **options) -> WriteResult:
-    """Ouvre `cle` en ecriture, la confie a `ecriture(flux)`, et rend l'URI et la taille."""
+    """Ouvre `cle` en ecriture, la confie a `ecriture(flux)`, et rend l'URI et la taille.
+
+    Reessaye : R2 refuse parfois un envoi valable (HTTP 400 ou 5xx passager), et un
+    objet s'ecrit en entier ou pas du tout. `ecriture` peut donc etre rappelee.
+    """
+    settings = settings or get_settings()
+    for essai in Retrying(
+        retry=retry_if_exception_type(OSError),
+        stop=stop_after_attempt(4),
+        wait=wait_exponential(multiplier=settings.retry_backoff_seconds, max=30),
+        before_sleep=before_sleep_log(logger, logging.WARNING),
+        reraise=True,
+    ):
+        with essai:
+            return _ecrire_une_fois(cle, ecriture, settings, **options)
+    raise AssertionError("inatteignable")
+
+
+def _ecrire_une_fois(cle: str, ecriture, settings: Settings, **options) -> WriteResult:
     fs, racine = stockage(settings)
     chemin = f"{racine}/{cle}"
     en_local = isinstance(fs, LocalFileSystem)
@@ -164,26 +190,30 @@ def date_de_partition(chemin: str) -> date | None:
     return date.fromisoformat(trouve[1]) if trouve else None
 
 
-def prune_old_states(keep_days: int, settings: Settings | None = None) -> int:
-    """Supprime les snapshots de trafic plus vieux que `keep_days` jours.
+#: Les releves horaires, une partition par jour : tout ce qui grossit sans fin.
+RELEVES_HORAIRES = ("raw/opensky_states", "raw/adsblol", "raw/adsblol_interrogations")
 
-    Borne le stockage pour rester sous le palier gratuit R2. Ne touche qu'aux
-    positions (le gros du volume) ; les referentiels sont petits et rafraichis
-    par ecrasement. Renvoie le nombre de fichiers supprimes.
+
+def prune_old_states(keep_days: int, settings: Settings | None = None) -> int:
+    """Supprime les releves horaires plus vieux que `keep_days` jours ; rend leur nombre.
+
+    Borne le stockage pour rester sous le palier gratuit R2. Les referentiels,
+    petits et rafraichis par ecrasement, ne sont pas concernes.
     """
     if keep_days <= 0:
         return 0
     limite = (datetime.now(UTC) - timedelta(days=keep_days)).date()
     perimes = [
         info.path
-        for info in releves(settings)
+        for prefixe in RELEVES_HORAIRES
+        for info in fichiers(prefixe, settings, recursif=True)
         if (jour := date_de_partition(info.path)) and jour < limite
     ]
     fs, _ = stockage(settings)
     for chemin in perimes:
         fs.delete_file(chemin)
     if perimes:
-        logger.info("Retention : %d snapshots de plus de %d j supprimes", len(perimes), keep_days)
+        logger.info("Retention : %d releves de plus de %d j supprimes", len(perimes), keep_days)
     return len(perimes)
 
 
@@ -203,9 +233,8 @@ def check_connectivity(settings: Settings | None = None) -> str:
 #: avec des motifs larges : un document d'exploitation n'est pas de la donnee.
 HEALTH_KEY = "sante.json"
 
-#: Au-dela, la collecte est consideree a l'arret. Meme valeur que le seuil
-#: de `skytrace watchdog` : deux seuils differents pour la meme question
-#: finiraient par se contredire.
+#: Au-dela, le document public annonce la collecte a l'arret. Large a dessein :
+#: la veille (`veille.yml`) l'a deja relancee trois fois quand on en arrive la.
 HEALTH_STALE_AFTER_HOURS = 10
 
 

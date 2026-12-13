@@ -109,7 +109,7 @@ l'application s'endormir une fois, et confirmer que l'alerte arrive.
 |---|---|---|
 | `collect.yml` | collecte un releve | une fois par heure |
 | `keepalive.yml` | ouvre une vraie session, reveille si besoin | 3 fois par jour |
-| `veille.yml` | echoue si le lac n'a pas ete ecrit depuis 10 h | 2 fois par jour |
+| `veille.yml` | relance la collecte si le lac n'a pas ete ecrit depuis 3 h | toutes les 3 h |
 
 Ces trois-la restent utiles quand GitHub fonctionne. Le moniteur externe est
 la couche qui tient quand il ne fonctionne plus.

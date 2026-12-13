@@ -117,8 +117,8 @@ absence ne peut pas etre falsifiee par un composant a l'arret.
 [Healthchecks.io](https://healthchecks.io), periode 1 heure, delai de grace
 3 heures, et son adresse de ping dans le secret `SKYTRACE_HEARTBEAT_URL`.
 
-**Ce qui s'active seul.** `collect.yml` et `veille.yml` envoient deja le
-battement en derniere etape, et sautent l'etape quand le secret est absent.
+**Ce qui s'active seul.** `collect.yml` envoie deja le battement en derniere
+etape, et saute l'etape quand le secret est absent.
 
 ---
 

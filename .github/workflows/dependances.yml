@@ -1,0 +1,99 @@
+name: Mise a jour des dependances
+
+# Chaque semaine : resout les dernieres versions, les essaie de bout en bout, et
+# ne les adopte que si tout passe. La production n'installe ainsi que des versions
+# deja testees ensemble (contraintes.txt), sans que personne n'ait a s'en occuper.
+# Un echec ne change rien : les versions en place restent, et l'essai recommence la
+# semaine suivante.
+
+on:
+  schedule:
+    - cron: "37 2 * * 3"
+  workflow_dispatch: {}
+
+concurrency:
+  group: dependances
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  essayer:
+    name: Essayer les dernieres versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      change: ${{ steps.resolution.outputs.change }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Resolution des dernieres versions
+        id: resolution
+        run: |
+          pip install uv
+          make contraintes
+          if git diff --quiet -- contraintes.txt; then
+            echo "Deja a jour."
+            echo "change=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff --unified=0 -- contraintes.txt
+            echo "change=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: ./.github/actions/python
+        if: steps.resolution.outputs.change == 'true'
+        with:
+          extras: transform,agent,ml,dashboard,analysis,orchestration,dev
+
+      - name: Tests
+        if: steps.resolution.outputs.change == 'true'
+        run: pytest
+
+      - name: Transformation, deux fois, sur un lac synthetique
+        if: steps.resolution.outputs.change == 'true'
+        run: |
+          python scripts/generate_demo_data.py --hours 12 --per-hour 4 --aircraft 200
+          skytrace dbt build
+          skytrace dbt build
+          dagster definitions validate -m orchestration.definitions
+
+      - uses: actions/upload-artifact@v7
+        if: steps.resolution.outputs.change == 'true'
+        with:
+          name: contraintes
+          path: contraintes.txt
+          retention-days: 7
+
+  adopter:
+    # Le droit d'ecrire est donne a ce travail seul, qui n'installe ni n'execute
+    # aucune dependance : il pose un fichier et le pousse.
+    name: Adopter les versions essayees
+    needs: essayer
+    if: needs.essayer.outputs.change == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: contraintes
+          path: ${{ runner.temp }}/essai
+      - name: Poser le fichier, et lui seul
+        # Il vient d'un travail qui a execute des paquets tout neufs : on n'en
+        # accepte que des lignes `paquet==version`.
+        run: |
+          nouveau="$RUNNER_TEMP/essai/contraintes.txt"
+          if grep -qvE '^([A-Za-z0-9._-]+==[A-Za-z0-9.+!_-]+( ; [a-z_A-Z0-9 .=<>!()'"'"']+)?|#.*)$' "$nouveau"; then
+            echo "::error::Contenu inattendu dans contraintes.txt"
+            exit 1
+          fi
+          cp "$nouveau" contraintes.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add contraintes.txt
+          git diff --cached --quiet && exit 0
+          git commit -m "build: dependances a jour, essayees de bout en bout"
+          git push

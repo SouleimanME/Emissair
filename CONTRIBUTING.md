@@ -3,7 +3,7 @@
 ## Avant d'envoyer
 
 ```bash
-pip install -e ".[transform,agent,dashboard,dev]"
+pip install -c contraintes.txt -e ".[transform,agent,dashboard,dev]"
 ruff check . && ruff format --check .
 pytest
 ```

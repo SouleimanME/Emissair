@@ -1,0 +1,23 @@
+name: Python et le projet
+description: Installe Python, puis le projet aux versions exactes de contraintes.txt.
+
+inputs:
+  extras:
+    description: Extras de pyproject.toml, separes par des virgules.
+    default: ""
+  version:
+    description: Version de Python (celle de la production par defaut).
+    default: "3.12"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: ${{ inputs.version }}
+        cache: pip
+        cache-dependency-path: contraintes.txt
+    - shell: bash
+      env:
+        EXTRAS: ${{ inputs.extras }}
+      run: pip install -c contraintes.txt -e ".${EXTRAS:+[$EXTRAS]}"
