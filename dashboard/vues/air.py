@@ -9,6 +9,7 @@ from skytrace.stats import estimate
 from socle.entrepot import load
 from socle.graphes import graphique, style_fig
 from socle.texte import virgule
+from socle.theme import palette
 
 
 @st.cache_data(ttl=600, show_spinner=False)
@@ -176,6 +177,7 @@ def render_air_quality() -> None:
                 x="distinct_aircraft",
                 y="no2_ugm3",
                 color="airport_iata_code",
+                color_discrete_sequence=palette(),
                 labels={
                     "distinct_aircraft": "Avions distincts par heure",
                     "no2_ugm3": "NO2 au sol (µg/m³)",

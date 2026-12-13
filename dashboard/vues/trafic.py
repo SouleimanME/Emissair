@@ -125,7 +125,7 @@ def render_rankings() -> None:
             select origin_country, sum(position_count) as positions
             from marts.fct_traffic_hourly
             group by origin_country
-            order by positions desc
+            order by positions desc, origin_country
             limit 12
             """
         )
@@ -159,7 +159,7 @@ def render_rankings() -> None:
                 round(avg(avg_distance_km), 2)  as distance_moy_km
             from marts.fct_airport_activity
             group by airport_label, airport_municipality
-            order by aeronefs desc
+            order by aeronefs desc, airport_label
             limit 15
             """
         )
@@ -229,7 +229,7 @@ def render_liaisons() -> None:
           and vol.arrival_iata is not null
           and vol.first_seen >= (select max(last_seen) from marts.fct_flights) - to_days(?)
         group by vol.departure_iata, vol.arrival_iata
-        order by vols desc
+        order by vols desc, depart, arrivee
         limit ?
         """,
         (LIAISONS_JOURS, LIAISONS_MAX),

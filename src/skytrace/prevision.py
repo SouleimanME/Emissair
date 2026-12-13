@@ -161,7 +161,7 @@ def jeu(serie: pd.Series, *, origines: pd.DatetimeIndex | None = None) -> pd.Dat
             cible = index[j]
             lignes.append(
                 (
-                    index[i], cible, k, cible.hour, cible.dayofweek, norme[j],
+                    index[i], cible, k, cible.hour, cible.day_of_week, norme[j],
                     veille[j - 24] if j >= 24 else np.nan,
                     semaine[j - 168] if j >= 168 else np.nan,
                     rapport[i], n6, n24, valeurs[j - 24] if j >= 24 else np.nan,

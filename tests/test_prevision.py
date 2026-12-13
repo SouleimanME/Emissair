@@ -16,7 +16,7 @@ def releves(semaines: int = 9, *, bruit: float = 0.02, graine: int = 0) -> pd.Da
     rng = np.random.default_rng(graine)
     heures = pd.date_range("2026-09-01", periods=semaines * 168, freq="h", tz="UTC")
     jour = 8000 + 3000 * np.sin(2 * np.pi * (heures.hour - 9) / 24)
-    semaine = np.where(heures.dayofweek >= 5, 0.9, 1.0)
+    semaine = np.where(heures.day_of_week >= 5, 0.9, 1.0)
     en_vol = jour * semaine * (1 + bruit * rng.standard_normal(len(heures)))
     return pd.DataFrame({"snapshot_at": heures + pd.Timedelta(minutes=12), "en_vol": en_vol})
 

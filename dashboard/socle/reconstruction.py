@@ -7,6 +7,8 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from functools import lru_cache
+from pathlib import Path
 
 import duckdb
 import streamlit as st
@@ -64,32 +66,34 @@ def schema_drift() -> list[str]:
     immuable et tout rebatir coute une dizaine de secondes.
     """
     chemin = SETTINGS.resolved_duckdb_path
-    if not chemin.exists():
+    try:
+        etat = chemin.stat()
+        return list(_colonnes_absentes(chemin, etat.st_mtime_ns, etat.st_size))
+    except (OSError, duckdb.Error):
+        # Entrepot absent, verrouille ou illisible : ce n'est pas a cette fonction
+        # de le diagnostiquer, elle repond simplement qu'elle ne sait pas.
         return []
 
-    manquantes: list[str] = []
-    try:
-        # La configuration de `load` : deux reglages differents sur un meme
-        # fichier sont refuses par DuckDB, et la derive passerait inapercue.
-        with duckdb.connect(str(chemin), read_only=True, config=LECTURE_DUCKDB) as connection:
-            for table, colonnes in REQUIRED_COLUMNS.items():
-                presentes = {
-                    ligne[0]
-                    for ligne in connection.execute(
-                        "select column_name from information_schema.columns "
-                        "where table_schema || '.' || table_name = ?",
-                        [table],
-                    ).fetchall()
-                }
-                if not presentes:
-                    # Table absente : la reconstruction normale s'en charge.
-                    continue
-                manquantes += [f"{table}.{c}" for c in colonnes if c not in presentes]
-    except duckdb.Error:
-        # Entrepot verrouille ou illisible : ce n'est pas a cette fonction de
-        # le diagnostiquer, elle repond simplement qu'elle ne sait pas.
-        return []
-    return manquantes
+
+@lru_cache(maxsize=1)
+def _colonnes_absentes(chemin: Path, _modifie: int, _taille: int) -> tuple[str, ...]:
+    """Une lecture par version du fichier : la page pose la question a chaque clic."""
+    # La configuration de `load` : deux reglages differents sur un meme
+    # fichier sont refuses par DuckDB, et la derive passerait inapercue.
+    with duckdb.connect(str(chemin), read_only=True, config=LECTURE_DUCKDB) as connection:
+        presentes: dict[str, set[str]] = {}
+        for table, colonne in connection.execute(
+            "select table_schema || '.' || table_name, column_name from information_schema.columns"
+        ).fetchall():
+            presentes.setdefault(table, set()).add(colonne)
+    # Table absente : la reconstruction normale s'en charge.
+    return tuple(
+        f"{table}.{colonne}"
+        for table, colonnes in REQUIRED_COLUMNS.items()
+        if table in presentes
+        for colonne in colonnes
+        if colonne not in presentes[table]
+    )
 
 
 def _needs_rebuild() -> bool:

@@ -15,9 +15,8 @@ const ECHELLE = 2400;
 // Sous cette taille a l'ecran (pixels), un avion reste un point a sa taille :
 // sa silhouette ne se lirait pas, et en dessiner des milliers coute cher.
 const SILHOUETTE_MIN = 5;
-// Au plus BUDGET silhouettes par image (6 microsecondes chacune) : au-dela,
-// seuls les plus grands avions en ont une, les autres restent des points.
-const BUDGET = 2000;
+// Au plus tant de silhouettes par image (voir QUALITES) : au-dela,
+// les plus petites redeviennent des points.
 const histogramme = new Uint32Array(1024);
 // La silhouette d'un avion vu de dessus, nez vers +u, envergure 1, longueur 1
 // (un avion de ligne est a peu pres aussi long que large). Demi-contour du
@@ -28,54 +27,79 @@ const DEMI = [
 ];
 const FORME = DEMI.concat(DEMI.slice(1, -1).reverse().map(([u, v]) => [u, -v]));
 
-// Les vignettes : pour chaque teinte, la silhouette d'avion et le disque
-// d'helicoptere a quatre tailles (8 a 64 pixels). On recopie la plus petite
-// qui soit au moins aussi grande que l'avion a l'ecran : une image reduite
-// de plus de moitie scintillerait.
+// Les vignettes : pour chaque teinte, le disque d'helicoptere et la silhouette
+// d'avion, a quatre tailles (8 a 64 pixels). On recopie la plus petite qui
+// soit au moins aussi grande que l'avion a l'ecran : une image reduite de plus
+// de moitie scintillerait.
+//
+// Jusqu'a 32 pixels, la silhouette est dessinee d'avance dans CAPS directions :
+// la recopier ne demande alors aucune rotation, et changer de repere pour
+// chaque avion prenait a lui seul 43 % du temps d'une image. Au-dela, l'ecart
+// de cap se verrait, mais ces avions sont rares : ils tournent vraiment.
 const TAILLES = [8, 16, 32, 64];
+const CAPS = 64;
+const PAS_CAP = 2 * Math.PI / CAPS;
 // Toutes les vignettes dans une seule image (un atlas) : recopier depuis une
 // seule source evite au navigateur de changer de texture d'un avion a l'autre.
+// Chaque rangee (une teinte, une taille) n'est dessinee qu'a sa premiere
+// utilisation : tout preparer d'avance retardait l'arrivee du globe de 130 ms.
 let vignettes = null;
 function preparerVignettes() {
-  if (vignettes) return vignettes;
-  const pas = TAILLES[TAILLES.length - 1] + 2;
+  if (vignettes) return;
+  const cotes = TAILLES.map((taille) => Math.ceil(taille * 1.12) + 2);
   const atlas = document.createElement('canvas');
-  atlas.width = pas * TAILLES.length * 2;
-  atlas.height = pas * TEINTES.length;
+  atlas.width = (CAPS + 1) * cotes[2];
+  atlas.height = cotes.reduce((somme, cote) => somme + cote, 0) * TEINTES.length;
   const c = atlas.getContext('2d');
-  vignettes = TEINTES.map((teinte, ligne) => {
-    const jeu = { avion: [], rotor: [] };
-    [false, true].forEach((rotor, sorte) => TAILLES.forEach((taille, rang) => {
-      const cote = taille + 2;
-      const x0 = (sorte * TAILLES.length + rang) * pas, y0 = ligne * pas;
-      c.save();
-      c.translate(x0 + cote / 2, y0 + cote / 2);
-      c.fillStyle = teinte;
-      c.beginPath();
-      if (rotor) {
-        c.globalAlpha = 0.45;
-        c.arc(0, 0, taille / 2, 0, 2 * Math.PI);
-        c.fill();
-        c.globalAlpha = 1;
-        c.beginPath();
-        c.arc(0, 0, taille / 7, 0, 2 * Math.PI);
-      } else {
-        FORME.forEach(([u, v], k) => (k ? c.lineTo(u * taille, v * taille) : c.moveTo(u * taille, v * taille)));
-        c.closePath();
-      }
+  let y0 = 0;
+  vignettes = TEINTES.map((teinte) => TAILLES.map((taille, rang) => {
+    const v = { atlas, c, teinte, y0, taille, cote: cotes[rang], caps: taille > 32 ? 1 : CAPS, faite: false };
+    y0 += cotes[rang];
+    return v;
+  }));
+}
+function dessinerRangee({ c, teinte, y0, taille, cote, caps }) {
+  c.fillStyle = teinte;
+  for (let k = 0; k <= caps; k++) {
+    c.save();
+    c.translate(k * cote + cote / 2, y0 + cote / 2);
+    c.beginPath();
+    if (k === caps) {
+      // La derniere case de la rangee : le rotor.
+      c.globalAlpha = 0.45;
+      c.arc(0, 0, taille / 2, 0, 2 * Math.PI);
       c.fill();
-      c.restore();
-      (rotor ? jeu.rotor : jeu.avion).push({ atlas, x0, y0, taille, cote });
-    }));
-    return jeu;
-  });
-  return vignettes;
+      c.globalAlpha = 1;
+      c.beginPath();
+      c.arc(0, 0, taille / 7, 0, 2 * Math.PI);
+    } else {
+      c.rotate(k * PAS_CAP);
+      FORME.forEach(([u, v], n) => (n ? c.lineTo(u * taille, v * taille) : c.moveTo(u * taille, v * taille)));
+      c.closePath();
+    }
+    c.fill();
+    c.restore();
+  }
 }
-function choisirVignette(jeu, rotor, taille) {
-  const liste = rotor ? jeu.rotor : jeu.avion;
-  for (const v of liste) if (v.taille >= taille * 0.9) return v;
-  return liste[liste.length - 1];
+function choisirVignette(jeu, taille) {
+  const v = jeu.find((une) => une.taille >= taille * 0.9) || jeu[jeu.length - 1];
+  if (!v.faite) { v.faite = true; dessinerRangee(v); }
+  return v;
 }
+
+// Une machine qui ne suit pas baisse d'un cran : moins de silhouettes (les
+// plus petites redeviennent des points) et moins de pixels. On ne remonte
+// qu'au prochain chargement : osciller se verrait plus que la difference.
+const QUALITES = [
+  { silhouettes: 2000, densite: 2 },
+  { silhouettes: 900, densite: 1.5 },
+  { silhouettes: 350, densite: 1 },
+];
+const IMAGE_LENTE = 28;  // ms entre deux images : sous 36 images par seconde
+const PATIENCE = 45;     // images lentes avant de baisser d'un cran
+// Le globe n'a rien a gagner au-dela d'environ 70 images par seconde : sur un
+// ecran a 144 Hz, il en dessine une sur deux et laisse le reste a la page.
+const ECART_MIN = 12;    // ms
 const HEURES_PAR_S = 0.8; // vitesse du timelapse : 24 heures en 30 secondes
 const RAYON_LOUPE = 80;   // pixels
 const TOUR_LOUPE = 2.4;   // secondes par tour du balayage
@@ -153,7 +177,7 @@ const memoire = {
   intro: false, vue: null, t: 0, enPause: null, zoom: 1, zoomVoulu: 1,
   suivi: null, camera: false, mode: 'releve', pos: 0, lecture: true,
   carbone: false, routes: false, loupe: false, cockpit: false, regard: 0, surligne: null,
-  recherche: null, demande: null, lien: false,
+  recherche: null, demande: null, lien: false, qualite: 0,
 };
 let terres = null, terresPretes = null;
 
@@ -717,7 +741,7 @@ export default function (component) {
   const cadrer = () => {
     const r = racine.getBoundingClientRect();
     W = r.width; H = r.height;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = Math.min(window.devicePixelRatio || 1, QUALITES[memoire.qualite].densite);
     toile.width = Math.round(W * dpr); toile.height = Math.round(H * dpr);
     if (W >= 760) {
       cxRepos = W * 0.66; cxSuivi = W * 0.36; cyRepos = cySuivi = H * 0.5; R = Math.min(H * 0.43, W * 0.3);
@@ -823,7 +847,7 @@ export default function (component) {
   // par le bord du globe.
   const K_OMBRE = 160;
   const ox = new Float32Array(K_OMBRE), oy = new Float32Array(K_OMBRE), oz = new Float32Array(K_OMBRE);
-  const ombrer = (b, s, r) => {
+  const ombrer = (ctx, b, s, r) => {
     let u = Math.abs(s[2]) < 0.9 ? [-s[1], s[0], 0] : [0, -s[2], s[1]];
     const nu = Math.hypot(u[0], u[1], u[2]);
     u = [u[0] / nu, u[1] / nu, u[2] / nu];
@@ -876,7 +900,7 @@ export default function (component) {
   };
 
   // -- Le fond : atmosphere, ocean, cotes, nuit, terres ---------------------
-  const fond = (b, s, r) => {
+  const dessinerFond = (ctx, b, s, r) => {
     const halo = ctx.createRadialGradient(cx, cy, r * 0.96, cx, cy, r * 1.32);
     halo.addColorStop(0, 'rgba(125,170,227,0.20)');
     halo.addColorStop(1, 'rgba(125,170,227,0)');
@@ -907,7 +931,7 @@ export default function (component) {
       ctx.lineWidth = 1;
       ctx.stroke();
     }
-    if (s) ombrer(b, s, r);
+    if (s) ombrer(ctx, b, s, r);
     if (points) {
       const jourP = new Path2D(), aube = new Path2D(), nuit = new Path2D();
       const d = Math.max(1.2, r / 250), h = d / 2;
@@ -946,6 +970,34 @@ export default function (component) {
     ctx.strokeStyle = 'rgba(242,244,241,0.12)';
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, 2 * Math.PI); ctx.stroke();
+  };
+
+  // Globe immobile, seul le soleil bouge : le fond se garde, et ne se refait
+  // que tous les quarts de degre (une dizaine de fois par seconde).
+  const decor = document.createElement('canvas'), ctxDecor = decor.getContext('2d');
+  const VU = 8, garde = new Float64Array(VU).fill(NaN);
+  const fond = (b, s, r) => {
+    const cle = [vue.lon, vue.lat, r, cx, cy, toile.width, toile.height, (points ? 1 : 0) + (cotes ? 2 : 0)];
+    const bouge = cle.some((v, k) => v !== garde[k]);
+    if (bouge) {
+      // La vue bouge : le fond change a chaque image, le garder couterait plus.
+      garde.set(cle);
+      decor.fait = false;
+      dessinerFond(ctx, b, s, r);
+      return;
+    }
+    const ancien = decor.soleil;
+    if (!decor.fait || !!s !== !!ancien
+      || (s && s[0] * ancien[0] + s[1] * ancien[1] + s[2] * ancien[2] < Math.cos(0.25 * RAD))) {
+      if (decor.width !== toile.width) decor.width = toile.width;
+      if (decor.height !== toile.height) decor.height = toile.height;
+      ctxDecor.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctxDecor.clearRect(0, 0, W, H);
+      dessinerFond(ctxDecor, b, s, r);
+      decor.fait = true;
+      decor.soleil = s;
+    }
+    ctx.drawImage(decor, 0, 0, toile.width / dpr, toile.height / dpr);
   };
 
   // -- Les avions du releve, a leur altitude --------------------------------
@@ -996,12 +1048,12 @@ export default function (component) {
     // le point neutre pour un type inconnu ou trop petit pour se lire.
     //
     // Les silhouettes sont des VIGNETTES dessinees une fois (voir vignettes),
-    // recopiees tournees : remplir des milliers de petits polygones lisses
+    // puis recopiees : remplir des milliers de petits polygones lisses
     // coutait 100 ms par image au navigateur, recopier une image presque rien.
     ctx.globalAlpha = 0.95 * attenue;
     const tete = Math.max(groupe === 1 ? 3 : 1.4, r / 260);
     const parDm = r / ECHELLE / 10;
-    const M = 40;
+    const M = 40, budget = QUALITES[memoire.qualite].silhouettes;
     // Premier passage : qui merite une silhouette ? Au-dela d'un budget, ce
     // sont les plus grands avions a l'ecran ; les autres restent des points.
     const candidats = [], petits = [];
@@ -1019,10 +1071,10 @@ export default function (component) {
     // Seuil strict : les ex aequo (tous les A320 et 737 ont presque la meme
     // envergure) passent ensemble, ou restent ensemble des points.
     let seuil = 0;
-    if (candidats.length > BUDGET) {
+    if (candidats.length > budget) {
       let cumul = 0;
       for (seuil = 1023; seuil > 0; seuil--) {
-        if (cumul + histogramme[seuil] > BUDGET) break;
+        if (cumul + histogramme[seuil] > budget) break;
         cumul += histogramme[seuil];
       }
     }
@@ -1048,31 +1100,35 @@ export default function (component) {
       const ae = e < 0 ? -e : e;
       const taille = ae * parDm;
       const x = sx[i], y = sy[i];
-      const v = choisirVignette(vignettes[teinte[i]], e < 0, taille);
-      const k = taille / v.taille * dpr;
+      const v = choisirVignette(vignettes[teinte[i]], taille);
+      const cote = v.cote, large = cote * taille / v.taille;
       if (e < 0) {
-        ctx.setTransform(k, 0, 0, k, dpr * x, dpr * y);
-      } else {
-        // Le cap a l'ecran : de la traine vers l'avion, deja projetee.
-        let dx = x - tx[i], dy = y - ty[i];
-        let n = Math.sqrt(dx * dx + dy * dy);
-        if (n < 1e-3) {
-          // Avion immobile (vitesse inconnue) : le cap, projete ici.
-          const p = lat[i] * RAD, l = lon[i] * RAD;
-          const sp = Math.sin(p), cp = Math.cos(p), sl = Math.sin(l), cl = Math.cos(l);
-          const TX = -sl * capE[i] - sp * cl * capN[i];
-          const TY = cl * capE[i] - sp * sl * capN[i];
-          const TZ = cp * capN[i];
-          dx = TX * b[0] + TY * b[1] + TZ * b[2];
-          dy = -(TX * b[3] + TY * b[4] + TZ * b[5]);
-          n = Math.sqrt(dx * dx + dy * dy) || 1;
-        }
-        const c = dx / n * k, s2 = dy / n * k;
-        ctx.setTransform(c, s2, -s2, c, dpr * x, dpr * y);
+        ctx.drawImage(v.atlas, v.caps * cote, v.y0, cote, cote, x - large / 2, y - large / 2, large, large);
+        continue;
       }
-      ctx.drawImage(v.atlas, v.x0, v.y0, v.cote, v.cote, -v.cote / 2, -v.cote / 2, v.cote, v.cote);
+      // Le cap a l'ecran : de la traine vers l'avion, deja projetee.
+      let dx = x - tx[i], dy = y - ty[i];
+      if (dx * dx + dy * dy < 1e-6) {
+        // Avion immobile (vitesse inconnue) : le cap, projete ici.
+        const p = lat[i] * RAD, l = lon[i] * RAD;
+        const sp = Math.sin(p), cp = Math.cos(p), sl = Math.sin(l), cl = Math.cos(l);
+        const TX = -sl * capE[i] - sp * cl * capN[i];
+        const TY = cl * capE[i] - sp * sl * capN[i];
+        const TZ = cp * capN[i];
+        dx = TX * b[0] + TY * b[1] + TZ * b[2];
+        dy = -(TX * b[3] + TY * b[4] + TZ * b[5]);
+      }
+      const cap = Math.atan2(dy, dx);
+      if (v.caps > 1) {
+        const k = (Math.round(cap / PAS_CAP) + CAPS) % CAPS;
+        ctx.drawImage(v.atlas, k * cote, v.y0, cote, cote, x - large / 2, y - large / 2, large, large);
+      } else {
+        const c = Math.cos(cap) * dpr, s2 = Math.sin(cap) * dpr;
+        ctx.setTransform(c, s2, -s2, c, dpr * x, dpr * y);
+        ctx.drawImage(v.atlas, 0, v.y0, cote, cote, -large / 2, -large / 2, large, large);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
     }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalAlpha = 1;
   };
 
@@ -1951,7 +2007,7 @@ export default function (component) {
   };
 
   // -- Animation ------------------------------------------------------------
-  let dernier = null, raf = 0, visible = true;
+  let dernier = null, raf = 0, visible = true, lentes = 0;
   let glisse = null;
   const elan = { lon: 0, lat: 0 };
   const avancer = (dt) => {
@@ -1970,9 +2026,18 @@ export default function (component) {
   const etape = (ts) => {
     if (!actif) return;
     raf = requestAnimationFrame(etape);
-    const dt = dernier === null ? 0 : Math.min((ts - dernier) / 1000, 0.1);
+    const passe = dernier === null ? 0 : ts - dernier;
+    if (dernier !== null && passe < ECART_MIN) return;
+    const dt = Math.min(passe / 1000, 0.1);
     dernier = ts;
-    if (!visible) return;
+    if (!visible) { lentes = 0; return; }
+    // Au-dela de 250 ms, c'est une pause (onglet cache, page occupee), pas une lenteur.
+    if (passe > IMAGE_LENTE && passe < 250) lentes += 1; else if (lentes > 0) lentes -= 1;
+    if (lentes > PATIENCE && memoire.qualite < QUALITES.length - 1) {
+      lentes = 0;
+      memoire.qualite += 1;
+      cadrer();
+    }
     const lisse = calme ? 1 : 1 - Math.exp(-dt * 3);
     if (trajet) {
       if (trajet.debut === null) trajet.debut = ts;

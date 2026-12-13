@@ -5,7 +5,7 @@
      chiffre doit tenir sur une ligne dans sa colonne. */
   container-type:inline-size;
   position:relative; overflow:hidden; border-radius:10px; isolation:isolate;
-  height:clamp(560px, 86vh, 880px);
+  height:var(--ciel-hauteur);
   background:
     radial-gradient(90% 80% at 66% 50%, #1A2B3B 0%, #101B26 52%, #090F16 100%);
   color:var(--encre);

@@ -53,12 +53,7 @@ def aeroport_proche(lat: float, lon: float, rayon_km: float = RAYON_DECOLLAGE_KM
     aeroports = aeroports_commerciaux()
     if aeroports.empty:
         return None
-    distances = habitudes.distances_km(
-        pd.Series([lat]).to_numpy(),
-        pd.Series([lon]).to_numpy(),
-        aeroports["latitude"].to_numpy(),
-        aeroports["longitude"].to_numpy(),
-    )[0]
+    distances = habitudes.distances_km(lat, lon, aeroports["latitude"], aeroports["longitude"])
     i = int(distances.argmin())
     if not distances[i] <= rayon_km:
         return None

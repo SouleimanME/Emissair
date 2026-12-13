@@ -24,13 +24,8 @@ def position(icao, lat, lon, *, phase="croisiere", alt=35000, callsign="AFR1"):
 
 
 def test_distances_paris_lyon():
-    d = habitudes.distances_km(
-        pd.Series([CDG["latitude"]]).to_numpy(),
-        pd.Series([CDG["longitude"]]).to_numpy(),
-        pd.Series([LYS["latitude"]]).to_numpy(),
-        pd.Series([LYS["longitude"]]).to_numpy(),
-    )
-    assert d[0, 0] == pytest.approx(406, rel=0.02)
+    d = habitudes.distances_km(CDG["latitude"], CDG["longitude"], LYS["latitude"], LYS["longitude"])
+    assert d == pytest.approx(406, rel=0.02)
 
 
 def test_comparaison_monde():

@@ -108,3 +108,8 @@
     width:100%; opacity:.6;
   }
 }
+
+/* Le globe garde sa place avant d'arriver : sans quoi toute la page saute
+   d'un écran quand il se monte. Son composant reprend la même hauteur. */
+:root{ --ciel-hauteur:clamp(560px, 86vh, 880px); }
+.st-key-ciel{ min-height:var(--ciel-hauteur); border-radius:10px; background:#101B26; }

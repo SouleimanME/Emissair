@@ -37,14 +37,18 @@ NORMALE_AEROPORT_MIN = 5.0
 ECART_AEROPORT_MIN = 0.4
 
 
-def distances_km(
-    lat: np.ndarray, lon: np.ndarray, lat2: np.ndarray, lon2: np.ndarray
-) -> np.ndarray:
-    """Matrice des distances orthodromiques, points (lignes) x cibles (colonnes)."""
-    p1, l1 = np.radians(lat)[:, None], np.radians(lon)[:, None]
-    p2, l2 = np.radians(lat2)[None, :], np.radians(lon2)[None, :]
+def distances_km(lat, lon, lat2, lon2) -> np.ndarray:
+    """Distances orthodromiques, un point à une cible, deux par deux."""
+    p1, l1, p2, l2 = (np.radians(np.asarray(v, dtype=float)) for v in (lat, lon, lat2, lon2))
     a = np.sin((p2 - p1) / 2) ** 2 + np.cos(p1) * np.cos(p2) * np.sin((l2 - l1) / 2) ** 2
     return 2 * RAYON_TERRE_KM * np.arcsin(np.minimum(1.0, np.sqrt(a)))
+
+
+def _directions(lieux: pd.DataFrame) -> np.ndarray:
+    """Un vecteur unitaire par ligne, du centre de la Terre vers le lieu."""
+    phi = np.radians(lieux["latitude"].to_numpy(float))
+    lam = np.radians(lieux["longitude"].to_numpy(float))
+    return np.column_stack([np.cos(phi) * np.cos(lam), np.cos(phi) * np.sin(lam), np.sin(phi)])
 
 
 def _basses(positions: pd.DataFrame) -> pd.DataFrame:
@@ -62,14 +66,15 @@ def aeroport_le_plus_proche(
     """
     if positions.empty or aeroports.empty:
         return positions.iloc[0:0].assign(airport_id=pd.Series(dtype="int64"), distance_km=0.0)
-    d = distances_km(
-        positions["latitude"].to_numpy(float),
-        positions["longitude"].to_numpy(float),
-        aeroports["latitude"].to_numpy(float),
-        aeroports["longitude"].to_numpy(float),
+    # Le plus proche est celui dont la direction s'ecarte le moins : un produit
+    # de matrices, trente fois moins cher que la matrice de toutes les distances.
+    rang = (_directions(positions) @ _directions(aeroports).T).argmax(axis=1)
+    distance = distances_km(
+        positions["latitude"],
+        positions["longitude"],
+        aeroports["latitude"].to_numpy()[rang],
+        aeroports["longitude"].to_numpy()[rang],
     )
-    rang = d.argmin(axis=1)
-    distance = d[np.arange(len(rang)), rang]
     garde = distance <= rayon_km
     return positions[garde].assign(
         airport_id=aeroports["airport_id"].to_numpy()[rang[garde]],
@@ -178,46 +183,43 @@ def deroutements_probables(candidats: pd.DataFrame, destinations: pd.DataFrame) 
         return pd.DataFrame(columns=colonnes)
 
     dest = destinations.assign(callsign=destinations["callsign"].str.strip())
-    retenus = []
-    for _, vol in candidats.iterrows():
-        siennes = dest[dest["callsign"] == str(vol["callsign"]).strip()]
-        if siennes.empty or int(siennes["jours_indicatif"].iloc[0]) < JOURS_HABITUDE_MIN:
-            continue
-        ici = siennes.loc[siennes["airport_id"] == vol["airport_id"], "part"]
-        if not ici.empty and float(ici.iloc[0]) > PART_ICI_MAX:
-            continue
-        dominante = siennes.sort_values("part", ascending=False).iloc[0]
-        if float(dominante["part"]) < PART_DOMINANTE_MIN:
-            continue
-        eloignement = float(
-            distances_km(
-                np.array([vol["latitude"]]),
-                np.array([vol["longitude"]]),
-                np.array([dominante["latitude"]]),
-                np.array([dominante["longitude"]]),
-            )[0, 0]
-        )
-        if eloignement < ELOIGNEMENT_MIN_KM:
-            continue
-        retenus.append(
-            {
-                "aircraft_icao24": vol["aircraft_icao24"],
-                "callsign": str(vol["callsign"]).strip(),
-                "latitude": vol["latitude"],
-                "longitude": vol["longitude"],
-                "airport_id": vol["airport_id"],
-                "habituel_id": dominante["airport_id"],
-                "habituel_iata": dominante.get("airport_iata_code"),
-                "habituel_icao": dominante.get("airport_icao_code"),
-                "habituel_label": dominante.get("airport_label"),
-                "habituel_ville": dominante.get("airport_municipality"),
-                "jours": int(dominante["jours"]),
-                "jours_indicatif": int(dominante["jours_indicatif"]),
-                "part": float(dominante["part"]),
-                "eloignement_km": eloignement,
+    # Une ligne par indicatif : sa destination dominante.
+    dominantes = (
+        dest.sort_values("part", ascending=False, kind="stable")
+        .drop_duplicates("callsign")
+        .rename(
+            columns={
+                "airport_id": "habituel_id",
+                "airport_iata_code": "habituel_iata",
+                "airport_icao_code": "habituel_icao",
+                "airport_label": "habituel_label",
+                "airport_municipality": "habituel_ville",
+                "latitude": "habituel_latitude",
+                "longitude": "habituel_longitude",
             }
         )
-    return pd.DataFrame(retenus, columns=colonnes)
+    )
+    ici = dest[["callsign", "airport_id", "part"]].rename(columns={"part": "part_ici"})
+    vols = (
+        candidats[["aircraft_icao24", "callsign", "latitude", "longitude", "airport_id"]]
+        .assign(callsign=candidats["callsign"].str.strip())
+        .merge(dominantes, on="callsign")
+        .merge(
+            ici.drop_duplicates(["callsign", "airport_id"]),
+            on=["callsign", "airport_id"],
+            how="left",
+        )
+    )
+    vols["eloignement_km"] = distances_km(
+        vols["latitude"], vols["longitude"], vols["habituel_latitude"], vols["habituel_longitude"]
+    )
+    retenus = vols[
+        (vols["jours_indicatif"] >= JOURS_HABITUDE_MIN)
+        & ~(vols["part_ici"] > PART_ICI_MAX)  # jamais vu ici : part absente, retenu
+        & (vols["part"] >= PART_DOMINANTE_MIN)
+        & (vols["eloignement_km"] >= ELOIGNEMENT_MIN_KM)
+    ]
+    return retenus.reindex(columns=colonnes).reset_index(drop=True)
 
 
 def confirme(deroutement: dict | pd.Series, itineraire, approche: dict | pd.Series) -> bool:

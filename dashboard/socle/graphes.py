@@ -13,6 +13,10 @@ import streamlit as st
 import copilote
 from socle.theme import is_handheld, jetons, palette
 
+#: `style_fig` pose le gabarit du theme sur chaque figure : celui que Plotly
+#: Express recopie d'abord etait du travail jete, la moitie de sa duree.
+px.defaults.template = "none"
+
 
 def chart_config() -> dict:
     """Options du rendu Plotly.

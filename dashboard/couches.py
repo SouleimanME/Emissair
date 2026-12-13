@@ -41,7 +41,7 @@ where a.activity_hour > (select max(snapshot_at) from marts.fct_aircraft_positio
                         - interval 24 hour
   and d.latitude is not null and d.longitude is not null
 group by a.airport_id
-order by avions desc
+order by avions desc, a.airport_id
 limit 400
 """
 
@@ -58,7 +58,7 @@ with vols as (
       and departure_airport_id <> arrival_airport_id
 ),
 liaisons as (
-    select a, b, count(*) as vols from vols group by a, b order by vols desc limit 30
+    select a, b, count(*) as vols from vols group by a, b order by vols desc, a, b limit 30
 )
 select l.vols,
        da.latitude as lat_a, da.longitude as lon_a,
@@ -68,7 +68,7 @@ select l.vols,
 from liaisons l
 join marts.dim_airport da on da.airport_id = l.a
 join marts.dim_airport db on db.airport_id = l.b
-order by l.vols desc
+order by l.vols desc, l.a, l.b
 """
 
 #: Au plus autant d'avions et de lieux surlignes pour le copilote.
