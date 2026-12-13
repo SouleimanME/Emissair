@@ -16,6 +16,10 @@ port = 8501
 # Sert dashboard/static/ sous /app/static : le fond de carte du radar
 # (dashboard/static/carte), telecharge une fois puis garde en cache.
 enableStaticServing = true
+# La page recoit ses donnees par WebSocket, que Streamlit laisse brut par
+# defaut. Du JSON et des nombres en texte : cinq fois moins d'octets une fois
+# compresses, pour quelques millisecondes de calcul par message.
+enableWebsocketCompression = true
 
 [browser]
 gatherUsageStats = false

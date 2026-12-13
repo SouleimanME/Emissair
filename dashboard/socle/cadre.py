@@ -136,6 +136,15 @@ def section(titre: str, rendu, *args, **kwargs) -> bool:
     return False
 
 
+def section_autonome(titre: str, rendu, *args) -> None:
+    """Une section qui se rejoue seule : ses réglages ne recalculent qu'elle.
+
+    L'isolement est DANS le fragment : une erreur y est dite de la même façon
+    au premier rendu et aux suivants.
+    """
+    st.fragment(section)(titre, rendu, *args)
+
+
 def status_chip(level: str, text: str) -> None:
     st.markdown(
         f'<div class="hud-status {level}"><span class="dot"></span>{text}</div>',

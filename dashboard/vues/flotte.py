@@ -128,6 +128,7 @@ def render_fleet() -> None:
                 "Part de marché des compagnies à l'aéroport",
                 options=list(labels.keys()),
                 format_func=lambda code: labels.get(code, code),
+                key="flotte_aeroport",
             )
             here = load(
                 "select airline_name, sum(distinct_aircraft) as aeronefs "

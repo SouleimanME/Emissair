@@ -32,6 +32,7 @@ from vues.fond import (
     FOND_ZOOM_MAX,
     ICON_NAME,
     MOLETTE_JS,
+    Carte,
     cadrage_selection,
     calques_selection,
     fond_de_carte,
@@ -84,7 +85,7 @@ def avion_choisi(cle_carte: str, positions: pd.DataFrame) -> dict | None:
     """
     etat = st.session_state
     pick = _picked_aircraft(etat.get(cle_carte))
-    icao_carte = pick.get("aircraft_icao24") if pick else None
+    icao_carte = pick.get("icao") if pick else None
     precedent = etat.get("_clic_carte")
     if precedent is None or precedent[0] != cle_carte:
         etat["_clic_carte"] = (cle_carte, icao_carte)
@@ -142,10 +143,19 @@ def _enrichir_direct(lu_le: str, _direct: live.Direct) -> pd.DataFrame:
     return positions
 
 
-def positions_en_direct() -> tuple[pd.DataFrame | None, live.Direct]:
-
+def lire_le_direct(attente_s: float = 0) -> live.Direct | None:
+    """La lecture de la tranche en cours ; sans attente, la lance seulement."""
     tranche = int(time.time() // live.intervalle_s(SETTINGS))
-    direct = lecteur_direct().obtenir(tranche, attente_s=ATTENTE_DIRECT_S)
+    return lecteur_direct().obtenir(tranche, attente_s=attente_s)
+
+
+def carte_en_direct() -> bool:
+    """Ce visiteur regarde-t-il le direct ? C'est le choix de départ."""
+    return (st.session_state.get("source_carte") or "direct") == "direct"
+
+
+def positions_en_direct() -> tuple[pd.DataFrame | None, live.Direct]:
+    direct = lire_le_direct(ATTENTE_DIRECT_S)
     # Lecture affichée : la veille relance la page quand une plus récente est prête.
     st.session_state["direct_affiche"] = (
         direct.lu_le if direct is not None and direct.positions is not None else None
@@ -204,26 +214,24 @@ def _donnees_du_calque(latest: pd.DataFrame) -> pd.DataFrame:
     Le calque ne transporte QUE le strict nécessaire au rendu et à
     l'infobulle. Tout le reste (immatriculation, modèle, année) est relu côté
     serveur au moment du clic : inutile d'expédier au navigateur, treize mille
-    fois, des informations dont une seule ligne servira.
+    fois, des informations dont une seule ligne servira. Les noms de champs
+    sont courts et les positions arrondies à une dizaine de mètres pour la
+    même raison : au zoom maximal, un pixel en couvre plus de six cents.
     """
     couleurs = rgb_phases()
+    phases = latest["flight_phase"]
     plotted = pd.DataFrame(
         {
-            "longitude": latest["longitude"],
-            "latitude": latest["latitude"],
-            "angle": -latest["heading_deg"].fillna(0),
-            "colour": [couleurs.get(p, (150, 160, 180)) for p in latest["flight_phase"]],
-            "icon": ICON_NAME,
-            "callsign": latest["callsign"].fillna("(sans indicatif)"),
-            "origin_country": latest["origin_country"].map(pays.en_francais),
-            "flight_phase": latest["flight_phase"].map(phase_label),
-            "aircraft_icao24": latest["aircraft_icao24"],
-            "altitude_txt": latest["barometric_altitude_ft"].map(
-                lambda v: "-" if pd.isna(v) else f"{nombre(v)} ft"
-            ),
-            "vitesse_txt": latest["ground_speed_kt"].map(
-                lambda v: "-" if pd.isna(v) else f"{v:.0f} kt"
-            ),
+            "lon": latest["longitude"].round(4),
+            "lat": latest["latitude"].round(4),
+            "cap": -latest["heading_deg"].fillna(0).round().astype(int),
+            "encre": phases.map({p: couleurs.get(p, (150, 160, 180)) for p in phases.unique()}),
+            "vol": latest["callsign"].fillna("(sans indicatif)"),
+            "pays": _traduire(latest["origin_country"], pays.en_francais),
+            "phase": _traduire(phases, phase_label),
+            "icao": latest["aircraft_icao24"],
+            "alt": _mesure(latest["barometric_altitude_ft"], "ft"),
+            "vit": _mesure(latest["ground_speed_kt"], "kt"),
         }
     )
 
@@ -232,9 +240,19 @@ def _donnees_du_calque(latest: pd.DataFrame) -> pd.DataFrame:
     # Python sérialise en littéral `NaN` - refusé par JSON.parse, ce qui
     # ferait disparaître la carte entière. On repasse donc les colonnes
     # facultatives en `null` avant l'envoi.
-    for column in ("callsign", "origin_country", "flight_phase", "aircraft_icao24"):
+    for column in ("vol", "pays", "phase", "icao"):
         plotted[column] = plotted[column].astype(object).where(plotted[column].notna(), None)
     return plotted
+
+
+def _traduire(colonne: pd.Series, libelle) -> pd.Series:
+    """Le libellé de chaque valeur, calculé une fois par valeur distincte."""
+    return colonne.map({v: libelle(v) for v in colonne.unique()})
+
+
+def _mesure(colonne: pd.Series, unite: str) -> list[str]:
+    """« 35 000 ft » ; un tiret quand la valeur manque."""
+    return ["-" if v != v else f"{nombre(v)} {unite}" for v in colonne.astype(float)]
 
 
 def _cadrage(plotted: pd.DataFrame, handheld: bool) -> tuple[float, float]:
@@ -246,8 +264,8 @@ def _cadrage(plotted: pd.DataFrame, handheld: bool) -> tuple[float, float]:
     occupe 1 024. Cela tient sur un écran de bureau, mais déborde des 343
     pixels d'un téléphone, où l'on ne voyait que les Amériques.
     """
-    lat_span = plotted["latitude"].max() - plotted["latitude"].min()
-    lon_span = plotted["longitude"].max() - plotted["longitude"].min()
+    lat_span = plotted["lat"].max() - plotted["lat"].min()
+    lon_span = plotted["lon"].max() - plotted["lon"].min()
     span = max(lat_span, lon_span / 1.8, 1.0)
     zoom_floor = -0.6 if handheld else 1.0
     return max(zoom_floor, min(6.5, 7.2 - math.log2(span))), zoom_floor
@@ -263,7 +281,9 @@ def _calque_avions(plotted: pd.DataFrame) -> pdk.Layer:
     return pdk.Layer(
         "IconLayer",
         data=plotted,
-        get_icon="icon",
+        # La même silhouette pour tous : une constante, écrite comme une
+        # expression parce que deck.gl attend ici une fonction de la ligne.
+        get_icon=PdkString(f"@@='{ICON_NAME}'"),
         # `PdkString` marque une chaîne LITTÉRALE. Sans elle, pydeck
         # applique sa règle habituelle - toute chaîne devient un
         # accesseur de colonne - et émet `iconAtlas: @@=data:image/png...`,
@@ -271,9 +291,9 @@ def _calque_avions(plotted: pd.DataFrame) -> pdk.Layer:
         # piège que `size_units="pixels"` en son temps.
         icon_atlas=PdkString(AIRCRAFT_ICON_ATLAS),
         icon_mapping=AIRCRAFT_ICON_MAPPING,
-        get_position=["longitude", "latitude"],
-        get_angle="angle",
-        get_color="colour",
+        get_position=["lon", "lat"],
+        get_angle="cap",
+        get_color="encre",
         # Identifiant FIXE. pydeck en génère un aléatoire à chaque
         # construction ; la sélection étant rattachée à l'identifiant
         # du calque, elle serait perdue à chaque rechargement de page.
@@ -295,9 +315,7 @@ def _infobulle() -> dict:
     encres = jetons()
     return {
         "html": (
-            "<b>{callsign}</b><br/>{origin_country}"
-            "<br/>{altitude_txt}, {vitesse_txt}"
-            "<br/><span style='opacity:.7'>{flight_phase}</span>"
+            "<b>{vol}</b><br/>{pays}<br/>{alt}, {vit}<br/><span style='opacity:.7'>{phase}</span>"
         ),
         "style": {
             "backgroundColor": encres["raised"],
@@ -359,14 +377,14 @@ def _render_carte(latest: pd.DataFrame, ecartees: int, direct: live.Direct | Non
 
     # `on_select` rend le calque cliquable : contrairement aux
     # camemberts Plotly, deck.gl expose bien l'objet sélectionné.
-    deck = pdk.Deck(
+    deck = Carte(
         layers=[*fond_de_carte(), *dessous, _calque_avions(plotted), *dessus],
         initial_view_state=pdk.ViewState(
             **cadrage_selection(avion, trajet, coherent, zoom_floor)
             or {
-                "latitude": float(plotted["latitude"].median()),
+                "latitude": float(plotted["lat"].median()),
                 "longitude": longitude_cadree(
-                    float(plotted["longitude"].median()), min(zoom, FOND_ZOOM_MAX)
+                    float(plotted["lon"].median()), min(zoom, FOND_ZOOM_MAX)
                 ),
                 "zoom": min(zoom, FOND_ZOOM_MAX),
             },

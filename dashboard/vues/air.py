@@ -6,18 +6,18 @@ import plotly.express as px
 import streamlit as st
 
 from skytrace.stats import estimate
-from socle.entrepot import load
+from socle.entrepot import load, par_version
 from socle.graphes import graphique, style_fig
 from socle.texte import virgule
 from socle.theme import palette
 
 
-@st.cache_data(ttl=600, show_spinner=False)
+@par_version
 def air_quality_uncertainty() -> dict | None:
     """Intervalle et p-valeur du resultat phare, par bootstrap sur grappes.
 
     Deux mille reechantillonnages sur un panel de quelques centaines de
-    lignes : moins de trois secondes, mise en cache dix minutes.
+    lignes : moins de trois secondes, une fois par entrepôt.
     """
     panel = load(
         """

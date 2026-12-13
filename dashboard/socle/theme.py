@@ -175,13 +175,13 @@ def _variables_css(tokens: dict[str, str], selecteur: str) -> str:
     return selecteur + "{" + "".join(lignes) + "}"
 
 
-def inject_theme() -> None:
+def _feuille_de_style() -> str:
     # Les encres de nuit dependent de l'attribut pose par la sonde, pas du
     # theme que le serveur croit actif : la page bascule a l'instant meme ou
     # le lecteur change de theme, et jamais a moitie.
     nuit = _variables_css(TOKENS_NUIT, 'html[data-skytrace="dark"]')
     cache = ".st-key-sonde_theme,.st-key-hall_navigation,.st-key-lien_partageable{display:none}"
-    st.markdown(f"<style>{THEME_CSS}{nuit}{cache}</style>", unsafe_allow_html=True)
+    return THEME_CSS + nuit + cache
 
 
 def rgb(teinte: str) -> list[int]:
@@ -189,11 +189,18 @@ def rgb(teinte: str) -> list[int]:
 
 
 def poser_le_theme() -> None:
-    """Installe la feuille de style et la sonde qui suit le choix du lecteur."""
-    sonde = st.components.v2.component("sonde_theme", js=SONDE_THEME_JS)
+    """Installe la feuille de style et la sonde qui suit le choix du lecteur.
+
+    La feuille est portée par la sonde, premier élément de la page, et non par
+    un `st.markdown` : Streamlit ne dessine un texte qu'après avoir chargé
+    430 Ko de modules. La page s'affichait d'abord sans style, le globe haut
+    de zéro pixel, puis tout sautait d'un écran.
+    """
+    sonde = st.components.v2.component(
+        "sonde_theme", css=_feuille_de_style(), js=SONDE_THEME_JS, isolate_styles=False
+    )
     sonde(
         key="sonde_theme",
         data={"serveur": "dark" if mode_nuit() else "light"},
         on_theme_change=lambda: None,
     )
-    inject_theme()

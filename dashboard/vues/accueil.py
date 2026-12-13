@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import time
 from datetime import UTC, datetime
 
 import duckdb
@@ -12,8 +11,7 @@ import streamlit as st
 import copilote
 import hall
 import liens
-from skytrace import live
-from socle.cadre import hero_card, stat_card, status_chip
+from socle.cadre import hero_card, section_autonome, stat_card, status_chip
 from socle.chargement import Composition
 from socle.entrepot import assurer_entrepot, gardien, load, version_des_donnees
 from socle.reconstruction import schema_drift
@@ -34,7 +32,7 @@ from vues.methode import render_method
 from vues.modele import render_collection_footprint, render_model_drift
 from vues.normale import render_ecarts
 from vues.prevision import render_prevision
-from vues.radar import lecteur_direct, render_radar
+from vues.radar import carte_en_direct, lire_le_direct, render_radar
 from vues.sante import (
     render_collection_punctuality,
     render_coverage,
@@ -108,8 +106,20 @@ SECTIONS = (
         ("Méthode", render_method),
     ),
 )
-#: Celles du premier écran, avant les onglets (voir `_render_body`).
+#: Celles qui entourent les onglets (voir `_render_body`).
 SECTIONS_DE_TETE = 5
+
+#: L'onglet ouvert, tel que Streamlit le retient pour ce visiteur.
+CLE_ONGLET = "onglet_ouvert"
+#: Les choix faits dans un onglet. Streamlit oublie un réglage dès qu'il n'est
+#: plus à l'écran : on les retient, pour retrouver l'onglet comme on l'a laissé.
+REGLAGES_DES_ONGLETS = (
+    "source_carte",
+    "categorie_carbone",
+    "carbone_tout",
+    "journal_edition",
+    "flotte_aeroport",
+)
 
 
 def render() -> None:
@@ -146,7 +156,12 @@ def render() -> None:
         # Le bandeau d'avancement ne sert qu'à la première composition de la
         # visite : ensuite les caches répondent, et l'en-tête suffit.
         premiere = not st.session_state.get("page_composee")
-        total = SECTIONS_DE_TETE + sum(map(len, SECTIONS))
+        _retenir_l_onglet()
+        if _le_direct_est_a_l_ecran():
+            # OpenSky répond en une seconde ou deux : la lecture part avec la
+            # page, et elle est souvent là quand vient le tour de la carte.
+            lire_le_direct()
+        total = SECTIONS_DE_TETE + len(SECTIONS[hall.ONGLETS.index(onglet_ouvert())])
         with Composition(total, visible=premiere) as page:
             _render_body(page)
         st.session_state["page_composee"] = True
@@ -298,7 +313,8 @@ def _render_body(page: Composition) -> None:
 
     # Le premier ecran : le globe du dernier releve, rejoue a l'estime sous
     # le vrai soleil, et le titre de la page en volets. Voir dashboard/ciel.py.
-    page.section("Le globe", render_ciel, en_vol, last_seen)
+    # Autonome : suivre un avion ne recalcule que le globe.
+    page.section("Le globe", section_autonome, "Le globe", render_ciel, en_vol, last_seen)
 
     _render_fraicheur(last_seen, age_minutes)
     _render_indicateurs(overview, vol["aeronefs"].tolist(), int(airports_active))
@@ -316,8 +332,10 @@ def _render_body(page: Composition) -> None:
 
     # -- Briefing IA -------------------------------------------------------
     # Une redaction par releve, partagee par toutes les sessions : la cle de
-    # cache est l'horodatage du dernier releve, pas l'heure de la page.
-    page.section("Lecture du relevé", render_briefing_card, f"{last_seen:%d/%m %H:%M}")
+    # cache est l'horodatage du dernier releve, pas l'heure de la page. Le
+    # premier visiteur du releve attend la redaction plusieurs secondes : elle
+    # garde sa place ici, mais ne s'ecrit qu'une fois le reste affiche.
+    lecture = st.container()
 
     # -- Ecarts a la normale -----------------------------------------------
     # Le briefing dit ce qui est grand ; cette section dit ce qui est
@@ -325,19 +343,10 @@ def _render_body(page: Composition) -> None:
     page.section("Écarts à la normale", render_ecarts)
 
     # -- Onglets -----------------------------------------------------------
-    # Le Python de TOUS les onglets s'exécute à chaque passage ; seul le
-    # panneau actif est installé dans le navigateur. C'est voulu : les
-    # requêtes sont mises en cache, et découvrir un onglet vide le temps qu'il
-    # se remplisse serait pire que de tout préparer d'avance.
-    for onglet, sections in zip(st.tabs(list(hall.ONGLETS)), SECTIONS, strict=True):
-        with onglet:
-            for titre, rendu in sections:
-                page.section(titre, rendu)
-                if len(sections) > 1:
-                    st.divider()
-        if sections[0][1] is render_radar:
-            # Apres le radar, qui vient de poser les filtres.
-            _tenir_le_lien()
+    st.fragment(render_onglets)(page)
+
+    with lecture:
+        page.section("Lecture du relevé", render_briefing_card, f"{last_seen:%d/%m %H:%M}")
 
     # -- Pied de page ------------------------------------------------------
     st.divider()
@@ -348,6 +357,64 @@ def _render_body(page: Composition) -> None:
         "Sources : OpenSky Network (Schäfer et al., IPSN 2014) + adsb.lol (ODbL) + "
         "OurAirports + Open-Météo + OpenFlights + EMEP/EEA (© EUROCONTROL)"
     )
+
+
+def onglet_ouvert() -> str:
+    """Le nom de l'onglet que ce visiteur regarde."""
+    nom = st.session_state.get(CLE_ONGLET)
+    return nom if nom in hall.ONGLETS else hall.ONGLETS[0]
+
+
+def _le_direct_est_a_l_ecran() -> bool:
+    return onglet_ouvert() == hall.ONGLETS[0] and carte_en_direct()
+
+
+def _retenir_l_onglet() -> None:
+    """Choisit l'onglet à dessiner quand Streamlit n'en connaît aucun.
+
+    Celui que demandait l'adresse à l'arrivée ; celui qu'on avait laissé, au
+    retour d'une autre page.
+    """
+    if CLE_ONGLET not in st.session_state:
+        st.session_state[CLE_ONGLET] = (
+            st.session_state.get("onglet_quitte") or _onglet_du_lien() or hall.ONGLETS[0]
+        )
+
+
+def _onglet_du_lien() -> str | None:
+    lien = st.session_state.get("lien") or {}
+    onglet = liens.retrouver(lien.get("onglet"), hall.ONGLETS)
+    if onglet is None and any(cle in lien for cle in liens.FILTRES):
+        return hall.ONGLETS[0]  # les filtres se voient sur la carte
+    return onglet
+
+
+def render_onglets(page: Composition) -> None:
+    """Les rubriques. Seul l'onglet ouvert est calculé.
+
+    Les sept l'étaient à chaque passage : les trois quarts du temps de la page,
+    et vingt graphiques envoyés au navigateur, pour six panneaux cachés. Dans
+    son fragment, changer d'onglet ou de filtre ne rejoue que ce bloc.
+    """
+    for cle in REGLAGES_DES_ONGLETS:
+        if cle in st.session_state:
+            st.session_state[cle] = st.session_state[cle]
+    panneaux = st.tabs(list(hall.ONGLETS), key=CLE_ONGLET, on_change="rerun")
+    for panneau, sections in zip(panneaux, SECTIONS, strict=True):
+        if not panneau.open:
+            continue
+        with panneau:
+            for titre, rendu in sections:
+                page.section(titre, rendu)
+                if len(sections) > 1:
+                    st.divider()
+    st.session_state["onglet_quitte"] = onglet_ouvert()
+    if onglet_ouvert() != hall.ONGLETS[0]:
+        # La carte n'est plus là : à son retour, sa sélection vide ne doit pas
+        # passer pour un clic dans le vide, qui fermerait la fiche ouverte.
+        st.session_state.pop("_clic_carte", None)
+    # Après le radar, qui vient de poser les filtres.
+    _tenir_le_lien()
 
 
 def render_briefing_card(snapshot_key: str) -> None:
@@ -379,10 +446,9 @@ def veiller_les_donnees() -> None:
         return
     if version_des_donnees() != st.session_state.get("version_affichee"):
         st.rerun()
-    if (st.session_state.get("source_carte") or "direct") == "direct":
+    if _le_direct_est_a_l_ecran():
         # Lance aussi, sans l'attendre, la lecture de la tranche qui commence.
-        tranche = int(time.time() // live.intervalle_s(SETTINGS))
-        direct = lecteur_direct().obtenir(tranche, attente_s=0)
+        direct = lire_le_direct()
         if (
             direct is not None
             and direct.positions is not None
@@ -404,19 +470,20 @@ def _ouvrir_le_lien() -> None:
 def _tenir_le_lien() -> None:
     """L'adresse suit ce que la page montre : elle se copie et se partage."""
     lien = st.session_state.get("lien") or {}
-    onglet = liens.retrouver(lien.get("onglet"), hall.ONGLETS)
-    if onglet is None and any(cle in lien for cle in liens.FILTRES):
-        onglet = hall.ONGLETS[0]  # les filtres se voient sur la carte
-    suivi = st.session_state.get("ciel_suivi")
+    filtres = liens.decrire(active_filters(), LIBELLES_FILTRES)
+    if not st.session_state.get("lien_filtres_poses"):
+        # La carte n'a pas encore été ouverte : l'adresse garde sa demande.
+        filtres = {cle: lien[cle] for cle in liens.FILTRES if cle in lien} | filtres
+    pose = bool(st.session_state.get("lien_avion_pose"))
     _composant_lien()(
         key="lien_partageable",
         data={
-            "onglet": onglet,
+            "onglet": _onglet_du_lien(),
             "premier": hall.ONGLETS[0],
-            "filtres": liens.decrire(active_filters(), LIBELLES_FILTRES),
-            # Un avion pose n'est pas sur le globe, qui ne peut pas l'annoncer.
-            "avion": suivi if suivi and suivi == lien.get("avion") else None,
-            "pose": bool(st.session_state.get("lien_avion_pose")),
+            "filtres": filtres,
+            # Un avion en vol, c'est le globe qui l'annonce ; pas un avion pose.
+            "avion": lien.get("avion") if pose else None,
+            "pose": pose,
         },
     )
 

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import math
 
 import pydeck as pdk
 import streamlit as st
+from pydeck.bindings.json_tools import default_serialize
 from pydeck.types import String as PdkString
 
 import client
@@ -31,6 +33,24 @@ FOND_ZOOM_MAX = 7
 #: Largeur maximale de la carte sur un écran de bureau, en pixels : la
 #: colonne de gauche d'un conteneur plafonné à 1 280 px. Sert au cadrage.
 CARTE_LARGEUR_MAX_PX = 860
+
+
+class Carte(pdk.Deck):
+    """Une carte pydeck dont la description tient en un minimum d'octets.
+
+    pydeck l'écrit indentée, un champ par ligne : pour dix mille avions, 5 Mo
+    à chaque visite et à chaque filtre, dont une bonne moitié d'espaces, et
+    l'indentation passe par l'encodeur Python, dix fois plus lent que le natif.
+    """
+
+    def to_json(self) -> str:
+        return json.dumps(
+            self,
+            sort_keys=True,
+            default=default_serialize,
+            separators=(",", ":"),
+            ensure_ascii=False,
+        )
 
 
 def longitude_cadree(

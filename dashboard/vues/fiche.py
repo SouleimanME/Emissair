@@ -65,7 +65,6 @@ def aircraft_photo(icao24: str) -> dict | None:
     return None if photo is None else photo.__dict__
 
 
-@st.cache_data(ttl=90, show_spinner=False)
 def aircraft_history(icao24: str) -> pd.DataFrame:
     """Relevés successifs d'un appareil donné.
 
@@ -130,7 +129,6 @@ def render_history(icao24: str, cle: str = "carte") -> None:
 ROTATIONS_MAX = 6
 
 
-@st.cache_data(ttl=90, show_spinner=False)
 def vols_de(icao24: str) -> pd.DataFrame:
     """Derniers vols reconstitues d'un appareil (`fct_flights`)."""
     return load(

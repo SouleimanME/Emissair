@@ -2,10 +2,25 @@
 
 Ce que montre chaque vue, et d'où viennent ses chiffres.
 
+## Ce qui le rend rapide
+
+Mesuré en ligne le 13 décembre 2026, une visite coûtait 6,5 s de calcul et 8,7 Mo de
+données. Cinq règles, tenues par `tests/test_vitesse.py` :
+
+- un résultat de requête vaut **tant que l'entrepôt ne change pas**, une heure en
+  général (`par_version`, `dashboard/socle/entrepot.py`) ;
+- **seul l'onglet ouvert est calculé**, dans son propre fragment, comme le globe : un
+  filtre ou un avion suivi ne rejoue que le bloc qu'il concerne ;
+- la carte n'envoie que **le strict nécessaire par avion**, en JSON compact
+  (`Carte`, `dashboard/vues/fond.py`) ;
+- les échanges sont **compressés** (`.streamlit/config.toml`) ;
+- la feuille de style arrive avec le **premier composant** de la page : avant elle, le
+  globe n'a pas de hauteur et tout saute quand il apparaît.
+
 ## La carte et les fiches
 
-Le tableau de bord se recharge toutes les minutes et affiche un **bandeau de
-fraîcheur** : vert si le dernier relevé
+Le tableau de bord guette un nouvel entrepôt chaque minute, ne se redessine que s'il
+y en a un, et affiche un **bandeau de fraîcheur** : vert si le dernier relevé
 date de moins d'un cycle, rouge s'il remonte à plusieurs heures - auquel cas
 le planning Dagster est à l'arrêt et la série temporelle ne se remplit plus.
 

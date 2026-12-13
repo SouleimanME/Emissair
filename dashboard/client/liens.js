@@ -43,10 +43,12 @@ export default function (component) {
   }
 
   const ecrire = () => {
+    // Un avion pose ne compte que tant que le globe n'en suit pas un autre.
+    if (vue.avion) vue.depasse = true;
     // Les autres pages ont leur propre adresse.
     if (!document.querySelector('.st-key-ciel')) return;
     const voulu = {
-      ...(data.filtres || {}), avion: vue.avion || data.avion, cherche: vue.cherche,
+      ...(data.filtres || {}), avion: vue.avion || (vue.depasse ? '' : data.avion), cherche: vue.cherche,
       onglet: vue.onglet === data.premier ? '' : vue.onglet,
     };
     const p = new URLSearchParams(window.location.search);

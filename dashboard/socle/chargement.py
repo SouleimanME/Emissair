@@ -105,7 +105,9 @@ class Composition:
         return self
 
     def __exit__(self, erreur: type[BaseException] | None, *_detail) -> None:
-        if not self._visible or erreur is not None:
+        # Un onglet se recompose plus tard, seul : il n'a plus rien à annoncer.
+        visible, self._visible = self._visible, False
+        if not visible or erreur is not None:
             self._zone.empty()
             return
         # L'avion s'envole et le bandeau s'efface (voir le CSS). Il n'y a plus

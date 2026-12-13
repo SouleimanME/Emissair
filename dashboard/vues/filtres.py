@@ -8,7 +8,7 @@ import streamlit as st
 import liens
 import pays
 import recherche
-from socle.entrepot import load
+from socle.entrepot import load, par_version
 from socle.texte import PHASE_LABELS, phase_label
 
 #: Libellés lisibles des dimensions filtrables, affichés dans le bandeau.
@@ -63,7 +63,7 @@ def _options_de_filtre() -> dict[str, list[str]]:
     return {k: [v for v in valeurs if v is not None] for k, valeurs in choix.items()}
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
+@par_version
 def noms_de_compagnies() -> dict[str, str]:
     """Trois lettres OACI -> compagnie, pour lire celle d'un vol dans son indicatif."""
     lignes = load(

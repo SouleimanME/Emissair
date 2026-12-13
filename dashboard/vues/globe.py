@@ -69,7 +69,8 @@ def render_avion_pose(icao24: str) -> None:
         render_aircraft_card(avion, None, False, cle="globe")
         if st.button("Fermer la fiche", type="tertiary", key="fiche_pose_fermer"):
             st.session_state["ciel_suivi"] = None
-            st.rerun(scope="fragment")
+            # La page entière : l'adresse, tenue hors du globe, doit suivre.
+            st.rerun()
 
 
 def render_ciel(en_vol: int, last_seen) -> None:

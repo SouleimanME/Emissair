@@ -175,7 +175,6 @@ def lignes_horaires(avion: dict, trajet, coherent: bool, depart: dict | None) ->
     return lignes
 
 
-@st.cache_data(ttl=86400, show_spinner=False)
 def aeroports_commerciaux() -> pd.DataFrame:
     """Grands et moyens aéroports : ceux vers lesquels un vol de ligne peut dégager."""
     return load(

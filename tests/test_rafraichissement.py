@@ -22,7 +22,7 @@ import pytest
 
 from socle import entrepot as module_entrepot
 from socle import theme
-from vues import accueil
+from vues import accueil, radar
 
 TABLEAU = Path(accueil.__file__).parents[1]
 
@@ -75,11 +75,9 @@ def veille(monkeypatch):
         def warning(*_args):
             pass
 
-    class FauxLecteur:
-        @staticmethod
-        def obtenir(_tranche, attente_s):
-            assert attente_s == 0, "la veille ne doit jamais attendre OpenSky"
-            return etat["direct"]
+    def lire_le_direct(attente_s=0):
+        assert attente_s == 0, "la veille ne doit jamais attendre OpenSky"
+        return etat["direct"]
 
     faux = {
         "st": FauxStreamlit,
@@ -87,11 +85,11 @@ def veille(monkeypatch):
         "version_des_donnees": lambda: etat["version"],
         "gardien": lambda: SimpleNamespace(passer=lambda: None),
         "logger": FauxJournal,
-        "live": SimpleNamespace(intervalle_s=lambda _settings: 90),
-        "lecteur_direct": FauxLecteur,
+        "lire_le_direct": lire_le_direct,
     }
     for nom, valeur in faux.items():
         monkeypatch.setattr(accueil, nom, valeur)
+    monkeypatch.setattr(radar, "st", FauxStreamlit)
     etat["veiller"] = accueil.veiller_les_donnees
     return etat
 
@@ -163,11 +161,10 @@ def entrepot(tmp_path, monkeypatch):
     fichier = tmp_path / "service.duckdb"
     etat = {"demandes": 0, "attentes": 0, "vidages": 0, "construits": [], "etat": "a_jour"}
 
-    class FauxStreamlit:
-        class cache_data:  # noqa: N801 - imite l'API de Streamlit
-            @staticmethod
-            def clear():
-                etat["vidages"] += 1
+    class FauxCache:
+        @staticmethod
+        def clear():
+            etat["vidages"] += 1
 
     class FauxFond:
         @property
@@ -191,7 +188,7 @@ def entrepot(tmp_path, monkeypatch):
     fond = FauxFond()
     caches: dict = {}
     faux = {
-        "st": FauxStreamlit,
+        "_garder": FauxCache,
         "SETTINGS": SimpleNamespace(uses_r2=True, resolved_duckdb_path=fichier),
         "telechargement_de_fond": lambda: fond,
         "_version_des_caches": lambda: caches,

@@ -5,7 +5,10 @@ rien : voir `reconstruction` pour le lac local."""
 
 from __future__ import annotations
 
+import functools
 import time
+from collections.abc import Callable
+from typing import Any
 
 import duckdb
 import pandas as pd
@@ -25,7 +28,48 @@ def gardien() -> memoire.Gardien:
     return memoire.Gardien(st.cache_data.clear, logger)
 
 
-@st.cache_data(ttl=90, show_spinner=False)
+def version_des_donnees() -> int | None:
+    """Empreinte de l'entrepôt en place : elle change quand un nouveau le remplace.
+
+    Le téléchargement (`service.telecharger`) comme la reconstruction locale
+    réécrivent le fichier ; les lectures du tableau de bord, en lecture seule,
+    n'y touchent pas.
+    """
+    try:
+        return SETTINGS.resolved_duckdb_path.stat().st_mtime_ns
+    except OSError:
+        return None
+
+
+#: Résultats gardés, le moins récemment lu cédant sa place. La page en demande
+#: une soixantaine ; le reste sert aux avions que les visiteurs consultent.
+RESULTATS_GARDES = 512
+
+
+@st.cache_data(show_spinner=False, max_entries=RESULTATS_GARDES)
+def _garder(version: int | None, nom: str, params: tuple, _calcul: Callable) -> Any:
+    _ = version, nom  # ne servent que de clé de cache
+    return _calcul(*params)
+
+
+def par_version(calcul: Callable) -> Callable:
+    """Garde le résultat d'un calcul tant que l'entrepôt ne change pas.
+
+    Il ne change qu'une fois par heure. Les résultats expiraient au bout de
+    90 s : presque chaque visiteur refaisait donc toutes les requêtes de la
+    page, pour retrouver les mêmes chiffres. Une durée n'y change rien, c'est
+    la version des données qui dit si un résultat vaut encore.
+    """
+    nom = f"{calcul.__module__}.{calcul.__qualname__}"
+
+    @functools.wraps(calcul)
+    def lire(*params):
+        return _garder(version_des_donnees(), nom, params, calcul)
+
+    return lire
+
+
+@par_version
 def load(sql: str, params: tuple = ()) -> pd.DataFrame:
     """Exécute une requête sur l'entrepôt en lecture seule.
 
@@ -38,10 +82,6 @@ def load(sql: str, params: tuple = ()) -> pd.DataFrame:
 
     Lecture seule volontairement : DuckDB n'autorise qu'un seul écrivain,
     et le tableau de bord ne doit jamais bloquer un run dbt en cours.
-
-    Cache de 90 s : la donnée amont ne change qu'à chaque collecte (une heure au
-    mieux), donc interroger DuckDB à chaque interaction de widget était du
-    gaspillage pur - c'était la principale source de latence perçue.
 
     Le fuseau est force en UTC : DuckDB rend sinon les TIMESTAMPTZ dans le
     fuseau de la machine, et la page afficherait des heures locales sous
@@ -101,19 +141,6 @@ def _version_des_caches() -> dict:
     return {}
 
 
-def version_des_donnees() -> int | None:
-    """Empreinte de l'entrepôt en place : elle change quand un nouveau le remplace.
-
-    Le téléchargement (`service.telecharger`) comme la reconstruction locale
-    réécrivent le fichier ; les lectures du tableau de bord, en lecture seule,
-    n'y touchent pas.
-    """
-    try:
-        return SETTINGS.resolved_duckdb_path.stat().st_mtime_ns
-    except OSError:
-        return None
-
-
 def assurer_entrepot() -> None:
     """Un entrepot a lire, sans faire attendre le visiteur s'il en existe deja un.
 
@@ -134,13 +161,14 @@ def assurer_entrepot() -> None:
     fond.demander()
     chargement.suivre_le_telechargement(fond, attendre=rien_a_montrer)
 
-    # Un nouvel entrepot est en place : les resultats mis en cache decrivent
-    # l'ancien. Une seule session vide les caches, une fois par version.
+    # Un nouvel entrepot est en place : les resultats de l'ancien ne serviront
+    # plus. Une seule session les rend a la memoire, une fois par version. Le
+    # reste (photos, itineraires publies, lecture de Claude) n'en depend pas.
     version = version_des_donnees()
     caches = _version_des_caches()
     if version is not None and caches.get("version") != version:
         if caches.get("version") is not None:
-            st.cache_data.clear()
+            _garder.clear()
         caches["version"] = version
 
 

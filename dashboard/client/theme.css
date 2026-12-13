@@ -366,6 +366,9 @@ table.liaisons td{ padding:var(--s-1) var(--s-2) var(--s-1) 0; border:0;
 [data-testid="stTabs"] [role="tab"][aria-selected="true"]{ color:var(--ink); }
 [data-testid="stTabs"] [data-baseweb="tab-highlight"]{ background:var(--accent); height:3px; }
 [data-testid="stTabs"] [data-baseweb="tab-border"]{ background:transparent; }
+/* Un onglet se remplit a l'ouverture : sa place reservee, la page ne remonte
+   pas sous les yeux du lecteur le temps qu'il arrive. */
+[data-testid="stTabPanel"]{ min-height:90vh; }
 
 [data-testid="stExpander"] details{
   border:1px solid var(--line); border-radius:var(--r); background:var(--surface);
