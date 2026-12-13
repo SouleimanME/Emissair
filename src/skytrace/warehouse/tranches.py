@@ -178,13 +178,13 @@ def faits_absents(settings: Settings) -> bool:
 
 
 def lecture_bornee(settings: Settings) -> list[str]:
-    """Arguments dbt qui limitent le lac au jour du dernier releve charge, et aux suivants.
+    """Arguments dbt qui limitent le lac aux jours du dernier releve charge, et aux suivants.
 
     Sans eux, chaque controle de la couche brute rouvre tous les fichiers du
     lac pour un seul nouveau : 148 s et 8 736 lectures R2 pour UN controle et
-    4 368 fichiers, contre 2,4 s et 42 lectures (12 decembre 2026). Rien n'est
-    perdu : le brut est immuable, deja controle, et `ingest_date` se deduit de
-    l'instant du releve (voir `planifier`).
+    4 368 fichiers (12 decembre 2026). Rien n'est perdu : le brut est immuable,
+    deja controle, et `ingest_date` se deduit de l'instant du releve (voir
+    `planifier`).
     """
     import duckdb
 
@@ -196,7 +196,12 @@ def lecture_bornee(settings: Settings) -> list[str]:
         dernier = None  # pas encore de table : tout est a lire
     if dernier is None:
         return []
-    return ["--vars", json.dumps({"lac_debut": dernier.astimezone(UTC).date().isoformat()})]
+    debut = dernier.astimezone(UTC).date()
+    # Les partitions qui EXISTENT : DuckDB refuse un motif sans fichier.
+    jours = sorted(jour for jour in volumes_du_lac(settings) if jour >= debut)
+    if not jours:
+        return []
+    return ["--vars", json.dumps({"lac_jours": [jour.isoformat() for jour in jours]})]
 
 
 def pre_remplir(

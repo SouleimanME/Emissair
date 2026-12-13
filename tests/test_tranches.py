@@ -302,11 +302,13 @@ class TestPreRemplissage:
 
 
 class TestLectureBornee:
-    """Un passage ne rouvre pas tout le lac pour un seul nouveau fichier."""
+    """Un passage ne liste ni ne rouvre tout le lac pour un seul nouveau fichier."""
 
-    def _avec(self, settings, instant):
+    def _avec(self, settings, instant, monkeypatch, jours=("10", "11", "12")):
         import duckdb
 
+        volumes = {date(2026, 12, int(j)): 1 for j in jours}
+        monkeypatch.setattr(tranches, "volumes_du_lac", lambda _s: volumes)
         settings.ensure_directories()
         with duckdb.connect(str(settings.resolved_duckdb_path)) as connexion:
             connexion.execute("create schema marts")
@@ -316,11 +318,16 @@ class TestLectureBornee:
             )
         return tranches.lecture_bornee(settings)
 
-    def test_part_du_jour_utc_du_dernier_releve(self, settings):
+    def test_part_du_jour_utc_du_dernier_releve(self, settings, monkeypatch):
         # 00 h 30 a Paris : encore la veille en UTC, et les partitions sont en UTC.
         instant = datetime.fromisoformat("2026-12-12T00:30:00+01:00")
-        assert self._avec(settings, instant) == ["--vars", '{"lac_debut": "2026-12-11"}']
+        variables = self._avec(settings, instant, monkeypatch)
+        assert variables == ["--vars", '{"lac_jours": ["2026-12-11", "2026-12-12"]}']
 
-    def test_lit_tout_quand_rien_n_est_charge(self, settings):
+    def test_un_lac_sans_rien_de_neuf_se_lit_en_entier(self, settings, monkeypatch):
+        instant = datetime.fromisoformat("2026-12-20T00:00:00+00:00")
+        assert self._avec(settings, instant, monkeypatch) == []
+
+    def test_lit_tout_quand_rien_n_est_charge(self, settings, monkeypatch):
         assert tranches.lecture_bornee(settings) == []
-        assert self._avec(settings, None) == []
+        assert self._avec(settings, None, monkeypatch) == []

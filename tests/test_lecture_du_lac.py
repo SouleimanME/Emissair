@@ -22,7 +22,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import duckdb
+import jinja2
 import pyarrow.parquet as pq
+import pytest
 import yaml
 
 from skytrace.opensky.schema import STATES_SCHEMA, states_to_arrow
@@ -62,14 +64,17 @@ SCHEMA_DU_LAC = [
 ]
 
 
-def _lecture_des_positions() -> str:
+def _lecture(source: str) -> str:
     sources = yaml.safe_load(SOURCES.read_text(encoding="utf-8"))["sources"]
     tables = {table["name"]: table for source in sources for table in source["tables"]}
-    return tables["opensky_states"]["meta"]["external_location"]
+    return tables[source]["meta"]["external_location"]
 
 
-def test_la_source_des_positions_n_unifie_pas_les_schemas():
-    lecture = " ".join(_lecture_des_positions().split())
+@pytest.mark.parametrize(
+    "source", ["opensky_states", "adsblol_positions", "adsblol_interrogations"]
+)
+def test_un_releve_horaire_n_unifie_pas_les_schemas(source):
+    lecture = " ".join(_lecture(source).split())
     assert "union_by_name = false" in lecture
     assert "hive_partitioning = true" in lecture
 
@@ -78,7 +83,8 @@ def test_le_schema_ecrit_dans_le_lac_est_fige():
     assert [(champ.name, str(champ.type)) for champ in STATES_SCHEMA] == SCHEMA_DU_LAC
 
 
-def test_deux_snapshots_differents_se_lisent_ensemble(tmp_path, state_vector):
+@pytest.mark.parametrize("jours", [None, ["2026-12-09"], ["2026-12-09", "2026-12-10"]])
+def test_deux_snapshots_differents_se_lisent_ensemble(tmp_path, state_vector, jours):
     """Un snapshot plein et un snapshot aux colonnes nulles, lus par la vraie clause."""
     complet = states_to_arrow([state_vector], snapshot_ts=1765281600, region="europe")
     # Pas d'indicatif, pas de categorie, pas de capteurs : laisser Arrow
@@ -87,16 +93,19 @@ def test_deux_snapshots_differents_se_lisent_ensemble(tmp_path, state_vector):
     vide[0], vide[1], vide[12], vide[17] = "4ca123", None, None, None
     creux = states_to_arrow([vide], snapshot_ts=1765285200, region="europe")
 
-    for table, heure in ((complet, 12), (creux, 13)):
-        dossier = tmp_path / "opensky_states" / "ingest_date=2026-12-09" / f"ingest_hour={heure}"
+    dernier = (jours or ["2026-12-09"])[-1]
+    for table, heure, jour in ((complet, 12, "2026-12-09"), (creux, 13, dernier)):
+        dossier = tmp_path / "opensky_states" / f"ingest_date={jour}" / f"ingest_hour={heure}"
         dossier.mkdir(parents=True)
         pq.write_table(table, dossier / f"states_{heure}.parquet")
         assert (
             pq.read_schema(dossier / f"states_{heure}.parquet").remove_metadata() == STATES_SCHEMA
         )
 
-    lecture = _lecture_des_positions().replace(
-        '{{ env_var("SKYTRACE_LAKE_URI") }}', tmp_path.as_posix()
+    modele = jinja2.Environment().from_string(_lecture("opensky_states"))  # noqa: S701 - du SQL
+    lecture = modele.render(
+        env_var=lambda _nom: tmp_path.as_posix(),
+        var=lambda nom, defaut=None: {"lac_jours": jours}.get(nom, defaut),
     )
     # S608 : la partie variable est la clause du depot lui-meme et un tmp_path.
     requete = f"select icao24, callsign, ingest_hour from {lecture} order by ingest_hour"  # noqa: S608

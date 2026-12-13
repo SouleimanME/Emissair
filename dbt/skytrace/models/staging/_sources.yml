@@ -31,9 +31,17 @@ sources:
         # verrouille ce schema : le modifier demande de reecrire le lac, ou
         # de remettre `union_by_name = true` en acceptant la lenteur.
         meta:
+          # `lac_jours` : les seules partitions a lire (la collecte passe celles du
+          # jour). Nommees, elles evitent aussi de LISTER tout le lac a chaque requete.
           external_location: >-
             read_parquet(
-              '{{ env_var("SKYTRACE_LAKE_URI") }}/opensky_states/**/*.parquet',
+              {% if var("lac_jours", none) -%}
+              [{% for jour in var("lac_jours") -%}
+              '{{ env_var("SKYTRACE_LAKE_URI") }}/opensky_states/ingest_date={{ jour }}/**/*.parquet'{{ "" if loop.last else ", " }}
+              {%- endfor %}]
+              {%- else -%}
+              '{{ env_var("SKYTRACE_LAKE_URI") }}/opensky_states/**/*.parquet'
+              {%- endif %},
               hive_partitioning = true,
               union_by_name = false
             )
@@ -111,7 +119,7 @@ sources:
             read_parquet(
               '{{ env_var("SKYTRACE_LAKE_URI") }}/adsblol/**/*.parquet',
               hive_partitioning = true,
-              union_by_name = true
+              union_by_name = false
             )
 
       - name: adsblol_interrogations
@@ -123,7 +131,7 @@ sources:
             read_parquet(
               '{{ env_var("SKYTRACE_LAKE_URI") }}/adsblol_interrogations/**/*.parquet',
               hive_partitioning = true,
-              union_by_name = true
+              union_by_name = false
             )
 
       - name: adsblol_zones

@@ -295,10 +295,12 @@ projet**. Chaque passage ne lit que le nouveau, à trois endroits.
 | `fct_traffic_hourly`, 42 millions de positions | 17,9 s | 0,11 s |
 | `fct_airport_activity`, 42 millions de positions | 15,1 s | 0,23 s |
 
-La première ligne tient à une variable, `lac_debut`, que la collecte passe à
-dbt (`warehouse/tranches.py`, `lecture_bornee`) : le jour du dernier relevé
-chargé. Sans elle, les contrôles de la couche brute rouvraient tous les fichiers
-du lac à chaque heure, et la facture de lectures grandissait avec l'historique.
+La première ligne tient à une variable, `lac_jours`, que la collecte passe à
+dbt (`warehouse/tranches.py`, `lecture_bornee`) : les jours à partir du dernier
+relevé chargé. Sans elle, les contrôles de la couche brute rouvraient tous les
+fichiers du lac à chaque heure. Nommer les jours évite aussi de **lister** le lac
+à chaque requête : sur le lac réel, les vues et contrôles de la couche brute
+passent ainsi de 43 à 14 secondes.
 
 Mesures de décembre 2026, depuis un PC ; les 42 millions de positions sont un
 entrepôt local de 10,5 millions recopié quatre fois.
