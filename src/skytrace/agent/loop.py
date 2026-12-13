@@ -137,10 +137,15 @@ def _expliquer(exc: Exception) -> tuple[str, str]:
     """Le message et le code d'une erreur de l'API, pour qui pose la question."""
     import anthropic
 
+    # Le credit epuise arrive en 402, ou en 400 avec ce texte selon le compte.
+    if getattr(exc, "status_code", None) == 402 or "credit balance" in str(exc).lower():
+        return "Le crédit de la démonstration est épuisé pour le moment.", "credit"
     if isinstance(exc, anthropic.AuthenticationError):
         return "Clé API refusée par Anthropic.", "authentification"
     if isinstance(exc, anthropic.RateLimitError):
         return "Limite de débit de l'API atteinte, réessayer dans une minute.", "debit"
+    if getattr(exc, "status_code", None) == 529:
+        return "Claude est très demandé en ce moment, réessayer dans une minute.", "surcharge"
     if isinstance(exc, anthropic.APIStatusError):
         return f"Erreur de l'API ({exc.status_code}).", "api"
     return "Connexion à l'API impossible.", "reseau"
@@ -204,10 +209,15 @@ class CopilotAgent:
         `history` est la conversation en cours ; elle est COMPLETEE en place
         (question, tours de l'assistant, resultats d'outils), ce qui permet
         une question de suivi ("et en Allemagne ?") au tour suivant.
+
+        Elle ne l'est qu'une fois la reponse obtenue. Un echange interrompu
+        (panne, page quittee en plein appel) laisserait un appel d'outil sans
+        resultat, et l'API refuserait toutes les questions suivantes.
         """
         import anthropic
+        import httpx
 
-        messages = history if history is not None else []
+        messages = list(history or [])
         messages.append({"role": "user", "content": question})
         usage = Usage()
         debut = time.perf_counter()
@@ -222,7 +232,7 @@ class CopilotAgent:
                         elif event.type == "thinking":
                             yield ThinkingDelta(event.thinking)
                     response = stream.get_final_message()
-            except (anthropic.APIStatusError, anthropic.APIConnectionError) as exc:
+            except (anthropic.APIError, httpx.HTTPError) as exc:
                 yield Failed(*_expliquer(exc), usage)
                 return
 
@@ -236,6 +246,8 @@ class CopilotAgent:
             appels_du_tour = [b for b in response.content if b.type == "tool_use"]
             if not appels_du_tour:
                 texte = "".join(b.text for b in response.content if b.type == "text").strip()
+                if history is not None:
+                    history[:] = messages
                 yield Finished(
                     answer=texte,
                     turns=tour,

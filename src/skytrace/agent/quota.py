@@ -2,13 +2,15 @@
 
 La demo est publique et la cle API est celle du proprietaire du depot.
 Sans plafond, un visiteur obstine - ou un robot - pourrait consommer le
-budget d'un mois en une nuit. Deux plafonds, qui ne protegent pas de la
+budget d'un mois en une nuit. Trois plafonds, qui ne protegent pas de la
 meme chose :
 
 - par SESSION : un visiteur pose quelques questions, pas cinquante. Le
   plafond est genereux pour un humain et bloquant pour une boucle.
-- par JOUR, tous visiteurs confondus : c'est lui qui borne la facture, quel
-  que soit le nombre de sessions ouvertes.
+- par JOUR, tous visiteurs confondus, quel que soit le nombre de sessions
+  ouvertes.
+- en DOLLARS par jour : deux questions ne coutent pas la meme chose selon ce
+  qu'elles demandent. C'est ce plafond-la qui borne la facture.
 
 Le compteur journalier vit en memoire du processus. Un redemarrage le remet
 a zero : c'est accepte, Streamlit Cloud ne redemarre pas assez souvent pour
@@ -24,6 +26,8 @@ from datetime import UTC, date, datetime
 #: Questions par session et par jour, valeurs par defaut de la demo.
 DEFAULT_SESSION_LIMIT = 8
 DEFAULT_DAILY_LIMIT = 150
+#: Depense du jour au-dela de laquelle plus aucun appel n'est fait.
+DEFAULT_DAILY_BUDGET_USD = 3.0
 
 
 def _aujourdhui() -> date:
@@ -83,6 +87,10 @@ class DailySpend:
             ligne = self._usages.setdefault(usage, {"appels": 0, "cout_usd": 0.0})
             ligne["appels"] += 1
             ligne["cout_usd"] += cost_usd or 0.0
+
+    def total(self) -> float:
+        """Les dollars depenses aujourd'hui, tous usages confondus."""
+        return sum(ligne["cout_usd"] for ligne in self.snapshot().values())
 
     def snapshot(self) -> dict[str, dict[str, float]]:
         with self._lock:

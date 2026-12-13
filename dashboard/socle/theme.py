@@ -180,7 +180,7 @@ def _feuille_de_style() -> str:
     # theme que le serveur croit actif : la page bascule a l'instant meme ou
     # le lecteur change de theme, et jamais a moitie.
     nuit = _variables_css(TOKENS_NUIT, 'html[data-skytrace="dark"]')
-    cache = ".st-key-sonde_theme,.st-key-hall_navigation,.st-key-lien_partageable{display:none}"
+    cache = ".st-key-sonde_theme,.st-key-hall_navigation,.st-key-lien_partageable,.st-key-haut{display:none}"
     return THEME_CSS + nuit + cache
 
 

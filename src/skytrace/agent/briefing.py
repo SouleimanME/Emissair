@@ -20,9 +20,16 @@ from typing import Any
 
 import pandas as pd
 
-from skytrace.agent.loop import DEFAULT_MODEL
+from skytrace.agent.journal import chiffres_inconnus, nombres_des_faits
 from skytrace.agent.redaction import Redacteur
 from skytrace.agent.sql import Sandbox
+
+#: Comme le journal et les lectures : les faits sont calcules en SQL et chaque
+#: chiffre est verifie, un modele plus fort ne serait pas plus juste.
+MODELE_PAR_DEFAUT = "claude-haiku-5-5"
+
+#: Nombres que la consigne elle-meme amene : la fenetre, les codes d'urgence.
+NOMBRES_DE_LA_CONSIGNE = [24.0, 7500.0, 7600.0, 7700.0]
 
 #: Requetes des faits. Fenetre : les 24 h qui precedent le DERNIER releve,
 #: et non l'heure courante - si la collecte a pris du retard, le briefing
@@ -151,19 +158,58 @@ def collect_facts(sandbox: Sandbox) -> dict[str, Any]:
     return faits
 
 
+def _fautes(contenu: dict[str, Any], connus: list[float]) -> dict[str, list[float]]:
+    """Chaque passage qui cite un nombre absent des faits, et ces nombres."""
+    passages = {cle: str(contenu.get(cle, "")) for cle in ("titre", "resume", "vigilance")}
+    for rang, point in enumerate(contenu["points"], start=1):
+        passages[f"point {rang}"] = f"{point['etiquette']}\n{point['chiffre']}\n{point['texte']}"
+    return {
+        ou: faux for ou, texte in passages.items() if (faux := chiffres_inconnus(texte, connus))
+    }
+
+
 def write_briefing(
     faits: dict[str, Any], *, client: Any = None, model: str | None = None
 ) -> Briefing:
-    """Fait rediger le briefing a partir des faits. Un seul appel, sortie structuree."""
+    """Fait rediger le briefing a partir des faits. Deux appels au plus.
+
+    Un nombre qui ne figure pas dans les faits est signale au modele, qui
+    corrige une fois. Encore faux : le point est retire, et sans titre ni
+    resume justes il n'y a pas de briefing du tout.
+    """
     redacteur = Redacteur(
-        modele=model or os.environ.get("SKYTRACE_BRIEFING_MODEL", DEFAULT_MODEL),
+        modele=model or os.environ.get("SKYTRACE_BRIEFING_MODEL", MODELE_PAR_DEFAUT),
         consigne=BRIEFING_SYSTEM,
         schema=BRIEFING_SCHEMA,
         max_tokens=4_000,
         client=client,
     )
     question = "Faits des dernieres 24 h :\n" + json.dumps(faits, ensure_ascii=False, indent=1)
-    contenu, _ = redacteur.demander([{"role": "user", "content": question}])
+    messages: list[dict[str, Any]] = [{"role": "user", "content": question}]
+    connus = nombres_des_faits({"f": {"lignes": [faits]}}, ["f"]) + NOMBRES_DE_LA_CONSIGNE
+    contenu, brut = redacteur.demander(messages)
+    if fautes := _fautes(contenu, connus):
+        detail = "\n".join(
+            f"- {ou} : {', '.join(f'{v:g}' for v in nombres)}" for ou, nombres in fautes.items()
+        )
+        messages += [
+            {"role": "assistant", "content": brut},
+            {
+                "role": "user",
+                "content": "Ces nombres ne figurent pas dans les faits :\n"
+                + detail
+                + "\nRends le briefing corrige, sans eux.",
+            },
+        ]
+        contenu, _ = redacteur.demander(messages)
+        fautes = _fautes(contenu, connus)
+        if "titre" in fautes or "resume" in fautes:
+            raise RuntimeError("Briefing écarté : un chiffre ne figure pas dans les faits.")
+        contenu["points"] = [
+            p for i, p in enumerate(contenu["points"], start=1) if f"point {i}" not in fautes
+        ]
+        if "vigilance" in fautes:
+            contenu["vigilance"] = ""
     return Briefing(
         titre=contenu["titre"],
         resume=contenu["resume"],

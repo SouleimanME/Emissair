@@ -15,7 +15,7 @@ exactement ce qu'il faut à un agent pour répondre juste. La couche IA
 | **Bac à sable SQL** (`sql.py`) | Connexion DuckDB en lecture seule, fichiers et réseau coupés, une seule instruction `SELECT` validée par le parseur de DuckDB, délai, mémoire et lignes plafonnés. |
 | **Outils** (`tools.py`) | `run_sql`, `render_chart`, `describe_table`, `pipeline_status`, à schémas stricts. |
 | **Catalogue** (`catalog.py`) | Généré depuis l'entrepôt et `_marts.yml` : le modèle voit les descriptions écrites pour les humains. |
-| **Briefing** (`briefing.py`) | Six agrégats calculés en SQL, rédigés en sortie structurée (schéma JSON) pour la carte d'accueil du radar. |
+| **Briefing** (`briefing.py`) | Six agrégats calculés en SQL, rédigés par Claude Haiku en sortie structurée (schéma JSON) pour l'accueil du radar. Chaque chiffre est vérifié contre ces agrégats ; un point faux est corrigé une fois, puis retiré. |
 | **Lecture de graphique** (`lecture.py`) | Sous chaque graphique, « Expliquer ce graphique » : Claude Haiku reçoit les séries lues dans la figure Plotly elle-même (résumées au-delà de 40 points) et rend trois phrases, dont chaque chiffre est vérifié contre ces données. Une lecture par graphique et par mise à jour, partagée entre visiteurs. |
 | **Journal du ciel** (`journal.py`, onglet *Journal*) | Une édition par journée UTC, rédigée par la collecte à partir de dix requêtes fixes ; chaque chiffre est vérifié contre les faits cités avant parution. Voir plus bas. |
 | **Évaluations** (`evals.py`, `evals/cas.yaml`) | Questions dont la réponse attendue se recalcule sur l'entrepôt du jour, plus un cas d'injection destructrice. |
@@ -31,7 +31,8 @@ skytrace agent-eval --dry-run       # affiche les réponses attendues, sans appe
 claude mcp add skytrace -- skytrace mcp
 ```
 
-Garde-fous de la démo publique : quota par session et par jour, coût affiché
+Garde-fous de la démo publique : quota par session et par jour, plafond de
+dépense en dollars (3 par jour, `SKYTRACE_AGENT_DAILY_BUDGET_USD`), coût affiché
 pour chaque question, contenu des tables traité comme donnée et jamais comme
 instruction. Sans clé d'API, l'onglet passe en mode hors ligne et le reste
 du tableau de bord fonctionne à l'identique. Le choix d'une boucle hébergée
