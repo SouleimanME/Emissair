@@ -61,6 +61,15 @@ def build_server(settings: Settings | None = None, toolbox: Toolbox | None = Non
     def pipeline_status() -> str:
         return _texte("pipeline_status", {})
 
+    @serveur.tool(
+        description=(
+            "Ouvre une section de la documentation du projet (choix, methodes, limites). "
+            f"Sections : {', '.join(boite.documentation)}."
+        )
+    )
+    def read_documentation(section: str) -> str:
+        return _texte("read_documentation", {"section": section})
+
     @serveur.resource(
         "skytrace://catalogue",
         name="catalogue",

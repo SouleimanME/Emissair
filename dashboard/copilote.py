@@ -22,6 +22,7 @@ import plotly.express as px
 import streamlit as st
 
 import client
+import garde_fous
 from skytrace.agent.loop import (
     CopilotAgent,
     Failed,
@@ -31,13 +32,7 @@ from skytrace.agent.loop import (
     ToolCall,
     ToolResult,
 )
-from skytrace.agent.quota import (
-    DEFAULT_DAILY_BUDGET_USD,
-    DEFAULT_DAILY_LIMIT,
-    DEFAULT_SESSION_LIMIT,
-    DailyQuota,
-    DailySpend,
-)
+from skytrace.agent.quota import QUESTION_MAX_USD
 from skytrace.agent.tools import Artifact, Toolbox
 from socle.chargement import attente
 from socle.reglages import logger
@@ -75,6 +70,7 @@ TOOL_LABELS = {
     "render_chart": "Graphique",
     "describe_table": "Lecture d'une table",
     "pipeline_status": "État du pipeline",
+    "read_documentation": "Lecture de la documentation",
 }
 
 #: Signature des textes rediges par le modele. Le bleu (voir THEME_CSS)
@@ -84,34 +80,6 @@ BYLINE = '<p class="byline">Réponse rédigée par Claude</p>'
 
 def agent_available() -> bool:
     return bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
-
-
-def _nombre_env(nom: str, defaut: float) -> float:
-    try:
-        return float(os.environ.get(nom, defaut))
-    except ValueError:
-        return defaut
-
-
-SESSION_LIMIT = int(_nombre_env("SKYTRACE_AGENT_SESSION_LIMIT", DEFAULT_SESSION_LIMIT))
-
-
-@st.cache_resource(show_spinner=False)
-def daily_quota() -> DailyQuota:
-    """Un compteur pour tout le processus, donc pour toutes les sessions."""
-    return DailyQuota(int(_nombre_env("SKYTRACE_AGENT_DAILY_LIMIT", DEFAULT_DAILY_LIMIT)))
-
-
-@st.cache_resource(show_spinner=False)
-def daily_spend() -> DailySpend:
-    """Dépense du jour en appels au modèle, partagée par toutes les sessions."""
-    return DailySpend()
-
-
-def budget_epuise() -> bool:
-    """Vrai quand la dépense du jour atteint le plafond : plus aucun appel n'est fait."""
-    plafond = _nombre_env("SKYTRACE_AGENT_DAILY_BUDGET_USD", DEFAULT_DAILY_BUDGET_USD)
-    return daily_spend().total() >= plafond
 
 
 def anthropic_client() -> Any:
@@ -250,7 +218,13 @@ def _question_html(question: str) -> str:
 def _render_step(index: int, step: dict[str, Any]) -> None:
     libelle = TOOL_LABELS.get(step["name"], step["name"])
     arguments = step.get("arguments", {})
-    precision = arguments.get("intent") or arguments.get("title") or arguments.get("table") or ""
+    precision = (
+        arguments.get("intent")
+        or arguments.get("title")
+        or arguments.get("table")
+        or arguments.get("section")
+        or ""
+    )
     etat = "err" if step["is_error"] else "ok"
     st.markdown(
         f'<div class="step {etat}"><span class="step-n">{index}</span>'
@@ -440,13 +414,10 @@ def _run_question(question: str, agent: CopilotAgent) -> dict[str, Any]:
                     "cost_usd": evenement.cost_usd,
                     "model": evenement.model,
                 }
-                daily_spend().add("questions", evenement.cost_usd)
                 statut.update(label="Réponse prête", state="complete", expanded=False)
                 zone_texte.markdown(evenement.answer)
             elif isinstance(evenement, Failed):
                 tour["error"] = evenement.message
-                # Les etapes deja faites ont ete facturees.
-                daily_spend().add("questions", evenement.usage.cost_usd(agent.model))
                 statut.update(label="Réponse interrompue", state="error", expanded=False)
     return tour
 
@@ -478,13 +449,13 @@ def page_copilot(
 
     # Quota, modele et remise a zero sous le titre, et non dans une barre
     # laterale : ce sont des informations sur la conversation, lues avec elle.
-    restantes = max(0, SESSION_LIMIT - len(turns))
+    restantes = garde_fous.questions_restantes()
     pluriel = "s" if restantes > 1 else ""
     infos, action = st.columns([5, 1], vertical_alignment="center")
     with infos:
         st.markdown(
             f'<p class="copilote-quota">{restantes} question{pluriel} restante{pluriel} '
-            f"dans cette session, {daily_quota().remaining()} aujourd'hui sur la démo.</p>",
+            "aujourd'hui sur la démonstration.</p>",
             unsafe_allow_html=True,
         )
     with action:
@@ -533,24 +504,33 @@ def page_copilot(
         "Votre question sur le trafic aérien"
         if actif
         else "Copilote non activé sur ce déploiement",
-        disabled=not actif or len(turns) >= SESSION_LIMIT,
-        max_chars=500,
+        disabled=not actif or restantes == 0,
+        max_chars=garde_fous.QUESTION_CARACTERES_MAX,
     )
-    question = saisie or question
-    if not question:
-        if turns and len(turns) >= SESSION_LIMIT:
-            st.info("Limite de questions atteinte pour cette session de démonstration.")
+    question = (saisie or question or "").strip()[: garde_fous.QUESTION_CARACTERES_MAX]
+    if not question or not actif:
+        if actif and restantes == 0:
+            st.info(garde_fous.QUESTIONS_EPUISEES)
         return
 
-    if budget_epuise() or not daily_quota().try_consume():
-        st.warning("Le plafond quotidien de la démonstration est atteint. Revenez demain.")
+    if refus := garde_fous.prendre_une_question():
+        st.warning(refus)
         return
 
     agent = CopilotAgent(
-        toolbox(str(database), str(dbt_dir), warehouse_epoch(database)),
+        toolbox(str(database), str(dbt_dir), hash((warehouse_epoch(database), id(Toolbox)))),
         client=anthropic_client(),
+        max_tokens=garde_fous.JETONS_PAR_ETAPE,
+        max_cost_usd=QUESTION_MAX_USD,
     )
-    turns.append(_run_question(question, agent))
+    coupe = garde_fous.APPEL_COUPE_USD
+    try:
+        turns.append(_run_question(question, agent))
+        coupe = 0.0
+    finally:
+        # Meme si la page est quittee en plein appel : ce qui est consomme est compte.
+        cout = (agent.usage.cost_usd(agent.model) or 0.0) + coupe
+        garde_fous.daily_spend().regler("questions", QUESTION_MAX_USD, cout)
     st.session_state["copilot_reponse_neuve"] = time.time()
     st.rerun()
 
@@ -570,14 +550,14 @@ def cached_briefing(snapshot_key: str, database: str) -> dict[str, Any]:
 
     _ = snapshot_key
     briefing = write_briefing(collect_facts(Sandbox(Path(database))), client=anthropic_client())
-    daily_spend().add("briefings", briefing.cost_usd)
+    garde_fous.daily_spend().add("briefings", briefing.cost_usd)
     return asdict(briefing)
 
 
 def render_briefing(database: Path, snapshot_key: str) -> None:
     if not agent_available() or os.environ.get("SKYTRACE_BRIEFING", "1") == "0":
         return
-    if budget_epuise():
+    if garde_fous.budget_epuise():
         return
     try:
         with attente("Claude rédige la lecture du relevé"):
@@ -656,14 +636,13 @@ def render_lecture(figure: Any, cle: str, titre: str) -> None:
 
     memoire = lectures()
     if identifiant not in memoire:
-        # Une lecture nouvelle compte dans le plafond du jour du copilote.
-        if budget_epuise() or not daily_quota().try_consume():
+        if garde_fous.budget_epuise() or not garde_fous.quota_lectures().try_consume():
             st.caption("Plafond de lectures du jour atteint sur la démo. Revenez demain.")
             return
         try:
             with attente("Claude lit le graphique"):
                 memoire[identifiant] = expliquer(donnees, client=anthropic_client())
-            daily_spend().add("lectures", memoire[identifiant].get("cout_usd"))
+            garde_fous.daily_spend().add("lectures", memoire[identifiant].get("cout_usd"))
         except Exception:  # noqa: BLE001 - une lecture manquée ne casse pas la page
             ouvertes.discard(identifiant)
             st.caption("Lecture indisponible pour le moment.")

@@ -375,6 +375,7 @@ dashboard/            Application Streamlit
     client/             CSS, JavaScript et gabarits envoyés au navigateur
     ciel.py             Les données du globe
     copilote.py         Page Copilote IA, briefing
+    garde_fous.py       Quotas, plafond de dépense, spam
     donnees.py          Page Données ouvertes
     liens.py            Liens partageables
 evals/                Jeu d'évaluation du copilote

@@ -10,6 +10,7 @@ Streamlit, terminal, jeu d'evaluation) decide quoi en afficher.
 CE QUI EST BORNE, et pourquoi :
 - le nombre d'etapes (`max_turns`) : un agent qui boucle coute a chaque tour ;
 - les jetons de sortie par etape (`max_tokens`) ;
+- le cout d'une question (`max_cost_usd`), pour une demo publique ;
 - l'effort de raisonnement : `medium` suffit a ecrire du SQL sur un modele
   en etoile documente, et repond deux fois plus vite que `high`.
 
@@ -167,6 +168,7 @@ class CopilotAgent:
         effort: str | None = None,
         max_turns: int = DEFAULT_MAX_TURNS,
         max_tokens: int = DEFAULT_MAX_TOKENS,
+        max_cost_usd: float | None = None,
     ) -> None:
         self.toolbox = toolbox
         self._client = client
@@ -174,6 +176,9 @@ class CopilotAgent:
         self.effort = effort or os.environ.get("SKYTRACE_AGENT_EFFORT", DEFAULT_EFFORT)
         self.max_turns = max_turns
         self.max_tokens = max_tokens
+        self.max_cost_usd = max_cost_usd
+        #: Ce que la question en cours a consomme, lisible meme si on l'interrompt.
+        self.usage = Usage()
         self.system = build_system_prompt(toolbox.catalog_text())
         self.tools = toolbox.definitions()
 
@@ -189,15 +194,19 @@ class CopilotAgent:
         return {
             "model": self.model,
             "max_tokens": self.max_tokens,
-            "system": self.system,
+            # Marque ici, le prefixe commun (outils, consigne, catalogue) se relit
+            # d'un visiteur a l'autre, et pas seulement dans une conversation.
+            "system": [
+                {"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}
+            ],
             "tools": self.tools,
             "messages": messages,
             # Raisonnement adaptatif, resume rendu visible : l'interface le
             # montre replie, pour qui veut voir comment la requete a ete pensee.
             "thinking": {"type": "adaptive", "display": "summarized"},
             "output_config": {"effort": self.effort},
-            # Cache automatique du dernier bloc stable : consigne + catalogue +
-            # historique deja vu ne sont factures plein tarif qu'une fois.
+            # Cache automatique de la fin : l'historique deja vu n'est facture
+            # plein tarif qu'une fois.
             "cache_control": {"type": "ephemeral"},
             "betas": [FALLBACK_BETA],
             "fallbacks": "default",
@@ -219,7 +228,7 @@ class CopilotAgent:
 
         messages = list(history or [])
         messages.append({"role": "user", "content": question})
-        usage = Usage()
+        usage = self.usage = Usage()
         debut = time.perf_counter()
         appels = 0
 
@@ -282,6 +291,15 @@ class CopilotAgent:
             # Tous les resultats d'un tour dans UN message : les repartir sur
             # plusieurs apprend au modele a ne plus paralleliser ses appels.
             messages.append({"role": "user", "content": resultats})
+
+            if self.max_cost_usd and (usage.cost_usd(self.model) or 0) >= self.max_cost_usd:
+                yield Failed(
+                    "Cette question demande trop de calculs pour la démonstration. "
+                    "Essayez une question plus précise.",
+                    "cout",
+                    usage,
+                )
+                return
 
         yield Failed(
             f"Pas de réponse après {self.max_turns} étapes : question à reformuler ou à découper.",

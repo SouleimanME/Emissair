@@ -247,7 +247,8 @@ class TestParametresEnvoyes:
 class TestOutils:
     def test_tous_les_schemas_sont_stricts(self, boite):
         for definition in boite.definitions():
-            assert definition["strict"] is True
+            # La documentation a cinquante sections : l'outil les verifie lui-meme.
+            assert definition.get("strict", False) is (definition["name"] != "read_documentation")
             assert definition["input_schema"]["additionalProperties"] is False
             assert set(definition["input_schema"]["required"]) == set(
                 definition["input_schema"]["properties"]

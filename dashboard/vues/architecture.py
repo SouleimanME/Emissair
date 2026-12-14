@@ -47,8 +47,8 @@ def page_architecture() -> None:
               <div class="panel-title" role="heading" aria-level="2">Ce que l'agent peut
               faire, et rien de plus</div>
               <ul>
-                <li><b>Quatre outils</b> : requête SQL, graphique, lecture d'une table, état
-                du pipeline, avec des schémas stricts côté API.</li>
+                <li><b>Cinq outils</b> : requête SQL, graphique, lecture d'une table, état
+                du pipeline, documentation du projet, avec des schémas stricts côté API.</li>
                 <li><b>Quatre verrous sur le SQL</b> : une seule instruction SELECT vérifiée
                 par le parseur de DuckDB, une connexion en lecture seule sans accès aux
                 fichiers ni au réseau, un délai et un plafond de lignes, et un processus

@@ -172,7 +172,12 @@ class TestServeurMCP:
 
     def test_outils_exposes(self, serveur):
         outils = asyncio.run(serveur.list_tools())
-        assert {o.name for o in outils} == {"run_sql", "describe_table", "pipeline_status"}
+        assert {o.name for o in outils} == {
+            "run_sql",
+            "describe_table",
+            "pipeline_status",
+            "read_documentation",
+        }
 
     def test_lecture(self, serveur):
         resultat = asyncio.run(

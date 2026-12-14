@@ -9,7 +9,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-import copilote
+import garde_fous
 from socle.entrepot import load
 from socle.graphes import barres, graphique, style_fig
 from socle.reglages import SCHEDULE_MINUTES
@@ -329,7 +329,7 @@ def _render_cout_ia() -> None:
             f"{verifies} chiffres vérifiés contre les tables, {retires} paragraphe"
             f"{'s' if retires > 1 else ''} retiré{'s' if retires > 1 else ''} faute de preuve."
         )
-    depenses = copilote.daily_spend().snapshot()
+    depenses = garde_fous.daily_spend().snapshot()
     noms = {
         "questions": ("question au copilote", "questions au copilote"),
         "lectures": ("lecture de graphique", "lectures de graphique"),

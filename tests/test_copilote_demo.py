@@ -10,7 +10,7 @@ import pytest
 
 from skytrace.agent.briefing import write_briefing
 from skytrace.agent.loop import CopilotAgent, Failed, Finished, ToolCall
-from skytrace.agent.quota import DailySpend
+from skytrace.agent.quota import DailySpend, QuotaParVisiteur
 from test_agent_evals import FauxClientBriefing
 from test_agent_loop import FauxClient, boite, derouler, message, outil, texte  # noqa: F401
 
@@ -86,15 +86,162 @@ class TestDepenseBornee:
         assert depense.total() == pytest.approx(0.12)
 
     def test_le_plafond_en_dollars_coupe_les_appels(self, monkeypatch):
-        import copilote
+        import garde_fous
 
         depense = DailySpend()
-        monkeypatch.setattr(copilote, "daily_spend", lambda: depense)
+        monkeypatch.setattr(garde_fous, "daily_spend", lambda: depense)
         monkeypatch.setenv("SKYTRACE_AGENT_DAILY_BUDGET_USD", "0.5")
         depense.add("questions", 0.49)
-        assert not copilote.budget_epuise()
+        assert not garde_fous.budget_epuise()
         depense.add("questions", 0.01)
-        assert copilote.budget_epuise()
+        assert garde_fous.budget_epuise()
+
+    def test_des_questions_simultanees_ne_passent_pas_toutes(self):
+        """Le cout maximal est reserve AVANT l'appel, pas constate apres."""
+        depense = DailySpend()
+        assert [depense.reserver("questions", 0.3, 1.0) for _ in range(5)] == [True] * 3 + [
+            False
+        ] * 2
+        depense.regler("questions", 0.3, 0.05)
+        assert depense.total() == pytest.approx(0.65)
+        assert depense.reserver("questions", 0.3, 1.0), "la place rendue ressert"
+
+    def test_une_reservation_reglee_apres_minuit(self):
+        from datetime import date
+
+        jour = [date(2026, 12, 14)]
+        depense = DailySpend(today=lambda: jour[0])
+        depense.reserver("questions", 0.3, 1.0)
+        jour[0] = date(2026, 12, 15)
+        assert depense.reserver("briefings", 0.1, 1.0)
+        depense.regler("questions", 0.3, 0.05)
+        assert depense.total() == pytest.approx(0.1), "jamais de depense negative"
+
+    def test_une_question_trop_chere_est_arretee(self, boite):  # noqa: F811
+        tour = message(outil("t", "pipeline_status"), stop="tool_use")
+        agent = CopilotAgent(boite, client=FauxClient(tour, tour, tour), max_cost_usd=1e-6)
+        fin = derouler(agent, "q")[-1]
+        assert isinstance(fin, Failed) and fin.kind == "cout"
+        assert len(agent.client.requetes) == 1
+        assert agent.usage.cost_usd(agent.model) > 0
+
+    def test_la_consigne_se_relit_d_un_visiteur_a_l_autre(self, boite):  # noqa: F811
+        client = FauxClient(message(texte("a")))
+        derouler(CopilotAgent(boite, client=client), "q")
+        (bloc,) = client.requetes[0]["system"]
+        assert bloc["cache_control"] == {"type": "ephemeral"}
+
+    def test_une_poussee_a_chaud_ne_garde_pas_l_ancien_compteur(self, monkeypatch):
+        """Le code se recharge sans redémarrer ; l'objet en mémoire doit suivre."""
+        import garde_fous
+
+        avant = garde_fous.daily_spend()
+        assert garde_fous.daily_spend() is avant
+
+        class DailySpendNeuf(DailySpend): ...
+
+        monkeypatch.setattr(garde_fous, "DailySpend", DailySpendNeuf)
+        assert isinstance(garde_fous.daily_spend(), DailySpendNeuf)
+
+
+class TestVisiteur:
+    @pytest.mark.parametrize(
+        ("directe", "relais", "attendu"),
+        [
+            ("81.2.69.142", None, "81.2.69.142"),
+            ("10.0.0.4", "81.2.69.142, 10.0.0.1", "81.2.69.142"),
+            # Ce qu'un visiteur ecrit lui-meme reste a gauche : ignore.
+            (None, "8.8.8.8, 81.2.69.142, 10.0.0.1", "81.2.69.142"),
+            # Deux adresses d'un meme abonne IPv6 comptent pour un visiteur.
+            ("2a01:cb00:1:2:aaaa::1", None, "2a01:cb00:1:2::/64"),
+            ("2a01:cb00:1:2:bbbb::9", None, "2a01:cb00:1:2::/64"),
+            # Que des adresses internes : on ne confond pas tout le monde.
+            ("10.0.0.4", "192.168.1.1", None),
+            (None, "n'importe quoi", None),
+            (None, None, None),
+        ],
+    )
+    def test_adresse(self, directe, relais, attendu):
+        import garde_fous
+
+        assert garde_fous.adresse_publique(directe, relais) == attendu
+
+    def test_un_visiteur_epuise_son_compte_et_pas_celui_des_autres(self):
+        from datetime import date
+
+        jour = [date(2026, 12, 14)]
+        quota = QuotaParVisiteur(2, today=lambda: jour[0])
+        quota.consume("a")
+        quota.consume("a")
+        assert (quota.remaining("a"), quota.remaining("b")) == (0, 2)
+        jour[0] = date(2026, 12, 15)
+        assert quota.remaining("a") == 2
+
+
+class TestLaPage:
+    """La page entière, avec un faux Claude : ce qu'un spammeur essaierait."""
+
+    @pytest.fixture
+    def page(self, mini_warehouse, monkeypatch):
+        from streamlit.testing.v1 import AppTest
+
+        import copilote
+        import garde_fous
+
+        base, dbt = mini_warehouse
+        depense = DailySpend()
+        visiteurs = QuotaParVisiteur(3)
+        client = FauxClient(*[message(texte("Réponse."))] * 20)
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "essai")
+        monkeypatch.setattr(garde_fous, "daily_spend", lambda: depense)
+        monkeypatch.setattr(garde_fous, "quota_visiteurs", lambda: visiteurs)
+        monkeypatch.setattr(copilote, "anthropic_client", lambda: client)
+        monkeypatch.setattr(garde_fous, "SESSION_LIMIT", 2)
+        monkeypatch.setattr(garde_fous, "visiteur", lambda: "moi")
+
+        def rendu(base, dbt):
+            from pathlib import Path
+
+            import copilote
+
+            copilote.page_copilot(Path(base), Path(dbt), None)
+
+        def ouvrir():
+            return AppTest.from_function(
+                rendu, args=(str(base), str(dbt)), default_timeout=30
+            ).run()
+
+        return ouvrir, client, depense
+
+    @staticmethod
+    def forcer(at, question):
+        """Pose la question même si le champ est grisé, comme un client trafiqué."""
+        at.chat_input[0].proto.disabled = False
+        return at.chat_input[0].set_value(question).run()
+
+    def test_nouvelle_conversation_ne_rend_pas_de_questions(self, page):
+        ouvrir, client, _ = page
+        at = ouvrir()
+        at.chat_input[0].set_value("une").run()
+        at.button(key="copilote_raz").click().run()
+        at.chat_input[0].set_value("deux").run()
+        assert not at.exception
+        assert at.chat_input[0].disabled
+        at.button(key="copilote_raz").click().run()
+        self.forcer(at, "trois")
+        assert len(client.requetes) == 2
+
+    def test_recharger_la_page_non_plus(self, page):
+        ouvrir, client, _ = page
+        for _ in range(5):
+            self.forcer(ouvrir(), "encore")
+        assert len(client.requetes) == 3
+
+    def test_une_question_demesuree_est_coupee(self, page):
+        ouvrir, client, depense = page
+        ouvrir().chat_input[0].set_value("a" * 5_000).run()
+        assert len(client.requetes[0]["messages"][-1]["content"]) == 500
+        assert 0 < depense.total() < 0.3, "la reservation est remplacee par le cout reel"
 
 
 class Redactions(FauxClientBriefing):

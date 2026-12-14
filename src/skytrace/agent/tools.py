@@ -1,11 +1,12 @@
 """Les outils de l'agent : ce qu'il peut faire, et rien de plus.
 
-Quatre outils, choisis pour que chaque reponse soit VERIFIABLE :
+Cinq outils, choisis pour que chaque reponse soit VERIFIABLE :
 
 - `run_sql`         interroger les marts (lecture seule, voir sql.py)
 - `render_chart`    faire tracer un graphe a partir d'une requete
 - `describe_table`  regarder des lignes reelles avant d'ecrire une requete
 - `pipeline_status` connaitre la fraicheur et la profondeur de la donnee
+- `read_documentation` ouvrir une section de `docs/` (voir documentation.py)
 
 Pourquoi pas un outil par question metier ("top aeroports", "urgences") ?
 Parce que l'entrepot est deja la couche semantique : des marts nommes,
@@ -30,7 +31,9 @@ from typing import Any
 import pandas as pd
 
 from skytrace.agent.catalog import EXPOSED_SCHEMA, Table, read_catalog, render_catalog
+from skytrace.agent.documentation import DEPOT, lire
 from skytrace.agent.sql import QueryFailedError, Sandbox, UnsafeQueryError, frame_to_text
+from skytrace.config import PROJECT_ROOT
 
 CHART_TYPES = ("bar", "line", "area", "scatter", "map")
 
@@ -71,7 +74,8 @@ class Toolbox:
     cache de prompt serve (voir loop.py).
     """
 
-    def __init__(self, database: Path, dbt_project_dir: Path) -> None:
+    def __init__(self, database: Path, dbt_project_dir: Path, racine: Path = PROJECT_ROOT) -> None:
+        self.documentation = lire(racine)
         self.sandbox = Sandbox(database)
         with self.sandbox.connect() as connection:
             self.tables: list[Table] = read_catalog(connection, dbt_project_dir)
@@ -88,7 +92,7 @@ class Toolbox:
         pas a deviner un champ manquant. Les champs facultatifs sont donc
         tous presents, et vides quand ils ne servent pas.
         """
-        return [
+        outils = [
             {
                 "name": "run_sql",
                 "description": (
@@ -154,6 +158,26 @@ class Toolbox:
                 "input_schema": _schema({}, []),
             },
         ]
+        if self.documentation:
+            outils.append(
+                {
+                    "name": "read_documentation",
+                    "description": (
+                        "Ouvre une section de la documentation de SkyTrace : choix "
+                        "techniques et leurs raisons, methodes de calcul, resultats et "
+                        "limites des analyses, surveillance, securite, donnees ouvertes. "
+                        "A appeler pour toute question sur le projet lui-meme ou sur la "
+                        "facon dont un chiffre est obtenu."
+                    ),
+                    # Sans `strict` : cinquante valeurs a compiler pour rien,
+                    # `_read_documentation` refuse deja un nom inconnu.
+                    "input_schema": _schema(
+                        {"section": {"type": "string", "enum": list(self.documentation)}},
+                        ["section"],
+                    ),
+                }
+            )
+        return outils
 
     # -- Execution ----------------------------------------------------------
     def execute(self, name: str, arguments: dict[str, Any]) -> ToolOutcome:
@@ -169,6 +193,7 @@ class Toolbox:
             "render_chart": self._render_chart,
             "describe_table": self._describe_table,
             "pipeline_status": self._pipeline_status,
+            "read_documentation": self._read_documentation,
         }.get(name)
 
         if handler is None:
@@ -259,6 +284,15 @@ class Toolbox:
             + frame_to_text(echantillon.frame),
             artifact=Artifact("table", sql=echantillon.sql, frame=echantillon.frame),
         )
+
+    def _read_documentation(self, section: str) -> ToolOutcome:
+        cible = self.documentation.get(section)
+        if cible is None:
+            return ToolOutcome(
+                f"Section inconnue : {section}. Sections : {', '.join(self.documentation)}.",
+                is_error=True,
+            )
+        return ToolOutcome(f"Source : {DEPOT}{cible.fichier}\n\n{cible.texte}")
 
     def _pipeline_status(self) -> ToolOutcome:
         resultat = self.sandbox.run(
