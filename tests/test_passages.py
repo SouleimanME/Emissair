@@ -40,6 +40,7 @@ class TestResumeDbt:
                 {"unique_id": "test.skytrace.not_null_x.ab12", "status": "pass"},
                 {"unique_id": "test.skytrace.plausible_y.cd34", "status": "warn"},
                 {"unique_id": "test.skytrace.grain_z.ef56", "status": "fail"},
+                {"unique_id": "test.skytrace.assert_ecrit_a_la_main", "status": "fail"},
                 {"unique_id": "test.skytrace.autre.0000", "status": "skipped"},
                 {"unique_id": "operation.skytrace.on-run-start-0", "status": "success"},
             ],
@@ -49,12 +50,16 @@ class TestResumeDbt:
             "modeles_erreur": 1,
             "tests_ok": 1,
             "tests_avert": 1,
-            "tests_echec": 1,
+            "tests_echec": 2,
             "tests_erreur": 0,
             "ignores": 1,
             "duree_s": 212.4,
-            "tests_fautifs": ["plausible_y", "grain_z"],
-            "erreurs": ["fct_x : sans message", "grain_z : sans message"],
+            "tests_fautifs": ["plausible_y", "grain_z", "assert_ecrit_a_la_main"],
+            "erreurs": [
+                "fct_x : sans message",
+                "grain_z : sans message",
+                "assert_ecrit_a_la_main : sans message",
+            ],
         }
 
     def test_erreurs_avec_leur_cause_avant_les_avertissements(self, tmp_path):

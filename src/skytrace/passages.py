@@ -113,11 +113,7 @@ def resume_dbt(chemin: Path) -> dict[str, Any] | None:
         morceaux = str(resultat.get("unique_id", "")).split(".")
         genre, statut = morceaux[0], resultat.get("status")
         if statut in {"error", "fail"} and len(erreurs) < ERREURS_MAX:
-            nom = (
-                morceaux[-2]
-                if genre in {"test", "unit_test"} and len(morceaux) >= 3
-                else morceaux[-1]
-            )
+            nom = _nom(morceaux)
             erreurs.append(f"{nom} : {_cause(resultat.get('message'))}")
         if statut == "skipped":
             comptes["ignores"] += 1
@@ -127,14 +123,27 @@ def resume_dbt(chemin: Path) -> dict[str, Any] | None:
             cle = {"pass": "tests_ok", "warn": "tests_avert", "fail": "tests_echec"}
             comptes[cle.get(statut, "tests_erreur")] += 1
             if statut != "pass" and len(echecs) < ECHECS_MAX:
-                # `test.<paquet>.<nom>.<empreinte>` : le nom est l'avant-dernier.
-                echecs.append(morceaux[-2] if len(morceaux) >= 3 else morceaux[-1])
+                echecs.append(_nom(morceaux))
     duree = compte_rendu.get("elapsed_time")
     return comptes | {
         "duree_s": round(float(duree), 1) if isinstance(duree, int | float) else None,
         "tests_fautifs": echecs,
         "erreurs": erreurs,
     }
+
+
+def _nom(morceaux: list[str]) -> str:
+    """Le nom d'un noeud dbt dans son `unique_id`.
+
+    Un test générique finit par une empreinte (`test.<paquet>.<nom>.<empreinte>`),
+    un test unitaire par son nom (`unit_test.<paquet>.<modèle>.<nom>`) : on
+    garde l'avant-dernier morceau. Un test écrit à la main n'a ni l'un ni
+    l'autre (`test.<paquet>.<nom>`) : c'est le dernier. Sans cette distinction,
+    le journal le nommait « skytrace », le nom du paquet.
+    """
+    if morceaux[0] in {"test", "unit_test"} and len(morceaux) >= 4:
+        return morceaux[-2]
+    return morceaux[-1]
 
 
 def _cause(message: Any) -> str:
