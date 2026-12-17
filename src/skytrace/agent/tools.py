@@ -79,7 +79,7 @@ class Toolbox:
         self.sandbox = Sandbox(database)
         with self.sandbox.connect() as connection:
             self.tables: list[Table] = read_catalog(connection, dbt_project_dir)
-        self.table_names = sorted(t.name for t in self.tables)
+        self.table_names = sorted(t.cle for t in self.tables)
 
     # -- Description pour l'API --------------------------------------------
     def catalog_text(self) -> str:
@@ -97,8 +97,10 @@ class Toolbox:
                 "name": "run_sql",
                 "description": (
                     "Execute UNE requete SQL DuckDB en lecture seule sur le schema "
-                    f"`{EXPOSED_SCHEMA}` et rend le resultat en CSV (200 lignes au plus). "
-                    "Toujours qualifier les tables (marts.xxx). Agreger cote SQL plutot "
+                    f"`{EXPOSED_SCHEMA}` (et les tables d'exploitation pipeline.passages, "
+                    "prevision.points, prevision.observe) et rend le resultat en CSV (200 "
+                    "lignes au plus). Toujours qualifier les tables (marts.xxx). Agreger "
+                    "cote SQL plutot "
                     "que rapatrier des lignes brutes. Les horodatages sont en UTC."
                 ),
                 "strict": True,
@@ -263,7 +265,7 @@ class Toolbox:
         )
 
     def _describe_table(self, table: str) -> ToolOutcome:
-        cible = next((t for t in self.tables if t.name == table), None)
+        cible = next((t for t in self.tables if t.cle == table), None)
         if cible is None:
             return ToolOutcome(
                 f"Table inconnue : {table}. Tables : {', '.join(self.table_names)}.",

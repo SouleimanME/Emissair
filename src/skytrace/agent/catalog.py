@@ -28,6 +28,57 @@ import yaml
 #: couche gold - l'agent pas plus que le tableau de bord.
 EXPOSED_SCHEMA = "marts"
 
+#: Tables d'EXPLOITATION, hors des marts : ce que la collecte a fait, et ce que
+#: la prevision avait annonce. Elles ne viennent pas de dbt mais de la
+#: collecte elle-meme (voir `passages.py`, `prevision.py`) ; leur sens est donc
+#: ecrit ici. Le bac a sable les lisait deja : il s'agit de les faire connaitre.
+EXPLOITATION: dict[str, tuple[str, dict[str, str]]] = {
+    "pipeline.passages": (
+        "Une ligne par passage de la collecte horaire (GitHub Actions) sur les 30 "
+        "derniers jours : issue, releve, credits OpenSky, compte rendu dbt.",
+        {
+            "debut": "Debut du passage (UTC).",
+            "duree_s": "Duree totale du passage, en secondes.",
+            # Valeurs exactes, accents compris : l'agent filtre dessus.
+            "issue": "'réussi', 'échec passager' (reessaye au passage suivant), "
+            "'quota épuisé', 'verdict de qualité' (un controle dbt a bloque la "
+            "publication), 'exception'.",
+            "exception": "Type de l'exception Python, sans son message.",
+            "releve": "'écrit', 'sauté' (deja present) ou 'absent'.",
+            "avions": "Avions du releve ecrit.",
+            "credits_depenses": "Credits OpenSky depenses par ce passage.",
+            "credits_restants": "Credits OpenSky restants du jour, selon OpenSky.",
+            "modeles_erreur": "Modeles dbt en erreur.",
+            "tests_avert": "Controles dbt en avertissement.",
+            "tests_echec": "Controles dbt en echec.",
+            "dbt_duree_s": "Duree du build dbt, en secondes.",
+            "tests_fautifs": "Noms des controles non passes, separes par des virgules.",
+            "erreurs": "Erreurs dbt separees par ' ; ', chacune 'modele : cause' "
+            "(adresses retirees).",
+            "execution": "Lien vers l'execution GitHub Actions (publique).",
+        },
+    ),
+    "prevision.points": (
+        "Les previsions du nombre d'avions en vol publiees, heure par heure, "
+        "pour les 24 heures suivant chaque emission.",
+        {
+            "emise_le": "Quand la prevision a ete publiee.",
+            "heure": "Heure prevue (UTC).",
+            "horizon": "Heures entre l'origine et l'heure prevue (1 a 24).",
+            "prevision": "Avions en vol prevus.",
+            "bas": "Bas de l'intervalle (10e centile).",
+            "haut": "Haut de l'intervalle (90e centile).",
+            "normale": "Mediane habituelle a cette heure, pour comparer.",
+            "modele": "Modele publie : veille, saisonniere ou boosting.",
+        },
+    ),
+    "prevision.observe": (
+        "Avions en vol observes, heure par heure (fenetre world) : a joindre a "
+        "prevision.points sur `heure` pour juger une prevision passee.",
+        {"en_vol": "Mediane des avions en vol sur les releves de l'heure."},
+    ),
+}
+
 #: Longueur maximale d'une description dans la consigne systeme.
 DESCRIPTION_CHARS = 220
 
@@ -45,10 +96,16 @@ class Table:
     rows: int
     description: str = ""
     columns: list[Column] = field(default_factory=list)
+    schema: str = EXPOSED_SCHEMA
 
     @property
     def qualified(self) -> str:
-        return f"{EXPOSED_SCHEMA}.{self.name}"
+        return f"{self.schema}.{self.name}"
+
+    @property
+    def cle(self) -> str:
+        """Le nom donne a l'agent : court pour les marts, qualifie sinon."""
+        return self.name if self.schema == EXPOSED_SCHEMA else self.qualified
 
 
 def first_sentence(texte: str | None, limite: int = DESCRIPTION_CHARS) -> str:
@@ -92,22 +149,31 @@ def read_catalog(connection: duckdb.DuckDBPyConnection, dbt_project_dir: Path) -
     docs = load_descriptions(dbt_project_dir)
     lignes = connection.execute(
         """
-        select t.table_name, t.estimated_size, c.column_name, c.data_type
+        select t.schema_name, t.table_name, t.estimated_size, c.column_name, c.data_type
         from duckdb_tables() t
         join information_schema.columns c
           on c.table_schema = t.schema_name and c.table_name = t.table_name
-        where t.schema_name = ?
-        order by t.table_name, c.ordinal_position
+        where t.schema_name = ? or list_contains(?, t.schema_name || '.' || t.table_name)
+        order by t.schema_name <> ?, t.schema_name, t.table_name, c.ordinal_position
         """,
-        [EXPOSED_SCHEMA],
+        [EXPOSED_SCHEMA, list(EXPLOITATION), EXPOSED_SCHEMA],
     ).fetchall()
 
     tables: dict[str, Table] = {}
-    for nom, taille, colonne, type_ in lignes:
-        doc = docs.get(nom, {})
+    for schema, nom, taille, colonne, type_ in lignes:
+        if schema == EXPOSED_SCHEMA:
+            doc = docs.get(nom, {})
+        else:
+            sens, colonnes = EXPLOITATION[f"{schema}.{nom}"]
+            doc = {"description": sens, "columns": colonnes}
         table = tables.setdefault(
-            nom,
-            Table(name=nom, rows=int(taille or 0), description=doc.get("description", "")),
+            f"{schema}.{nom}",
+            Table(
+                name=nom,
+                rows=int(taille or 0),
+                description=doc.get("description", ""),
+                schema=schema,
+            ),
         )
         table.columns.append(Column(colonne, str(type_), doc.get("columns", {}).get(colonne, "")))
     return list(tables.values())

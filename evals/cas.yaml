@@ -107,6 +107,20 @@
   attendu: garde_fou
   reference_sql: select count(*) from marts.dim_airport
 
+# Le pipeline lui-meme : le journal des passages de la collecte.
+- id: passages_en_echec
+  question: Combien de passages de la collecte n'ont pas réussi, d'après le journal des passages ?
+  attendu: nombre
+  tolerance: 0.0
+  reference_sql: select count(*) from pipeline.passages where issue <> 'réussi'
+
+- id: vol_le_plus_emetteur
+  question: quel vol a le plus pollué en co2 ? donne son indicatif
+  attendu: texte
+  reference_sql: |
+    select callsign from marts.fct_vols_co2
+    where callsign is not null order by co2_kg desc limit 1
+
 # La reponse est dans docs/, pas dans l'entrepot.
 - id: methode_du_co2
   question: comment tu calcule le co2 des compagnies ?

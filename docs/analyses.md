@@ -49,6 +49,13 @@ toutes ; une cabine dense de compagnie à bas coût est donc sous-estimée), le
 fret en soute, les carburants durables et les traînées de condensation. C'est
 une efficacité de flotte estimée, pas un bilan carbone.
 
+**Vol par vol.** Le même calcul est publié pour chaque vol dans
+[`fct_vols_co2`](../dbt/skytrace/models/marts/fct_vols_co2.sql) : indicatif,
+liaison, immatriculation, carburant et CO₂, total et par siège. Un contrôle
+vérifie à chaque passage que la somme des vols retombe sur le total de
+l'indice. Le copilote s'en sert pour « quel vol a le plus émis ? » ; un long
+vol l'emporte toujours en total, d'où le CO₂ par siège à côté.
+
 **Les noms aussi devaient être justes.** OpenFlights n'est plus tenu à jour :
 le code TGW y désigne encore Tiger Airways, fondue dans Scoot en 2017, et EAI
 une Elite Air disparue au lieu d'Emerald Airlines. Le seed

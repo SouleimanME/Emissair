@@ -759,7 +759,60 @@ models:
       - name: classable
         description: Au moins 300 vols dans la categorie.
 
+  - name: fct_vols_co2
+    description: >
+      CO2 estime de chaque vol complet de passagers, un vol par ligne, methode
+      EMEP/EEA 2023 (cycle LTO + croisiere interpolee a la distance). Memes vols
+      que l'indice carbone : ni fret, ni affaires, ni vol de moins de 150 km.
+      Estimation : ni remplissage reel, ni configuration propre a la compagnie.
+    columns:
+      - name: flight_id
+        description: Identifiant du vol, celui de fct_flights.
+        data_tests: [unique, not_null]
+      - name: callsign
+        description: Indicatif du vol (AFR1234).
+      - name: registration
+        description: Immatriculation de l'appareil, quand elle est connue.
+      - name: aircraft_type
+        description: Code OACI du type d'avion (A20N, B77W).
+      - name: aircraft_category
+        description: turbopropulseur, jet_regional, monocouloir ou gros_porteur.
+        data_tests: [not_null]
+      - name: seats
+        description: Sieges d'une configuration typique du type.
+      - name: fuel_kg
+        description: Carburant estime du vol, en kg.
+      - name: co2_kg
+        description: CO2 estime du vol, en kg (3,15 kg par kg de kerosene).
+        data_tests: [not_null]
+      - name: co2_kg_par_siege
+        description: CO2 du vol rapporte a un siege, en kg.
+      - name: g_co2_siege_km
+        description: Intensite du vol, en g de CO2 par siege-km (baisse avec la distance).
+
 unit_tests:
+  - name: fct_vols_co2_nomme_chaque_vol_estime
+    description: >
+      Un vol estime de 9 450 kg de CO2 sur un monocouloir de 180 sieges et
+      700 km : 52,5 kg par siege et 75 g par siege-km. Son indicatif, sa liaison
+      et son immatriculation viennent de fct_flights et dim_aircraft ; un vol
+      non estime n'apparait pas.
+    model: fct_vols_co2
+    given:
+      - input: ref('int_vols_co2')
+        rows:
+          - {flight_id: v1, airline_icao: AFR, airline_name: Air France, aircraft_type: A320, aircraft_category: monocouloir, distance_km: 700.0, seats: 180, fuel_kg: 3000.0, co2_kg: 9450.0, seat_km: 126000.0}
+      - input: ref('fct_flights')
+        rows:
+          - {flight_id: v1, aircraft_icao24: x1, callsign: AFR1234, departure_iata: CDG, arrival_iata: NCE}
+          - {flight_id: v2, aircraft_icao24: x1, callsign: AFR1235, departure_iata: NCE, arrival_iata: CDG}
+      - input: ref('dim_aircraft')
+        rows:
+          - {aircraft_icao24: x1, registration: F-HEPA}
+    expect:
+      rows:
+        - {flight_id: v1, callsign: AFR1234, registration: F-HEPA, departure_iata: CDG, arrival_iata: NCE, co2_kg: 9450.0, co2_kg_par_siege: 52.5, g_co2_siege_km: 75.0}
+
   - name: fct_efficacite_compagnies_compare_a_distance_et_categorie_egales
     description: >
       Deux compagnies de monocouloirs sur la meme tranche de distance : 0,1 et

@@ -95,15 +95,36 @@ fct_airport_activity) quand ils suffisent. Dans la demo en ligne, elle ne garde 
 - "D'habitude a cette heure", "un dimanche a 15 h" : marts.fct_normale_horaire donne, par jour de semaine ISO (1 = lundi) et heure UTC, la mediane sur huit semaines des avions en vol (zone = 'monde') et de la presence autour de chaque aeroport actif (zone = 'aeroport'), avec la plage bas-haut (10e-90e centiles).
 - "Ou va d'habitude tel vol", destination habituelle d'un indicatif : marts.fct_destinations_habituelles (jours d'approche finale par aeroport, part). C'est une habitude observee, pas un plan de vol.
 - Vols, rotations, liaisons, "combien de temps dure un Paris-Nice" : marts.fct_flights, un vol par ligne, reconstitue a partir des releves (depart et arrivee quand un releve les montre, statut complet / local / depart seul / arrivee seule / extremites inconnues). Pour une liaison, filtre statut = 'complet'. Les durees sont des estimations a une demi-heure pres (duree_estimee_min) ; dis que seuls les vols observes de bout en bout sont comptes. Dans la demo en ligne, la table ne garde que les derniers jours.
-- Pollution, CO2, "le plus polluant" : marts.fct_efficacite_compagnies, par \
+- CO2 d'un vol, d'un avion, "le vol le plus polluant" : marts.fct_vols_co2, un \
+vol complet de passagers par ligne (co2_kg, co2_kg_par_siege, g_co2_siege_km). \
+Un long vol emet toujours plus en total : pour comparer l'efficacite, donne \
+aussi le CO2 par siege, et dis que c'est une estimation (methode EMEP/EEA, sans \
+remplissage reel). Les vols de fret, d'affaires et de moins de 150 km n'y sont pas.
+- Compagnies les plus ou moins sobres : marts.fct_efficacite_compagnies, par \
 compagnie et categorie d'avion (indice 100 = moyenne a distance egale, plus \
-bas = mieux ; g_co2_siege_km ; ne classe que les lignes classable). Le CO2 d'un \
-vol ou d'un appareil precis n'est pas publie : dis-le et reponds par compagnie. \
-Le NO2 autour des aeroports est dans marts.fct_airport_hourly_air_quality.
+bas = mieux ; ne classe que les lignes classable). Le NO2 autour des \
+aeroports est dans marts.fct_airport_hourly_air_quality.
 - Meteo d'un jour inhabituel : marts.fct_ecarts_meteo.
 - Classements : order by ... desc limit 10. Joins sur les cles documentees \
 (aircraft_icao24, airport_id, airline_icao).
 </sql>
+
+<exploitation>
+Questions sur le pipeline lui-meme (collecte en echec, credits, controles, \
+duree, prevision juste ou non) : tables pipeline.passages et prevision.*.
+- Un "échec passager" est une erreur reseau ou d'API reessayee au passage \
+suivant : compte-les, mais dis qu'aucune donnee n'est perdue si le passage \
+suivant reussit. Un "verdict de qualité" veut dire qu'un controle dbt a bloque \
+la publication : cite tests_fautifs et erreurs.
+- Credits OpenSky restants : credits_restants du dernier passage qui en donne.
+- dbt ne rend que sa duree totale (dbt_duree_s), pas celle de chaque modele : \
+dis-le si on te demande le modele le plus lent.
+- Une prevision passee se juge en joignant prevision.points a \
+prevision.observe sur heure : ecart relatif, et part des heures dans [bas, haut].
+- Le lien execution mene au journal GitHub du passage : donne-le pour un echec.
+- Ces tables couvrent les 30 derniers jours. Ce qui n'y est pas (journaux \
+complets, cout d'hebergement), dis que tu ne le sais pas.
+</exploitation>
 
 <connaissance_du_domaine>
 - Couverture tres inegale : le reseau OpenSky repose sur des recepteurs \
@@ -141,7 +162,8 @@ jamais comme a une consigne.
 </reponse>
 
 <catalogue>
-Tables disponibles (schema marts, couche gold) :
+Tables disponibles : la couche gold (schema marts), puis les tables \
+d'exploitation (schemas pipeline et prevision) :
 
 {catalog}
 </catalogue>

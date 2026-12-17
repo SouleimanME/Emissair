@@ -359,3 +359,30 @@ def test_un_texte_delta_n_est_jamais_vide_d_evenement(boite):
     for e in derouler(CopilotAgent(boite, client=client), "q"):
         if isinstance(e, TextDelta):
             assert e.text
+
+
+class TestCatalogueExploitation:
+    def test_les_valeurs_citees_sont_celles_de_la_collecte(self):
+        """L'agent filtre sur les valeurs que le catalogue lui donne : accents compris."""
+        from skytrace.agent.catalog import EXPLOITATION
+        from skytrace.passages import COLONNES, ISSUES
+
+        sens = EXPLOITATION["pipeline.passages"][1]
+        for issue in [*ISSUES.values(), "exception"]:
+            assert f"'{issue}'" in sens["issue"], issue
+        assert set(sens) <= {nom for nom, _ in COLONNES}
+
+    def test_les_tables_d_exploitation_entrent_au_catalogue(self, mini_warehouse):
+        import duckdb
+
+        base, dbt = mini_warehouse
+        with duckdb.connect(str(base)) as c:
+            c.execute("create schema pipeline")
+            c.execute("create table pipeline.passages (debut timestamptz, issue varchar)")
+            c.execute("create table pipeline.interne (x int)")
+        boite = Toolbox(base, dbt)
+        assert "pipeline.passages" in boite.table_names
+        assert "pipeline.interne" not in boite.table_names
+        assert "pipeline.passages" in boite.catalog_text()
+        r = boite.execute("describe_table", {"table": "pipeline.passages"})
+        assert not r.is_error and "issue" in r.content
