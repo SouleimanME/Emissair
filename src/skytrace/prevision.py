@@ -22,11 +22,11 @@ TROIS MODÈLES, ET LE PLUS SIMPLE D'ABORD.
 LE MODÈLE PUBLIÉ EST CELUI QUI GAGNE LE BACKTEST, recalculé à chaque
 prévision : quatre semaines glissantes, chacune prédite par un modèle qui
 n'a vu que ce qui la précède. Les trois scores sont publiés, y compris quand
-le boosting perd. Mesure faite en décembre 2026 sur 105 jours : erreur
-relative moyenne de 6,3 % pour le boosting, 7,6 % pour la veille et 8,4 %
-pour la normale saisonnière. Les écarts d'une semaine à l'autre sont plus
-grands que ceux entre modèles : la semaine de Thanksgiving (26 novembre,
-19 % de trafic sous la normale) coûte 12 % d'erreur à tous les trois.
+le boosting perd. Au 17 décembre 2026 : erreur relative moyenne de 6,3 %
+pour le boosting, 6,5 % pour la normale saisonnière et 7,5 % pour la veille.
+Les écarts d'une semaine à l'autre sont plus grands que ceux entre modèles,
+et en production le boosting et la normale font jeu égal (4,3 % chacun du 7
+au 17 décembre). Voir `docs/analyses.md`.
 
 LA PLAGE affichée autour de la prévision n'est pas une hypothèse : ce sont
 les 10e et 90e centiles des erreurs relatives du modèle retenu en backtest,

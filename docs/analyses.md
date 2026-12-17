@@ -323,17 +323,24 @@ concurrence :
 prévision. Le backtest porte sur quatre semaines glissantes, chacune prédite
 par un modèle qui n'a rien vu d'elle ni de la suite. Les trois scores sont
 affichés, semaine par semaine, y compris quand le boosting perd. Erreur
-relative moyenne mesurée en décembre 2026 sur 105 jours :
+relative moyenne au 17 décembre 2026 :
 
-| Modèle | Erreur moyenne | Semaine de Thanksgiving |
-|---|---|---|
-| Gradient boosting | 6,3 % | 12,1 % |
-| Même heure la veille | 7,6 % | 12,2 % |
-| Normale des 4 semaines | 8,4 % | 12,5 % |
+| Modèle | Moyenne | 19-26 nov. | 26 nov.-3 déc. | 3-10 déc. | 10-17 déc. |
+|---|---|---|---|---|---|
+| Gradient boosting | 6,3 % | 9,9 % | 6,3 % | 3,8 % | 5,1 % |
+| Normale des 4 semaines | 6,5 % | 10,2 % | 6,5 % | 4,1 % | 5,1 % |
+| Même heure la veille | 7,5 % | 9,3 % | 7,8 % | 6,2 % | 6,7 % |
 
-Le boosting gagne, mais d'un point et demi. Une semaine inhabituelle pèse
-plus que le choix du modèle : aucun des trois n'anticipe un jour férié
-qu'il n'a jamais vu.
+Le boosting bat la veille, mais **à peine la normale** : deux dixièmes de
+point. L'écart d'une semaine à l'autre pèse bien plus que le choix du modèle.
+
+**En production, ils font jeu égal.** Sur les prévisions publiées du 7 au
+17 décembre 2026, une fois l'heure passée, le boosting s'est trompé de 4,3 %
+en moyenne, et la normale aussi. Ils se trompent le plus souvent dans le même
+sens, les mêmes jours. Une médiane bien choisie suffirait donc aujourd'hui :
+le boosting reste en concurrence parce que la comparaison se refait seule à
+chaque collecte, pas parce qu'il serait nécessaire. La page affiche les deux
+erreurs côte à côte.
 
 Deux réglages viennent de ce que la donnée a montré :
 
@@ -352,7 +359,9 @@ La plage affichée autour de la prévision reprend les 10e et 90e centiles
 des erreurs du backtest à la même échéance. Chaque prévision est archivée
 sur le lac (`previsions/AAAA-MM-JJ.json`) : une fois l'heure passée, la page
 la compare au réalisé et dit si l'observé est bien tombé dans la plage
-annoncée environ huit fois sur dix.
+annoncée environ huit fois sur dix. Du 7 au 17 décembre 2026, il y est tombé
+84 % du temps. Ce taux se lit sur plusieurs jours : les heures d'une même
+journée se trompent ensemble, et une journée seule va de 56 à 100 %.
 
 ## Le rythme du monde, en heure solaire
 

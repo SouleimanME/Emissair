@@ -45,8 +45,10 @@ corrélée à l'indice à −0,71 sur les monocouloirs et −0,87 sur les gros p
 
 **Combien d'avions en vol demain à cette heure ?** Trois modèles sont mis en
 concurrence à chaque collecte, et seul le gagnant du backtest est publié. Le
-gradient boosting se trompe de 5,9 % en moyenne, contre 7,4 % pour « comme
-hier ». [Détail](docs/analyses.md#les-24-prochaines-heures)
+gradient boosting bat nettement « comme hier » (6,3 % d'erreur contre 7,5 %),
+mais à peine une simple médiane des quatre dernières semaines (6,5 %). En
+production, du 7 au 17 décembre 2026, les deux font jeu égal, à 4,3 %.
+[Détail](docs/analyses.md#les-24-prochaines-heures)
 
 [![Prévision du nombre d'avions en vol à 24 heures](docs/img/prevision.webp)](https://skytrace-data.streamlit.app/~/+/?onglet=trafic)
 

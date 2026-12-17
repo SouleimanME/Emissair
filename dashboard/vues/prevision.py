@@ -83,7 +83,7 @@ def render_prevision() -> None:
         fillcolor="rgba(120,170,230,0.16)" if mode_nuit() else "rgba(28,90,156,0.14)",
         line={"width": 0},
         hoverinfo="skip",
-        name="plage habituelle (80 %)",
+        name="plage : 8 heures sur 10",
     )
     fig.add_scatter(
         x=points["heure"],
@@ -137,6 +137,7 @@ def render_prevision() -> None:
         select
             count(*) as heures,
             avg(abs(p.prevision - o.en_vol) / o.en_vol) as erreur,
+            avg(abs(p.normale - o.en_vol) / o.en_vol) as erreur_normale,
             avg(case when o.en_vol between p.bas and p.haut then 1.0 else 0.0 end) as dans_plage,
             min(p.emise_le) as depuis
         from prevision.points as p
@@ -147,15 +148,17 @@ def render_prevision() -> None:
     texte = (
         "Prévision émise à chaque collecte, à partir de la dernière heure observée "
         f"({origine:%d/%m à %H} h UTC). Erreur relative : écart entre prévu et observé, "
-        "rapporté à l'observé. La plage est celle des erreurs du backtest à la même échéance."
+        "rapporté à l'observé. La plage vient des erreurs du backtest à la même échéance : "
+        "l'observé doit y tomber environ 8 heures sur 10."
     )
     if len(reel) and reel["heures"].iloc[0] >= 24:
         r = reel.iloc[0]
         texte += (
-            f" Depuis le {pd.Timestamp(r['depuis']):%d/%m}, les prévisions publiées ont fait "
-            f"**{pourcent(r['erreur'])}** d'erreur en moyenne sur {int(r['heures'])} "
-            f"heures-échéances, et l'observé est tombé dans la plage annoncée "
-            f"**{pourcent(r['dans_plage'])}** du temps (80 % attendus)."
+            f"\n\n**En conditions réelles**, depuis le {pd.Timestamp(r['depuis']):%d/%m} : "
+            f"**{pourcent(r['erreur'])}** d'erreur en moyenne pour les prévisions publiées, "
+            f"contre **{pourcent(r['erreur_normale'])}** pour la simple normale des 4 semaines. "
+            f"L'observé est tombé dans la plage **{pourcent(r['dans_plage'])}** du temps "
+            f"({decimal(r['heures'], 0)} heures prévues puis vérifiées)."
         )
     st.caption(texte)
 
