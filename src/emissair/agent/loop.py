@@ -34,8 +34,11 @@ from typing import Any
 from emissair.agent.prompts import build_system_prompt
 from emissair.agent.tools import Toolbox, ToolOutcome
 
-#: Modele par defaut. Surchargeable sans toucher au code.
-DEFAULT_MODEL = "claude-opus-5-5"
+#: Modele par defaut. Surchargeable sans toucher au code. Sonnet plutot
+#: qu'Opus : ecrire du SQL sur un modele en etoile documente est dans ses
+#: cordes, pour deux fois moins cher et plus vite. Une demo publique paie
+#: chaque question.
+DEFAULT_MODEL = "claude-sonnet-5-5"
 DEFAULT_EFFORT = "medium"
 DEFAULT_MAX_TURNS = 10
 DEFAULT_MAX_TOKENS = 16_000

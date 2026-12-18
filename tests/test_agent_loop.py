@@ -220,11 +220,12 @@ class TestParametresEnvoyes:
         assert premiere["tools"] == seconde["tools"]
         assert premiere["cache_control"] == {"type": "ephemeral"}
 
-    def test_reglages_du_modele(self, boite):
+    def test_reglages_du_modele(self, boite, monkeypatch):
+        monkeypatch.delenv("SKYTRACE_AGENT_MODEL", raising=False)
         client = FauxClient(message(texte("a")))
-        derouler(CopilotAgent(boite, client=client, model="claude-opus-5-5"), "q")
+        derouler(CopilotAgent(boite, client=client), "q")
         (requete,) = client.requetes
-        assert requete["model"] == "claude-opus-5-5"
+        assert requete["model"] == "claude-sonnet-5-5"
         assert requete["thinking"]["type"] == "adaptive"
         assert requete["output_config"]["effort"] == "medium"
         assert requete["fallbacks"] == "default"
