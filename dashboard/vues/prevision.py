@@ -56,7 +56,7 @@ def render_prevision() -> None:
         f"{decimal(dernier_point['prevision'], 0)} avions",
     )
     a.caption(
-        f"plage habituelle {decimal(dernier_point['bas'], 0)} à {decimal(dernier_point['haut'], 0)}"
+        f"plage 8 heures sur 10 : {decimal(dernier_point['bas'], 0)} à {decimal(dernier_point['haut'], 0)}"
     )
     # Le pic, sauf s'il tombe a la derniere heure : il repeterait la carte
     # voisine. Le creux de la nuit dit alors davantage.
