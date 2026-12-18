@@ -25,12 +25,12 @@ C'est le quotidien d'un data engineer, et ce qu'un notebook sur un CSV figé ne
 montre pas. SkyTrace traite ce problème de bout en bout, sans serveur à
 administrer et sans frais d'hébergement.
 
-| En chiffres, au 12 décembre 2026 | |
+| En chiffres, au 18 décembre 2026 | |
 |---|---|
-| Positions collectées | 39 millions |
-| Appareils distincts | 209 847 |
-| Contrôles de données à chaque passage | 189 |
-| Tests Python | 906 |
+| Positions collectées | 40 millions |
+| Appareils distincts | 211 518 |
+| Contrôles de données à chaque passage | 196 |
+| Tests Python | 1 281 |
 
 ## Trois résultats
 
@@ -64,7 +64,7 @@ flowchart LR
     S["OpenSky, adsb.lol<br/>OurAirports, Open-Meteo<br/>EMEP/EEA"]
     S -->|"Python, chaque heure"| L["Lac Parquet<br/>Cloudflare R2"]
     L --> D["dbt + DuckDB<br/>staging, intermediate, marts"]
-    D -->|"189 contrôles"| E["Entrepôt de service<br/>publié sur R2"]
+    D -->|"196 contrôles"| E["Entrepôt de service<br/>publié sur R2"]
     E --> T["Tableau de bord<br/>Streamlit"]
     E --> C["Copilote Claude<br/>SQL en bac à sable"]
     G["GitHub Actions"] -.->|"en production"| L
