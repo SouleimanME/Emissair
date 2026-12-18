@@ -14,6 +14,7 @@ de la meme maniere depuis un terminal, depuis Dagster ou depuis la CI.
     skytrace info                # etat de l'entrepot et des quotas
     skytrace dashboard           # lance le tableau de bord Streamlit
     skytrace watchdog            # echoue si la collecte s'est arretee
+    skytrace declencheur         # echoue si le cron externe ne lance plus de collecte
     skytrace publier-sante       # publie l'etat du pipeline en JSON sur le lac
     skytrace prevoir             # prevision du trafic a 24 h, archivee sur le lac
     skytrace journal             # redige le Journal du ciel des journees refermees

@@ -68,3 +68,13 @@ jobs:
           fi
           echo "::warning::Lac perime : collecte relancee."
           gh workflow run collect.yml --repo "${{ github.repository }}"
+
+      - name: Le declencheur externe lance encore des collectes
+        # Le cron tiers fait l'essentiel des collectes horaires, avec un jeton
+        # qui expire. Expire, rien n'echoue : la collecte tombe a quelques
+        # passages par jour, et le lac reste assez frais pour l'etape
+        # precedente. Ce controle passe au rouge, donc previent par courriel.
+        if: steps.garde.outputs.active == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: skytrace declencheur --max-silence-hours 6

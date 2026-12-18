@@ -40,6 +40,13 @@ au rouge, et le courriel est merite.
 > pas l'entrepot que lit le site : le lac repartait, la page restait figee.
 > Relancer la vraie collecte evite d'avoir deux chemins a tenir d'accord.
 
+La veille demande aussi **quand le cron tiers a lance sa derniere collecte**
+(`skytrace declencheur`). C'est lui qui tient la cadence horaire (voir plus
+bas), avec un jeton qui expire. Expire, rien n'echoue : la veille et le cron
+GitHub relancent encore quelques collectes par jour, assez pour que le lac
+paraisse frais. Au-dela de six heures de silence, la veille passe donc au
+rouge, ce qui envoie le courriel.
+
 ### 3. Le maintien en eveil ne crie plus pour un clic manque
 
 Piloter un navigateur sans fil est capricieux. Un clic qui rate sa cible ou
@@ -137,8 +144,8 @@ heure, et un test refuse un travail sans limite.
 
 | Ressource | Consommation | Plafond | Marge |
 |---|---|---|---|
-| Stockage R2 | ~6 Mo/jour, plateau a **1,12 Go** (retention 180 j) | 10 Go gratuits | **9x** |
-| Credits OpenSky | 96/jour (24 releves x 4) | 400/jour | 4x |
+| Stockage R2 | 2,6 Go au 18 decembre 2026 : 1,8 Go de releves (13 a 20 Mo/jour) et 0,8 Go d'entrepot publie ; plateau vers **4 Go** (retention 180 j) | 10 Go gratuits | **2,5x** |
+| Credits OpenSky | 96/jour (24 releves x 4) | 4 000/jour (compte authentifie) | 40x |
 | Minutes Actions | depot public | illimite | - |
 
 La retention borne le stockage : au-dela de 180 jours, les anciens releves
@@ -159,8 +166,9 @@ entierement a chaque passage.
 | Trois collectes de suite en echec | **oui** | quelque chose resiste |
 | Nouvelle version d'un paquet incompatible | **oui** | l'ancienne reste en place, rien ne presse |
 | Test dur de qualite en echec | **oui** | la donnee est fausse, il faut regarder |
+| Cron tiers muet depuis six heures | **oui** | son jeton a probablement expire |
 
-Les trois derniers cas sont exactement ceux qui meritent votre attention. Si
+Les quatre derniers cas sont exactement ceux qui meritent votre attention. Si
 vous ne voulez plus **aucun** courriel, la coupure se fait cote GitHub et non
 dans ce depot : *Settings > Notifications > Actions*, decocher les
 notifications d'echec. La surveillance externe prend alors le relais, si elle
@@ -175,10 +183,18 @@ l'ordonnanceur se tait, tout ce qui vit dedans se tait avec lui, y compris la
 veille reparatrice.
 
 La seule parade est exterieure : `scripts/declencher_collecte.py`, appele par
-un cron tiers. Voir [surveillance-externe.md](surveillance-externe.md). Ce
-n'est plus urgent depuis que l'ordonnanceur a repris, mais c'est la derniere
-dependance non couverte.
+un cron tiers. Voir [surveillance-externe.md](surveillance-externe.md). C'est
+desormais lui qui fait tourner la collecte : du 10 au 18 decembre 2026, il a
+lance 183 collectes sur 199. Le planificateur de GitHub n'honore le cron de
+`collect.yml` qu'une a deux fois par jour.
 
 **Les identifiants.** Les cles R2 et le compte OpenSky n'expirent pas d'
 eux-memes, mais rien ici ne le detecterait avant que la collecte echoue trois
 fois - auquel cas le courriel part, et il est merite.
+
+**Le jeton du cron tiers, lui, a une date d'expiration** : c'est la seule
+echeance connue d'avance du projet. Elle se lit sur GitHub, dans
+*Settings > Developer settings > Personal access tokens*, et merite une
+entree d'agenda un mois avant. La veille previent le jour meme ou il cesse de
+servir ; le renouveler consiste a regenerer le jeton et a le recopier dans le
+cron tiers.

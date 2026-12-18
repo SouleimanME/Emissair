@@ -363,6 +363,11 @@ Rien d'autre. Ce jeton ne peut que lire et declencher des workflows sur ce
 seul depot : c'est le minimum necessaire, et le maximum de degats possible
 s'il fuitait reste borne a ce perimetre.
 
+Notez sa date d'expiration dans un agenda : c'est l'echeance a ne pas
+manquer. Le jour ou il cesse de servir, la veille le remarque
+(`skytrace declencheur`, rouge apres six heures sans collecte lancee de
+l'exterieur) et GitHub previent par courriel.
+
 ## 2. Le verifier avant de le confier a un tiers
 
 ```bash
