@@ -105,8 +105,8 @@ def test_les_textes_du_navigateur_ne_deviennent_jamais_du_html():
 
 def test_la_palette_remet_la_recherche_au_globe():
     for script in (ciel.JS, hall._NAVIGATION_JS):
-        assert "skytrace:recherche" in script and "window.skytraceRecherche" in script
-    assert "removeEventListener('skytrace:recherche'" in ciel.JS
+        assert "emissair:recherche" in script and "window.emissairRecherche" in script
+    assert "removeEventListener('emissair:recherche'" in ciel.JS
 
 
 def test_les_pays_sont_en_francais_et_ranges_sans_accent():

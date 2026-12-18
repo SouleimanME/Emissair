@@ -16,7 +16,7 @@ table des sièges (jets d'affaires surtout).
 de 125 à 9 000 milles nautiques. Le carburant d'un vol est le cycle plus la
 croisière interpolée à sa distance orthodromique ; 3,15 kg de CO₂ par kg de
 kérosène. La table est téléchargée à la source par la collecte
-([`ingestion/carburant.py`](../src/skytrace/ingestion/carburant.py)) et n'est pas
+([`ingestion/carburant.py`](../src/emissair/ingestion/carburant.py)) et n'est pas
 republiée dans le dépôt.
 
 Un premier prototype utilisait le modèle de performances OpenAP. Il s'écartait
@@ -50,7 +50,7 @@ fret en soute, les carburants durables et les traînées de condensation. C'est
 une efficacité de flotte estimée, pas un bilan carbone.
 
 **Vol par vol.** Le même calcul est publié pour chaque vol dans
-[`fct_vols_co2`](../dbt/skytrace/models/marts/fct_vols_co2.sql) : indicatif,
+[`fct_vols_co2`](../dbt/emissair/models/marts/fct_vols_co2.sql) : indicatif,
 liaison, immatriculation, carburant et CO₂, total et par siège. Un contrôle
 vérifie à chaque passage que la somme des vols retombe sur le total de
 l'indice. Le copilote s'en sert pour « quel vol a le plus émis ? » ; un long
@@ -59,7 +59,7 @@ vol l'emporte toujours en total, d'où le CO₂ par siège à côté.
 **Les noms aussi devaient être justes.** OpenFlights n'est plus tenu à jour :
 le code TGW y désigne encore Tiger Airways, fondue dans Scoot en 2017, et EAI
 une Elite Air disparue au lieu d'Emerald Airlines. Le seed
-[`noms_compagnies`](../dbt/skytrace/seeds/noms_compagnies.csv) corrige six codes,
+[`noms_compagnies`](../dbt/emissair/seeds/noms_compagnies.csv) corrige six codes,
 une ligne et un motif par correction ; la correction s'applique dès le
 staging, donc à tout le projet.
 
@@ -142,7 +142,7 @@ pas une étude épidémiologique.
 
 Analyse reproductible (`python scripts/analyse_qualite_air.py`), rapport
 détaillé et figure : [`docs/analyse_trafic_qualite_air.md`](analyse_trafic_qualite_air.md).
-Estimateurs et tests : [`src/skytrace/stats.py`](../src/skytrace/stats.py).
+Estimateurs et tests : [`src/emissair/stats.py`](../src/emissair/stats.py).
 
 ## Enrichissement flotte : compagnies et constructeurs
 
@@ -277,7 +277,7 @@ signale le plus souvent un récepteur en panne.
 Dire « c'est inhabituel » ne suffit pas : on veut savoir pourquoi. Pour
 chaque écart retenu, et seulement pour eux (trois ou quatre par jour dans le
 monde), le pipeline demande à Open-Météo la météo horaire du jour aux
-coordonnées de l'aéroport ([`weather.py`](../src/skytrace/ingestion/weather.py)).
+coordonnées de l'aéroport ([`weather.py`](../src/emissair/ingestion/weather.py)).
 Une seule requête par journée couvre tous ses aéroports. `fct_ecarts_meteo`
 en tire alors le phénomène le plus gênant pour l'exploitation et ses heures
 UTC, dans cet ordre : orages, neige, pluie verglaçante, rafales d'au moins
@@ -308,9 +308,9 @@ La section *Ce qui sort de l'ordinaire* donne la phrase météo de chaque
 
 ## Les 24 prochaines heures
 
-À chaque collecte, `skytrace prevoir` prévoit le nombre d'avions en vol dans
+À chaque collecte, `emissair prevoir` prévoit le nombre d'avions en vol dans
 le monde, heure par heure, pour les 24 heures suivantes
-([`prevision.py`](../src/skytrace/prevision.py)). Trois modèles sont en
+([`prevision.py`](../src/emissair/prevision.py)). Trois modèles sont en
 concurrence :
 
 | Modèle | Ce qu'il fait |

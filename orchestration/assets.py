@@ -27,8 +27,8 @@ from dagster import (
 )
 from dagster_dbt import DbtCliResource, dbt_assets
 
+from emissair.config import get_settings
 from orchestration.resources import OpenSkyResource, dbt_project
-from skytrace.config import get_settings
 
 # Cles d'asset alignees sur les sources declarees dans dbt. C'est ce qui
 # raccorde les deux moities du graphe : dagster-dbt traduit la source
@@ -145,7 +145,7 @@ def check_snapshot_is_not_empty() -> AssetCheckResult:
     manifest=dbt_project.manifest_path,
     project=dbt_project,
 )
-def skytrace_dbt_assets(
+def emissair_dbt_assets(
     context: AssetExecutionContext,
     dbt: DbtCliResource,
 ) -> Iterator[Any]:

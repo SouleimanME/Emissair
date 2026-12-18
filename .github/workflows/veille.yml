@@ -63,7 +63,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if skytrace watchdog --max-age-hours 3; then
+          if emissair watchdog --max-age-hours 3; then
             exit 0
           fi
           echo "::warning::Lac perime : collecte relancee."
@@ -77,4 +77,4 @@ jobs:
         if: steps.garde.outputs.active == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: skytrace declencheur --max-silence-hours 6
+        run: emissair declencheur --max-silence-hours 6

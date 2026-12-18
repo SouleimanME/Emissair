@@ -16,7 +16,7 @@ import pytest
 
 DEPOT = Path(__file__).resolve().parents[1]
 TABLEAU = DEPOT / "dashboard"
-PAQUET = DEPOT / "src" / "skytrace"
+PAQUET = DEPOT / "src" / "emissair"
 SOURCES = sorted([*TABLEAU.rglob("*.py"), *PAQUET.rglob("*.py")])
 
 #: Au-dela, un module melange des sujets : le decouper plutot que relever le plafond.
@@ -80,10 +80,10 @@ def test_le_socle_ne_depend_pas_des_vues():
 
 
 def test_le_paquet_ignore_le_tableau_de_bord():
-    """`skytrace` se teste et se deploie sans interface."""
+    """`emissair` se teste et se deploie sans interface."""
     for nom, arbre in ARBRES.items():
-        if nom.startswith("skytrace"):
-            etrangers = {m for m in _importe(arbre) if not m.startswith("skytrace")}
+        if nom.startswith("emissair"):
+            etrangers = {m for m in _importe(arbre) if not m.startswith("emissair")}
             assert not etrangers, f"{nom} importe {etrangers}"
 
 

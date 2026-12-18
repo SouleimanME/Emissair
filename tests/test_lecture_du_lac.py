@@ -27,10 +27,10 @@ import pyarrow.parquet as pq
 import pytest
 import yaml
 
-from skytrace.opensky.schema import STATES_SCHEMA, states_to_arrow
+from emissair.opensky.schema import STATES_SCHEMA, states_to_arrow
 
 SOURCES = (
-    Path(__file__).resolve().parents[1] / "dbt" / "skytrace" / "models" / "staging" / "_sources.yml"
+    Path(__file__).resolve().parents[1] / "dbt" / "emissair" / "models" / "staging" / "_sources.yml"
 )
 
 #: Schema du lac de production au 9 decembre 2026, identique sur ses 4 306

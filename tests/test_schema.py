@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 import pyarrow as pa
 
-from skytrace.opensky.schema import STATES_SCHEMA, state_vector_to_row, states_to_arrow
+from emissair.opensky.schema import STATES_SCHEMA, state_vector_to_row, states_to_arrow
 
 
 class TestStateVectorToRow:

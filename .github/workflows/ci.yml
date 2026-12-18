@@ -68,7 +68,7 @@ jobs:
         run: pip-audit --progress-spinner off
 
       - name: Tests unitaires
-        run: pytest --cov=skytrace --cov-report=term-missing
+        run: pytest --cov=emissair --cov-report=term-missing
 
   pipeline:
     name: Chaine de transformation et qualite des donnees
@@ -94,19 +94,19 @@ jobs:
         run: python scripts/generate_demo_data.py --hours 12 --per-hour 4 --aircraft 200
 
       - name: Verification de la coherence du projet dbt
-        run: skytrace dbt parse
+        run: emissair dbt parse
 
       - name: Construction et tests des modeles
-        run: skytrace dbt build
+        run: emissair dbt build
 
       - name: Idempotence - une seconde execution ne doit rien casser
         # Verifie la strategie incrementale `delete+insert` : rejouer
         # l'ensemble ne doit ni dupliquer de lignes ni faire echouer le
         # test de grain unique.
-        run: skytrace dbt build
+        run: emissair dbt build
 
       - name: Reconstruction complete
-        run: skytrace dbt build --full-refresh
+        run: emissair dbt build --full-refresh
 
       - name: Migration - le code neuf sur un entrepot ancien
         # La sequence de tout deploiement : un entrepot bati avec les ANCIENS
@@ -123,7 +123,7 @@ jobs:
           fi
 
           git worktree add --detach /tmp/precedent "$precedent"
-          if [ ! -f /tmp/precedent/dbt/skytrace/dbt_project.yml ]; then
+          if [ ! -f /tmp/precedent/dbt/emissair/dbt_project.yml ]; then
             echo "::notice::Projet dbt absent du commit precedent : etape ignoree."
             exit 0
           fi
@@ -132,11 +132,11 @@ jobs:
           rm -f "$SKYTRACE_DUCKDB_PATH"
 
           echo "--- entrepot bati avec les modeles de $precedent"
-          skytrace dbt build --project-dir /tmp/precedent/dbt/skytrace \
-                             --profiles-dir /tmp/precedent/dbt/skytrace
+          emissair dbt build --project-dir /tmp/precedent/dbt/emissair \
+                             --profiles-dir /tmp/precedent/dbt/emissair
 
           echo "--- puis les modeles d'aujourd'hui, sur le meme entrepot"
-          skytrace dbt build 2>&1 | tee /tmp/migration.log
+          emissair dbt build 2>&1 | tee /tmp/migration.log
 
           # `dbt build` sort en erreur si un test dur echoue, ce que `set -e`
           # attrape deja. Mais un modele IGNORE ne fait pas echouer la
@@ -153,10 +153,10 @@ jobs:
         # etait sorti de la dimension : la collecte s'arretait a chaque heure.
         run: |
           python scripts/fermer_un_aeroport.py
-          skytrace dbt build
+          emissair dbt build
 
       - name: Inventaire de l'entrepot
-        run: skytrace info
+        run: emissair info
 
       - name: Chaque page s'affiche sur l'entrepot construit
         # Les tests unitaires du tableau de bord remplacent les vues par des
@@ -173,13 +173,13 @@ jobs:
         run: python scripts/analyse_qualite_air.py
 
       - name: Publication de la documentation dbt
-        run: skytrace dbt docs generate
+        run: emissair dbt docs generate
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: dbt-target
-          path: dbt/skytrace/target/
+          path: dbt/emissair/target/
           retention-days: 7
 
   orchestration:

@@ -9,10 +9,10 @@ import duckdb
 import pyarrow.parquet as pq
 import pytest
 
-from skytrace import donnees_ouvertes as ouvert
-from skytrace.agent.sql import QueryFailedError, Sandbox, UnsafeQueryError
+from emissair import donnees_ouvertes as ouvert
+from emissair.agent.sql import QueryFailedError, Sandbox, UnsafeQueryError
 
-DBT = Path(__file__).resolve().parents[1] / "dbt" / "skytrace"
+DBT = Path(__file__).resolve().parents[1] / "dbt" / "emissair"
 
 
 @pytest.fixture

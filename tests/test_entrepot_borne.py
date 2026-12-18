@@ -17,12 +17,12 @@ from pathlib import Path
 
 import yaml
 
-DBT = Path(__file__).resolve().parents[1] / "dbt" / "skytrace"
+DBT = Path(__file__).resolve().parents[1] / "dbt" / "emissair"
 
 
 def test_un_seul_modele_a_la_fois_sur_toutes_les_cibles():
     profil = yaml.safe_load((DBT / "profiles.yml").read_text(encoding="utf-8"))
-    cibles = profil["skytrace"]["outputs"]
+    cibles = profil["emissair"]["outputs"]
     assert {nom: cible["threads"] for nom, cible in cibles.items()} == dict.fromkeys(cibles, 1)
 
 

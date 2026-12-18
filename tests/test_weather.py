@@ -10,8 +10,8 @@ import httpx
 import pyarrow.parquet as pq
 import pytest
 
-from skytrace import meteo
-from skytrace.ingestion import weather
+from emissair import meteo
+from emissair.ingestion import weather
 
 AUJOURD_HUI = date(2026, 12, 6)
 

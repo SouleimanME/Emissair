@@ -4,8 +4,8 @@ export default function () {
   // composant sans le remonter : le bandeau ne se montrait plus. Les
   // ecouteurs ne touchent que les elements `data-hall`, absents des autres
   // pages : les laisser en place ne coute rien.
-  if (window.__skytraceHall) return;
-  window.__skytraceHall = true;
+  if (window.__emissairHall) return;
+  window.__emissairHall = true;
   const doc = document;
   const calme = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const doux = () => (calme() ? 'auto' : 'smooth');
@@ -23,8 +23,8 @@ export default function () {
     // L'adresse de la page dit l'onglet ouvert (voir liens.py).
     if (nom && nom !== annonce) {
       annonce = nom;
-      window.skytraceLien = Object.assign(window.skytraceLien || {}, { onglet: nom });
-      doc.dispatchEvent(new CustomEvent('skytrace:lien'));
+      window.emissairLien = Object.assign(window.emissairLien || {}, { onglet: nom });
+      doc.dispatchEvent(new CustomEvent('emissair:lien'));
     }
     doc.querySelectorAll('.dock a[data-hall="onglet"]').forEach((a) => {
       if (a.dataset.cible !== nom) { a.removeAttribute('aria-current'); return; }
@@ -47,8 +47,8 @@ export default function () {
     if (genre === 'avions') {
       // Le globe ecoute ; s'il n'est pas a l'ecran (autre page), il trouvera
       // la demande en arrivant. Le texte reste dans le navigateur.
-      window.skytraceRecherche = String(chemin).slice(0, 60);
-      doc.dispatchEvent(new CustomEvent('skytrace:recherche'));
+      window.emissairRecherche = String(chemin).slice(0, 60);
+      doc.dispatchEvent(new CustomEvent('emissair:recherche'));
       if (doc.querySelector('.st-key-ciel')) aller('haut');
       else { const radar = navigation('Radar'); if (radar) radar.click(); }
       return;
@@ -76,7 +76,7 @@ export default function () {
     requestAnimationFrame(() => bloc.scrollIntoView({ behavior: allure, block: 'start' }));
   };
 
-  doc.addEventListener('skytrace:onglet', (e) => {
+  doc.addEventListener('emissair:onglet', (e) => {
     // Arrivee par un lien : on y est tout de suite, sans faire defiler la page.
     aller('onglet', String(e.detail), '#', 'auto');
   });

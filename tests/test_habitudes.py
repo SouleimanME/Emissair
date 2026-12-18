@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from skytrace import habitudes
+from emissair import habitudes
 
 CDG = {"airport_id": 1, "latitude": 49.0097, "longitude": 2.5479}
 LYS = {"airport_id": 2, "latitude": 45.7256, "longitude": 5.0811}
@@ -149,7 +149,7 @@ def test_seuls_les_vols_en_approche_sont_candidats():
 
 
 def test_confirmation_par_l_itineraire_publie():
-    from skytrace.routes import Aeroport, Itineraire
+    from emissair.routes import Aeroport, Itineraire
 
     def ap(icao, a):
         return Aeroport(icao, icao, icao, None, None, a["latitude"], a["longitude"])

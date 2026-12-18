@@ -22,19 +22,19 @@ contraintes: ## Releve les versions exactes de toutes les dependances (demande `
 
 demo: ## Genere un lac synthetique puis construit les modeles (sans reseau)
 	$(PYTHON) scripts/generate_demo_data.py --hours 12
-	skytrace dbt build
+	emissair dbt build
 
 pipeline: ## Pipeline complet sur donnees reelles : ingestion + dbt
-	skytrace pipeline
+	emissair pipeline
 
 ingest: ## Un seul snapshot de trafic
-	skytrace ingest-states
+	emissair ingest-states
 
 build: ## Transformations dbt et controles qualite
-	skytrace dbt build
+	emissair dbt build
 
 test: ## Tests unitaires Python
-	pytest --cov=skytrace --cov-report=term-missing
+	pytest --cov=emissair --cov-report=term-missing
 
 lint: ## Analyse statique
 	ruff check .
@@ -45,14 +45,14 @@ format: ## Reformate le code
 	ruff check --fix .
 
 docs: ## Genere la documentation dbt (lignee, colonnes, tests)
-	skytrace dbt docs generate
+	emissair dbt docs generate
 
 dagster: ## Interface d'orchestration sur http://localhost:3000
-	skytrace dagster
+	emissair dagster
 
 dashboard: ## Tableau de bord sur http://localhost:8501
-	skytrace dashboard
+	emissair dashboard
 
 clean: ## Supprime les artefacts de build (le lac de donnees est preserve)
-	rm -rf dbt/skytrace/target dbt/skytrace/logs .pytest_cache .ruff_cache htmlcov .coverage
+	rm -rf dbt/emissair/target dbt/emissair/logs .pytest_cache .ruff_cache htmlcov .coverage
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +

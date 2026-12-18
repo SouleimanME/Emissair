@@ -7,7 +7,7 @@ chiffres sont vérifiés.
 
 Les marts dbt sont une couche sémantique : nommés, documentés, testés. C'est
 exactement ce qu'il faut à un agent pour répondre juste. La couche IA
-(`src/skytrace/agent/`) s'appuie dessus sans rien en retirer.
+(`src/emissair/agent/`) s'appuie dessus sans rien en retirer.
 
 | Brique | Rôle |
 |---|---|
@@ -26,10 +26,10 @@ exactement ce qu'il faut à un agent pour répondre juste. La couche IA
 pip install -e ".[transform,dashboard,agent]"
 ant auth login                      # ou : export ANTHROPIC_API_KEY=...
 
-skytrace ask "Quelles compagnies ont le plus d'avions en vol ?" -v
-skytrace agent-eval                 # taux de réussite, coût, durée par cas
-skytrace agent-eval --dry-run       # affiche les réponses attendues, sans appel
-claude mcp add skytrace -- skytrace mcp
+emissair ask "Quelles compagnies ont le plus d'avions en vol ?" -v
+emissair agent-eval                 # taux de réussite, coût, durée par cas
+emissair agent-eval --dry-run       # affiche les réponses attendues, sans appel
+claude mcp add emissair -- emissair mcp
 ```
 
 Garde-fous de la démo publique : 12 questions par session et 24 par visiteur et
@@ -52,7 +52,7 @@ sur R2 (`journal/AAAA-MM-JJ.json`) et copiées dans l'entrepôt de service :
 le site garde une page par jour, même quand personne ne le visite.
 
 - **Le modèle rédige, il ne calcule pas.** Dix requêtes SQL fixes
-  ([`journal.py`](../src/skytrace/agent/journal.py)) produisent les faits ;
+  ([`journal.py`](../src/emissair/agent/journal.py)) produisent les faits ;
   Claude les reçoit en JSON et rend une édition en sortie structurée, où
   chaque paragraphe désigne les faits dont il tire ses chiffres.
 - **Chaque chiffre est vérifié avant parution.** Tout nombre écrit doit se
@@ -82,9 +82,9 @@ une tournure trop appuyée passeraient. C'est dit sous chaque édition, avec
 le nombre de chiffres vérifiés.
 
 ```bash
-skytrace journal                    # la dernière journée refermée, si elle manque
-skytrace journal --rattraper 7      # complète la semaine passée
-skytrace journal --jour 2026-12-04 --forcer
+emissair journal                    # la dernière journée refermée, si elle manque
+emissair journal --rattraper 7      # complète la semaine passée
+emissair journal --jour 2026-12-04 --forcer
 ```
 
 [Retour au README](../README.md)

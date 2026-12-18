@@ -124,7 +124,7 @@ def ensure_warehouse_built(bucket: int) -> None:
     if not manquantes and not _needs_rebuild():
         return
 
-    from skytrace.warehouse import tranches
+    from emissair.warehouse import tranches
 
     SETTINGS.ensure_directories()
     plafond = {
@@ -138,7 +138,7 @@ def ensure_warehouse_built(bucket: int) -> None:
     # `Out of Memory` sous 3 Go meme avec le debordement sur disque. Quand elle
     # doit etre construite en entier (entrepot neuf, ou colonne manquante),
     # elle l'est par tranches : la memoire ne depend plus que de la tranche.
-    # Voir src/skytrace/warehouse/tranches.py.
+    # Voir src/emissair/warehouse/tranches.py.
     par_tranches = bool(manquantes) or tranches.faits_absents(SETTINGS)
     if par_tranches:
         tranches.pre_remplir(

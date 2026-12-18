@@ -14,7 +14,7 @@ interroger sans rien installer.
 interdisent de redistribuer les données : elles nourrissent les graphiques,
 pas les téléchargements. Le relevé ouvert vient donc d'une seconde source,
 [adsb.lol](https://adsb.lol), qui publie son API et ses données sous Open
-Database License ([`adsblol.py`](../src/skytrace/ingestion/adsblol.py)) :
+Database License ([`adsblol.py`](../src/emissair/ingestion/adsblol.py)) :
 
 - **Vingt zones**, un cercle de 250 milles nautiques autour d'un grand
   aéroport, interrogées chaque heure : 480 requêtes par jour, sous le plafond

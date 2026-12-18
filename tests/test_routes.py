@@ -5,7 +5,7 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from skytrace import routes
+from emissair import routes
 
 CDG = {
     "icao_code": "LFPG",
@@ -46,7 +46,7 @@ def test_itineraire_lu():
 
     assert itineraire.depart.code == "CDG" and itineraire.arrivee.code == "MRU"
     assert vus[0].url.path.endswith("/AFR470")
-    assert "skytrace" in vus[0].headers["User-Agent"]
+    assert "emissair" in vus[0].headers["User-Agent"]
 
 
 @pytest.mark.parametrize(

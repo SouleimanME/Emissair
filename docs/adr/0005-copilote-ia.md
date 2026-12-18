@@ -22,12 +22,12 @@ Trois exigences en découlent :
 
 ## Décision
 
-- **Boucle d'outils hébergée sur l'API Messages** (`skytrace.agent.loop`),
+- **Boucle d'outils hébergée sur l'API Messages** (`emissair.agent.loop`),
   avec quatre outils à schéma strict : `run_sql`, `render_chart`,
   `describe_table`, `pipeline_status`. Un cinquième, `read_documentation`,
   ajouté le 14 décembre 2026, ouvre les pages de `docs/` pour les questions
   sur le projet lui-même.
-- **Bac à sable DuckDB** (`skytrace.agent.sql`) : connexion en lecture
+- **Bac à sable DuckDB** (`emissair.agent.sql`) : connexion en lecture
   seule, accès aux fichiers et au réseau coupé, une seule instruction
   `SELECT` vérifiée par le parseur de DuckDB lui-même, délai et mémoire
   plafonnés, résultat tronqué.

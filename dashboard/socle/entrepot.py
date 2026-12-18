@@ -15,7 +15,7 @@ import pandas as pd
 import streamlit as st
 
 import memoire
-from skytrace.warehouse.duck import WAREHOUSE_TIMEZONE
+from emissair.warehouse.duck import WAREHOUSE_TIMEZONE
 from socle import chargement
 from socle.reconstruction import ensure_warehouse_built
 from socle.reglages import LECTURE_DUCKDB, SETTINGS, logger
@@ -126,7 +126,7 @@ VERIFICATION_ENTREPOT_S = 120
 @st.cache_resource
 def telechargement_de_fond():
     """Le telechargeur partage par toutes les sessions (un seul fil a la fois)."""
-    from skytrace.warehouse import service
+    from emissair.warehouse import service
 
     fond = service.TelechargementDeFond(
         lambda: service.telecharger(SETTINGS, SETTINGS.resolved_duckdb_path, avancement=fond.noter),

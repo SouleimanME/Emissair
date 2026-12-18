@@ -9,7 +9,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from skytrace import habitudes, meteo
+from emissair import habitudes, meteo
 from socle.entrepot import load
 from socle.graphes import graphique, style_fig
 from socle.texte import decimal, jour_lisible, nombre, pourcentage

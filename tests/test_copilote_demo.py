@@ -8,9 +8,9 @@ import anthropic
 import httpx
 import pytest
 
-from skytrace.agent.briefing import write_briefing
-from skytrace.agent.loop import CopilotAgent, Failed, Finished, ToolCall
-from skytrace.agent.quota import DailySpend, QuotaParVisiteur
+from emissair.agent.briefing import write_briefing
+from emissair.agent.loop import CopilotAgent, Failed, Finished, ToolCall
+from emissair.agent.quota import DailySpend, QuotaParVisiteur
 from test_agent_evals import FauxClientBriefing
 from test_agent_loop import FauxClient, boite, derouler, message, outil, texte  # noqa: F401
 

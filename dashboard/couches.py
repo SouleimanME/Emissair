@@ -22,7 +22,7 @@ import pandas as pd
 RACINE = Path(__file__).resolve().parents[1]
 
 #: La categorie de chaque type d'avion de ligne, celle de l'indice carbone.
-TYPES_AVIONS = RACINE / "dbt" / "skytrace" / "seeds" / "types_avions.csv"
+TYPES_AVIONS = RACINE / "dbt" / "emissair" / "seeds" / "types_avions.csv"
 
 #: L'indice des compagnies classees, par categorie d'avion.
 REQUETE_CARBONE = """

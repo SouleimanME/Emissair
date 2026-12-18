@@ -9,7 +9,7 @@ import pyarrow.parquet as pq
 import pytest
 from pydantic import SecretStr
 
-from skytrace.ingestion import adsblol
+from emissair.ingestion import adsblol
 
 MAINTENANT = datetime(2026, 12, 7, 11, 17, tzinfo=UTC)
 NOW_MS = int(MAINTENANT.timestamp() * 1000)
@@ -147,7 +147,7 @@ class TestReleve:
 
 
 def test_pipeline_ne_l_appelle_pas_si_desactive(settings, monkeypatch):
-    from skytrace.commandes import pipeline
+    from emissair.commandes import pipeline
 
     assert not settings.adsblol_enabled, "la suite de tests coupe adsb.lol"
     monkeypatch.setattr(adsblol, "ingest_adsblol", lambda *_a, **_k: pytest.fail("appel réseau"))

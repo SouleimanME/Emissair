@@ -10,7 +10,7 @@ import plotly.express as px
 import streamlit as st
 
 import pays
-from skytrace import vols
+from emissair import vols
 from socle.entrepot import load
 from socle.graphes import barres, graphique, style_fig
 from socle.reglages import SCHEDULE_MINUTES

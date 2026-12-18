@@ -16,8 +16,8 @@ import time
 
 import pytest
 
-from skytrace.cli import main
-from skytrace.storage import newest_snapshot_age_seconds
+from emissair.cli import main
+from emissair.storage import newest_snapshot_age_seconds
 
 
 @pytest.fixture
@@ -26,7 +26,7 @@ def lac(tmp_path, monkeypatch):
     monkeypatch.setenv("SKYTRACE_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("SKYTRACE_R2_BUCKET", "")
 
-    from skytrace.config import get_settings
+    from emissair.config import get_settings
 
     get_settings.cache_clear()
     reglages = get_settings()
@@ -88,6 +88,6 @@ class TestCommandeWatchdog:
         def tomber(*_args, **_kwargs):
             raise OSError("stockage injoignable")
 
-        monkeypatch.setattr("skytrace.storage.newest_snapshot_age_seconds", tomber)
+        monkeypatch.setattr("emissair.storage.newest_snapshot_age_seconds", tomber)
         # Une panne d'acces au stockage doit alerter, pas remonter une trace.
         assert main(["watchdog"]) == 1

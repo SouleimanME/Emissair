@@ -1,0 +1,212 @@
+version: 2
+
+sources:
+  - name: raw
+    description: >
+      Couche bronze : fichiers Parquet ecrits par la couche d'ingestion
+      Python, lus directement par DuckDB sans etape de chargement. La
+      donnee y est conservee telle que renvoyee par la source.
+    schema: main
+
+    tables:
+      - name: opensky_states
+        description: >
+          Positions instantanees des aeronefs. Un fichier par appel API,
+          partitionne par date et heure d'ingestion.
+        # `loaded_at_field` alimente `dbt source freshness` : le pipeline
+        # sait detecter tout seul que l'ingestion s'est arretee.
+        loaded_at_field: ingested_at
+        freshness:
+          warn_after: { count: 2, period: hour }
+          error_after: { count: 12, period: hour }
+        # `union_by_name = false`, et non true comme les autres sources : avec
+        # true, DuckDB ouvre le pied de CHAQUE fichier pour en unifier les
+        # schemas, a chaque liaison de la vue. Sur R2, c'etait 249 s par
+        # passage pour 4 306 fichiers, et la duree croissait avec le lac.
+        # Avec false, seul le schema d'un fichier est lu : quelques secondes.
+        #
+        # C'est sans risque parce que chaque fichier est ecrit avec le meme
+        # schema fige, STATES_SCHEMA (src/emissair/opensky/schema.py), et que
+        # DuckDB associe les colonnes par NOM. tests/test_lecture_du_lac.py
+        # verrouille ce schema : le modifier demande de reecrire le lac, ou
+        # de remettre `union_by_name = true` en acceptant la lenteur.
+        meta:
+          # `lac_jours` : les seules partitions a lire (la collecte passe celles du
+          # jour). Nommees, elles evitent aussi de LISTER tout le lac a chaque requete.
+          external_location: >-
+            read_parquet(
+              {% if var("lac_jours", none) -%}
+              [{% for jour in var("lac_jours") -%}
+              '{{ env_var("SKYTRACE_LAKE_URI") }}/opensky_states/ingest_date={{ jour }}/**/*.parquet'{{ "" if loop.last else ", " }}
+              {%- endfor %}]
+              {%- else -%}
+              '{{ env_var("SKYTRACE_LAKE_URI") }}/opensky_states/**/*.parquet'
+              {%- endif %},
+              hive_partitioning = true,
+              union_by_name = false
+            )
+        columns:
+          - name: icao24
+            description: Adresse OACI 24 bits du transpondeur - identifiant unique de l'appareil.
+          - name: snapshot_ts
+            description: Horodatage Unix du snapshot, commun a toutes les lignes du fichier.
+          - name: ingested_at
+            description: Horodatage d'ecriture cote pipeline (tracabilite).
+
+      - name: ourairports_airports
+        description: >
+          Referentiel mondial des aerodromes (OurAirports), dimension a
+          evolution lente rafraichie une fois par jour.
+        meta:
+          external_location: >-
+            read_parquet('{{ env_var("SKYTRACE_LAKE_URI") }}/ourairports/airports.parquet')
+        columns:
+          - name: ident
+            description: Code identifiant de l'aerodrome (souvent OACI).
+          - name: type
+            description: Categorie (large_airport, medium_airport, heliport...).
+
+      - name: open_meteo_air_quality
+        description: >
+          Qualite de l'air horaire (NO2, PM2.5, PM10, ozone) mesuree aux
+          coordonnees des grands aeroports suivis (Open-Meteo). Deuxieme
+          source, support de l'analyse trafic / pollution. Un fichier par
+          jour de mesure : l'historique s'accumule.
+        loaded_at_field: ingested_at
+        freshness:
+          warn_after: { count: 36, period: hour }
+          error_after: { count: 96, period: hour }
+        meta:
+          external_location: >-
+            read_parquet(
+              '{{ env_var("SKYTRACE_LAKE_URI") }}/open_meteo_air_quality/jour=*/*.parquet',
+              hive_partitioning = false,
+              union_by_name = true
+            )
+        columns:
+          - name: airport_icao
+            description: Code OACI de l'aeroport - cle de jointure avec dim_airport.
+          - name: measured_at
+            description: Heure de la mesure (UTC).
+
+      - name: open_meteo_weather
+        description: >
+          Meteo horaire (code OMM, precipitations, neige, rafales) aux
+          coordonnees des aeroports, pour les seules journees ou leur
+          activite s'est ecartee de la normale (Open-Meteo, API d'archive).
+          Ecrit par `emissair pipeline` avant le build ; absent tant
+          qu'aucun ecart n'a ete documente.
+        meta:
+          external_location: >-
+            read_parquet('{{ env_var("SKYTRACE_LAKE_URI") }}/open_meteo_weather/weather.parquet')
+        columns:
+          - name: airport_id
+            description: Identifiant OurAirports - cle de jointure avec dim_airport.
+          - name: heure
+            description: Heure de l'observation (UTC).
+
+      - name: adsblol_positions
+        description: >
+          Releve ouvert adsb.lol (licence ODbL) : appareils vus dans vingt
+          cercles de 250 milles nautiques, un fichier par heure. Les
+          appareils confidentiels (FAA LADD, PIA) sont retires a l'ingestion.
+        loaded_at_field: ingested_at
+        freshness:
+          warn_after: { count: 3, period: hour }
+          error_after: { count: 48, period: hour }
+        meta:
+          external_location: >-
+            read_parquet(
+              '{{ env_var("SKYTRACE_LAKE_URI") }}/adsblol/**/*.parquet',
+              hive_partitioning = true,
+              union_by_name = false
+            )
+
+      - name: adsblol_interrogations
+        description: >
+          Une ligne par zone qui a repondu, chaque heure : distingue une zone
+          vide d'une zone non interrogee (quota, panne).
+        meta:
+          external_location: >-
+            read_parquet(
+              '{{ env_var("SKYTRACE_LAKE_URI") }}/adsblol_interrogations/**/*.parquet',
+              hive_partitioning = true,
+              union_by_name = false
+            )
+
+      - name: adsblol_zones
+        description: Les vingt zones du releve ouvert, ecrites par l'ingestion.
+        meta:
+          external_location: >-
+            read_parquet('{{ env_var("SKYTRACE_LAKE_URI") }}/adsblol_zones/zones.parquet')
+
+      - name: model_predictions
+        description: >
+          Sorties du classifieur d'appareils (emissair model score). Une ligne
+          par aeronef assez observe, avec sa classe predite, la probabilite
+          associee et la version du modele qui l'a produite.
+
+          POURQUOI C'EST UNE SOURCE ET NON UN MODELE dbt. Le score est produit
+          par du Python, pas par du SQL : dbt ne peut pas le calculer. Il
+          transite donc par le lac comme n'importe quelle donnee externe, ce
+          qui lui donne au passage la durabilite qui lui manquerait dans
+          l'entrepot - celui-ci est reconstruit a intervalle regulier sur le
+          deploiement public.
+        meta:
+          external_location: >-
+            read_parquet('{{ env_var("SKYTRACE_LAKE_URI") }}/model_predictions/aircraft_class.parquet')
+        columns:
+          - name: aircraft_icao24
+            description: Adresse OACI 24 bits - cle de jointure avec dim_aircraft.
+          - name: predicted_commercial
+            description: 1 si le comportement de vol est celui d'un transport commercial.
+          - name: probability_commercial
+            description: Probabilite associee, entre 0 et 1.
+          - name: model_trained_at
+            description: >
+              Date d'entrainement du modele ayant produit la ligne. Sans elle,
+              impossible d'imputer une derive au bon modele.
+
+      - name: opensky_aircraft_db
+        description: >
+          Base aeronefs OpenSky (~500 000 appareils) : type, constructeur,
+          modele, operateur par adresse OACI 24 bits. Troisieme source,
+          enrichit dim_aircraft. Dimension a evolution lente (mensuelle).
+        meta:
+          external_location: >-
+            read_parquet('{{ env_var("SKYTRACE_LAKE_URI") }}/opensky_aircraft_db/aircraft_database.parquet')
+        columns:
+          - name: icao24
+            description: Adresse OACI 24 bits - cle de jointure avec les positions.
+          - name: typecode
+            description: Code type d'aeronef (A320, B738...).
+
+      - name: eea_carburant
+        description: >
+          Carburant brule par type d'avion selon la distance du vol : guide
+          EMEP/EEA 2023 (chapitre 1.A.3.a Aviation, annexe 1), valeurs
+          EUROCONTROL. Pour chaque type, un cycle atterrissage-decollage (LTO)
+          et une phase montee-croisiere-descente (CCD) tabulee par distance.
+          Telechargee a la source par la collecte (src/emissair/ingestion/
+          carburant.py) ; le depot ne la republie pas.
+        meta:
+          external_location: >-
+            read_parquet('{{ env_var("SKYTRACE_LAKE_URI") }}/eea_carburant/carburant_par_type.parquet')
+        columns:
+          - name: type
+            description: Code de type OACI.
+          - name: phase
+            description: LTO, LTO-2 (variante du cycle) ou CCD.
+          - name: distance_nm
+            description: Distance orthodromique du vol, en milles nautiques (phase CCD).
+
+      - name: openflights_airlines
+        description: >
+          Referentiel compagnies OpenFlights : code OACI (prefixe d'indicatif)
+          -> nom et pays de la compagnie. Reference statique.
+        meta:
+          external_location: >-
+            read_parquet('{{ env_var("SKYTRACE_LAKE_URI") }}/openflights_airlines/airlines.parquet')
+        columns:
+          - name: icao
+            description: Code OACI de la compagnie (3 lettres), prefixe des indicatifs.

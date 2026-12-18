@@ -14,11 +14,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from skytrace.agent.briefing import collect_facts, write_briefing
-from skytrace.agent.evals import Case, extract_numbers, grade, load_cases, run_case
-from skytrace.agent.loop import CopilotAgent
-from skytrace.agent.sql import Sandbox
-from skytrace.agent.tools import Toolbox
+from emissair.agent.briefing import collect_facts, write_briefing
+from emissair.agent.evals import Case, extract_numbers, grade, load_cases, run_case
+from emissair.agent.loop import CopilotAgent
+from emissair.agent.sql import Sandbox
+from emissair.agent.tools import Toolbox
 
 RACINE = Path(__file__).resolve().parents[1]
 
@@ -165,7 +165,7 @@ class TestServeurMCP:
     @pytest.fixture
     def serveur(self, mini_warehouse):
         pytest.importorskip("mcp")
-        from skytrace.agent.mcp_server import build_server
+        from emissair.agent.mcp_server import build_server
 
         base, dbt = mini_warehouse
         return build_server(settings=object(), toolbox=Toolbox(base, dbt))

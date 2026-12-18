@@ -5,7 +5,7 @@ from __future__ import annotations
 import httpx
 import respx
 
-from skytrace.photos import USER_AGENT, fetch_photo, looks_military
+from emissair.photos import USER_AGENT, fetch_photo, looks_military
 
 ICAO = "780570"
 URL = f"https://api.planespotters.net/pub/photos/hex/{ICAO}"

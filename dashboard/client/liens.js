@@ -2,7 +2,7 @@ const CLES = __CLES__;
 
 export default function (component) {
   const data = component.data || {};
-  const vue = (window.skytraceLien = window.skytraceLien || {});
+  const vue = (window.emissairLien = window.emissairLien || {});
 
   // Ce que le lien montrait est amene a l'ecran, et y reste pendant que le
   // haut de la page finit de se remplir, sauf si le visiteur prend la main.
@@ -31,7 +31,7 @@ export default function (component) {
         .some((t) => t.textContent.trim() === data.onglet);
       if (prets) {
         vue.ouvert = true;
-        document.dispatchEvent(new CustomEvent('skytrace:onglet', { detail: data.onglet }));
+        document.dispatchEvent(new CustomEvent('emissair:onglet', { detail: data.onglet }));
         amener('[data-testid="stTabs"]');
       } else if (performance.now() < fin) minuteur = setTimeout(ouvrir, 250);
     };
@@ -62,10 +62,10 @@ export default function (component) {
       window.history.replaceState(window.history.state, '', adresse);
     }
   };
-  document.addEventListener('skytrace:lien', ecrire);
+  document.addEventListener('emissair:lien', ecrire);
   ecrire();
   return () => {
     clearTimeout(minuteur);
-    document.removeEventListener('skytrace:lien', ecrire);
+    document.removeEventListener('emissair:lien', ecrire);
   };
 }

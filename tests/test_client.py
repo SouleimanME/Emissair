@@ -6,8 +6,8 @@ import httpx
 import pytest
 import respx
 
-from skytrace.config import BOUNDING_BOXES
-from skytrace.opensky.client import (
+from emissair.config import BOUNDING_BOXES
+from emissair.opensky.client import (
     BASE_URL,
     CreditBudgetExceededError,
     CreditLedger,

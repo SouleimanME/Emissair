@@ -558,7 +558,7 @@ table.liaisons td{ padding:var(--s-1) var(--s-2) var(--s-1) 0; border:0;
   --board-hot:  #F08DBB;
   --board-line: #2E3D49;
 }
-html[data-skytrace="dark"]{
+html[data-emissair="dark"]{
   --board:      #070D13;
   --board-cell: #15212B;
   --board-line: #22303B;

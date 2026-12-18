@@ -156,7 +156,7 @@ def render_model_drift() -> None:
 
     if not int(etat["appareils"]):
         st.caption(
-            "Aucun appareil scoré. Lancer `skytrace model train`, puis `skytrace model score`."
+            "Aucun appareil scoré. Lancer `emissair model train`, puis `emissair model score`."
         )
         return
 

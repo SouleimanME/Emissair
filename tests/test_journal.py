@@ -13,9 +13,9 @@ from types import SimpleNamespace
 import duckdb
 import pytest
 
-from skytrace import edition as page
-from skytrace.agent import journal
-from skytrace.agent.sql import Sandbox, validate
+from emissair import edition as page
+from emissair.agent import journal
+from emissair.agent.sql import Sandbox, validate
 
 JOUR = date(2026, 12, 4)
 

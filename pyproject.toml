@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "skytrace"
+name = "emissair"
 version = "0.1.0"
 description = "Pipeline de donnees end-to-end sur le trafic aerien (OpenSky Network)"
 readme = "README.md"
@@ -75,7 +75,7 @@ dev = [
 ]
 
 [project.scripts]
-skytrace = "skytrace.cli:main"
+emissair = "emissair.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -118,7 +118,7 @@ max-statements = 50
 # et les arguments sont construits ici, jamais recus.
 "dashboard/socle/reconstruction.py" = ["S603"]
 "scripts/**" = ["S603"]
-"src/skytrace/commandes/outils.py" = ["S603"]
+"src/emissair/commandes/outils.py" = ["S603"]
 "orchestration/**" = ["S603"]
 
 [tool.pytest.ini_options]

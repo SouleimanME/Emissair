@@ -38,12 +38,12 @@ mecanisme de deploiement est exactement ce qu'on attend d'un data engineer.
 Le depot est deja initialise localement avec un premier commit. Il reste a
 le connecter a un depot distant **public** :
 
-1. Creer un depot vide sur https://github.com/new (par ex. `skytrace`),
+1. Creer un depot vide sur https://github.com/new (par ex. `emissair`),
    **sans** README ni .gitignore (ils existent deja).
 2. Le connecter et pousser :
 
    ```bash
-   git remote add origin https://github.com/<ton-compte>/skytrace.git
+   git remote add origin https://github.com/<ton-compte>/emissair.git
    git push -u origin main
    ```
 
@@ -184,7 +184,7 @@ fois ? On interroge donc le lac et non l'entrepot, qu'une reconstruction
 fraiche a partir d'un lac fige rendrait faussement rassurant.
 
 ```bash
-skytrace watchdog --max-age-hours 3
+emissair watchdog --max-age-hours 3
 ```
 
 La commande sort en erreur si le dernier releve depasse le seuil. Le workflow

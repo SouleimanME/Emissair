@@ -66,17 +66,17 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: data/warehouse
-          key: entrepot-${{ hashFiles('dbt/skytrace/models/**', 'dbt/skytrace/macros/**', 'dbt/skytrace/dbt_project.yml') }}-${{ github.run_id }}
+          key: entrepot-${{ hashFiles('dbt/emissair/models/**', 'dbt/emissair/macros/**', 'dbt/emissair/dbt_project.yml') }}-${{ github.run_id }}
           restore-keys: entrepot-
 
       - name: Sans lui, le construire par tranches
         if: steps.garde.outputs.active == 'true' && steps.entrepot.outputs.cache-matched-key == ''
-        run: skytrace pipeline --sauter-si-recent 180
+        run: emissair pipeline --sauter-si-recent 180
 
       - name: Entrainement
         if: steps.garde.outputs.active == 'true'
-        run: skytrace model train
+        run: emissair model train
 
       - name: Scoring de toute la flotte
         if: steps.garde.outputs.active == 'true'
-        run: skytrace model score
+        run: emissair model score

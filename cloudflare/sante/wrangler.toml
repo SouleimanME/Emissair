@@ -23,7 +23,7 @@ bucket_name = "skytrace-lake"
 [vars]
 # Au-dela de ce delai sans nouvelle publication, le Worker repond 503.
 # Meme valeur que `HEALTH_STALE_AFTER_HOURS` cote Python et que le seuil de
-# `skytrace watchdog` : trois seuils pour la meme question finiraient par se
+# `emissair watchdog` : trois seuils pour la meme question finiraient par se
 # contredire.
 SEUIL_HEURES = "10"
 

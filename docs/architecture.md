@@ -61,7 +61,7 @@ ligne intégralement.
 ### Schéma figé
 
 Le schéma Arrow est déclaré explicitement dans
-`src/skytrace/opensky/schema.py`, il n'est jamais inféré.
+`src/emissair/opensky/schema.py`, il n'est jamais inféré.
 
 **Raison :** l'inférence produit des schémas incohérents d'un fichier à
 l'autre. Un `squawk` entièrement nul sur un snapshot nocturne devient une
@@ -149,7 +149,7 @@ rend l'exécution sûre en cas de reprise après incident.
 Reconstruction complète si nécessaire :
 
 ```bash
-skytrace dbt build --full-refresh
+emissair dbt build --full-refresh
 ```
 
 ### Le dédoublonnage n'est pas décoratif
@@ -263,8 +263,8 @@ Le fuseau est donc forcé à UTC aux trois endroits qui lisent l'entrepôt :
 
 | Endroit | Mécanisme |
 |---|---|
-| `dbt/skytrace/profiles.yml` | `settings: TimeZone: "UTC"` |
-| `src/skytrace/warehouse/duck.py` | `SET TimeZone` à l'ouverture |
+| `dbt/emissair/profiles.yml` | `settings: TimeZone: "UTC"` |
+| `src/emissair/warehouse/duck.py` | `SET TimeZone` à l'ouverture |
 | `dashboard/socle/entrepot.py` | idem, sur la connexion en lecture seule |
 
 C'est cohérent avec le reste : les partitions du lac (`ingest_date`,
@@ -355,15 +355,15 @@ différents et deux dimensions conformes.
 ## Annexe : structure du dépôt
 
 ```
-src/skytrace/         Bibliothèque : config, client API, ingestion, entrepôt
-    cli.py              Point d'entrée `skytrace`
+src/emissair/         Bibliothèque : config, client API, ingestion, entrepôt
+    cli.py              Point d'entrée `emissair`
     commandes/          Les commandes, un module par thème
     config.py           Configuration 12-factor, barème de crédits
     opensky/            OAuth2, client résilient, schéma Arrow
     ingestion/          Écriture Parquet partitionné (couche bronze)
     warehouse/          Accès DuckDB
     agent/              Copilote Claude, bac à sable SQL, MCP, évaluations, journal
-dbt/skytrace/         Transformations SQL, tests, macros
+dbt/emissair/         Transformations SQL, tests, macros
     models/staging/       Nettoyage et typage
     models/intermediate/  Dédoublonnage, jointure spatiale
     models/marts/         Modèle en étoile

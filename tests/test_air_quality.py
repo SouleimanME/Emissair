@@ -10,7 +10,7 @@ import pyarrow.parquet as pq
 import pytest
 import respx
 
-from skytrace.ingestion.air_quality import (
+from emissair.ingestion.air_quality import (
     AIR_QUALITY_SCHEMA,
     AIR_QUALITY_URL,
     ANCIEN_FICHIER,

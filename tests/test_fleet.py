@@ -7,7 +7,7 @@ import pyarrow.parquet as pq
 import pytest
 import respx
 
-from skytrace.ingestion.fleet import (
+from emissair.ingestion.fleet import (
     AIRCRAFT_DB_URL,
     AIRLINES_URL,
     ingest_aircraft_db,

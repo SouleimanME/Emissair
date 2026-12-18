@@ -23,7 +23,7 @@ def render_prevision() -> None:
 
     Rien n'est calcule ici : la collecte prevoit, archive, et l'entrepot de
     service porte la derniere prevision, son backtest, les previsions passees
-    et la serie observee (voir src/skytrace/prevision.py). La page ne fait
+    et la serie observee (voir src/emissair/prevision.py). La page ne fait
     que confronter les unes a l'autre.
     """
     st.subheader("Les 24 prochaines heures")

@@ -1,7 +1,7 @@
 """Page « Données ouvertes » : télécharger, comprendre, interroger.
 
 Tout ce qui est logique (liste des tables, base isolée, export, débit) vit
-dans `skytrace.donnees_ouvertes`, testé sans navigateur. Ce module ne fait
+dans `emissair.donnees_ouvertes`, testé sans navigateur. Ce module ne fait
 que l'afficher.
 """
 
@@ -16,8 +16,8 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from skytrace import donnees_ouvertes as ouvert
-from skytrace.agent.sql import QueryFailedError, Sandbox, UnsafeQueryError
+from emissair import donnees_ouvertes as ouvert
+from emissair.agent.sql import QueryFailedError, Sandbox, UnsafeQueryError
 from socle.chargement import attente
 from socle.texte import nombre
 
@@ -65,7 +65,7 @@ def _limiteur() -> ouvert.Limiteur:
 @st.cache_resource(show_spinner=False, max_entries=2)
 def _base(entrepot: str, version: int) -> tuple[str, dict[str, int]]:
     """La base isolée de cette version de l'entrepôt (sa date de modification)."""
-    dossier = Path(tempfile.gettempdir()) / "skytrace-ouvert"
+    dossier = Path(tempfile.gettempdir()) / "emissair-ouvert"
     cible = dossier / f"ouvert-{version}.duckdb"
     comptes = ouvert.construire_base(Path(entrepot), cible)
     for ancien in dossier.glob("ouvert-*.duckdb"):
@@ -82,7 +82,7 @@ def _export(base: str, nom: str, format_: str) -> bytes:
 @st.cache_data(show_spinner=False, max_entries=16)
 def _lire(base: str, sql: str, params: tuple = ()) -> pd.DataFrame:
     """Lectures du code de la page (pas du visiteur) sur la base isolée."""
-    from skytrace.donnees_ouvertes import lecture
+    from emissair.donnees_ouvertes import lecture
 
     with lecture(base) as c:
         return c.execute(sql, list(params)).df()

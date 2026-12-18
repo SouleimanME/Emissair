@@ -10,10 +10,10 @@ import duckdb
 import httpx
 import pytest
 
-from skytrace import passages
-from skytrace.agent.quota import DailySpend
-from skytrace.commandes import pipeline
-from skytrace.opensky.client import OpenSkyClient
+from emissair import passages
+from emissair.agent.quota import DailySpend
+from emissair.commandes import pipeline
+from emissair.opensky.client import OpenSkyClient
 
 DEBUT = datetime(2026, 12, 6, 14, 5, tzinfo=UTC)
 GITHUB = {
@@ -34,15 +34,15 @@ class TestResumeDbt:
         chemin = _compte_rendu(
             tmp_path / "run_results.json",
             [
-                {"unique_id": "model.skytrace.fct_flights", "status": "success"},
-                {"unique_id": "model.skytrace.fct_x", "status": "error"},
-                {"unique_id": "seed.skytrace.pays", "status": "success"},
-                {"unique_id": "test.skytrace.not_null_x.ab12", "status": "pass"},
-                {"unique_id": "test.skytrace.plausible_y.cd34", "status": "warn"},
-                {"unique_id": "test.skytrace.grain_z.ef56", "status": "fail"},
-                {"unique_id": "test.skytrace.assert_ecrit_a_la_main", "status": "fail"},
-                {"unique_id": "test.skytrace.autre.0000", "status": "skipped"},
-                {"unique_id": "operation.skytrace.on-run-start-0", "status": "success"},
+                {"unique_id": "model.emissair.fct_flights", "status": "success"},
+                {"unique_id": "model.emissair.fct_x", "status": "error"},
+                {"unique_id": "seed.emissair.pays", "status": "success"},
+                {"unique_id": "test.emissair.not_null_x.ab12", "status": "pass"},
+                {"unique_id": "test.emissair.plausible_y.cd34", "status": "warn"},
+                {"unique_id": "test.emissair.grain_z.ef56", "status": "fail"},
+                {"unique_id": "test.emissair.assert_ecrit_a_la_main", "status": "fail"},
+                {"unique_id": "test.emissair.autre.0000", "status": "skipped"},
+                {"unique_id": "operation.emissair.on-run-start-0", "status": "success"},
             ],
         )
         assert passages.resume_dbt(chemin) == {
@@ -70,16 +70,16 @@ class TestResumeDbt:
             "(74.0 GiB/74.0 GiB used).\n  This limit was set by ..."
         )
         avertissements = [
-            {"unique_id": f"test.skytrace.accepted_range_{i}.ab", "status": "warn"}
+            {"unique_id": f"test.emissair.accepted_range_{i}.ab", "status": "warn"}
             for i in range(12)
         ]
         chemin = _compte_rendu(
             tmp_path / "run_results.json",
             [
                 *avertissements,
-                {"unique_id": "model.skytrace.dim_aircraft", "status": "error", "message": message},
+                {"unique_id": "model.emissair.dim_aircraft", "status": "error", "message": message},
                 {
-                    "unique_id": "test.skytrace.lecture.cd",
+                    "unique_id": "test.emissair.lecture.cd",
                     "status": "error",
                     "message": "IO Error: lecture de s3://seau-prive/lac/x.parquet impossible",
                 },
@@ -98,7 +98,7 @@ class TestResumeDbt:
     def test_message_trop_long_coupe(self, tmp_path):
         chemin = _compte_rendu(
             tmp_path / "run_results.json",
-            [{"unique_id": "model.skytrace.m", "status": "error", "message": "x" * 500}],
+            [{"unique_id": "model.emissair.m", "status": "error", "message": "x" * 500}],
         )
         (erreur,) = passages.resume_dbt(chemin)["erreurs"]
         assert len(erreur) <= len("m : ") + passages.MESSAGE_MAX
@@ -201,7 +201,7 @@ class TestPipeline:
         def dbt(_args):
             _compte_rendu(
                 tmp_path / "dbt" / "target" / "run_results.json",
-                [{"unique_id": "test.skytrace.t.0", "status": "pass" if code_dbt == 0 else "fail"}],
+                [{"unique_id": "test.emissair.t.0", "status": "pass" if code_dbt == 0 else "fail"}],
             )
             return code_dbt
 
@@ -209,9 +209,9 @@ class TestPipeline:
         monkeypatch.setattr(pipeline, "cmd_dbt", dbt)
         for nom in ("_maybe_refresh_air_quality", "_maybe_refresh_fleet", "_maybe_refresh_weather"):
             monkeypatch.setattr(pipeline, nom, lambda _s: None)
-        monkeypatch.setattr("skytrace.storage.object_age_seconds", lambda *_a, **_k: 0)
-        monkeypatch.setattr("skytrace.storage.prune_old_states", lambda *_a, **_k: None)
-        monkeypatch.setattr("skytrace.warehouse.tranches.faits_absents", lambda _s: False)
+        monkeypatch.setattr("emissair.storage.object_age_seconds", lambda *_a, **_k: 0)
+        monkeypatch.setattr("emissair.storage.prune_old_states", lambda *_a, **_k: None)
+        monkeypatch.setattr("emissair.warehouse.tranches.faits_absents", lambda _s: False)
 
     def test_reussite_consignee(self, settings, monkeypatch, tmp_path):
         self._preparer(settings, monkeypatch, tmp_path)
@@ -258,7 +258,7 @@ def test_solde_opensky_lu_dans_l_en_tete(settings):
 
 
 def test_entrepot_de_service_met_les_passages_a_plat(tmp_path):
-    from skytrace.warehouse import service
+    from emissair.warehouse import service
 
     source = tmp_path / "source.duckdb"
     with duckdb.connect(str(source)) as c:

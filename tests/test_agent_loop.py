@@ -12,8 +12,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from skytrace.agent.catalog import first_sentence, load_descriptions
-from skytrace.agent.loop import (
+from emissair.agent.catalog import first_sentence, load_descriptions
+from emissair.agent.loop import (
     CopilotAgent,
     Failed,
     Finished,
@@ -22,8 +22,8 @@ from skytrace.agent.loop import (
     ToolResult,
     Usage,
 )
-from skytrace.agent.quota import DailyQuota
-from skytrace.agent.tools import Toolbox
+from emissair.agent.quota import DailyQuota
+from emissair.agent.tools import Toolbox
 
 
 # ---------------------------------------------------------------------------
@@ -364,8 +364,8 @@ def test_un_texte_delta_n_est_jamais_vide_d_evenement(boite):
 class TestCatalogueExploitation:
     def test_les_valeurs_citees_sont_celles_de_la_collecte(self):
         """L'agent filtre sur les valeurs que le catalogue lui donne : accents compris."""
-        from skytrace.agent.catalog import EXPLOITATION
-        from skytrace.passages import COLONNES, ISSUES
+        from emissair.agent.catalog import EXPLOITATION
+        from emissair.passages import COLONNES, ISSUES
 
         sens = EXPLOITATION["pipeline.passages"][1]
         for issue in [*ISSUES.values(), "exception"]:

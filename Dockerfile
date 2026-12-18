@@ -31,13 +31,13 @@ COPY .dagster_home/dagster.yaml ./.dagster_home/dagster.yaml
 # Le manifeste dbt est genere au build : en production, `prepare_if_dev()`
 # ne le regenere pas, il doit donc exister dans l'image.
 RUN mkdir -p /app/data/warehouse "$DAGSTER_HOME" \
-    && skytrace dbt parse
+    && emissair dbt parse
 
 # Un utilisateur non privilegie : un conteneur qui tourne en root est une
 # mauvaise habitude, meme pour un projet personnel.
-RUN useradd --create-home --uid 1000 skytrace \
-    && chown -R skytrace:skytrace /app
-USER skytrace
+RUN useradd --create-home --uid 1000 emissair \
+    && chown -R emissair:emissair /app
+USER emissair
 
 EXPOSE 3000 8501
 

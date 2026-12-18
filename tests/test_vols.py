@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from skytrace import vols
+from emissair import vols
 
 
 @pytest.mark.parametrize(

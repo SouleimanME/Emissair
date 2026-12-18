@@ -16,7 +16,7 @@ export default function (component) {
   let dernier = null;
   const accorder = () => {
     const mode = lire();
-    document.documentElement.dataset.skytrace = mode;
+    document.documentElement.dataset.emissair = mode;
     if (mode !== data.serveur && mode !== dernier) {
       dernier = mode;
       setStateValue('theme', mode);

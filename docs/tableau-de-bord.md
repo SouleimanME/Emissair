@@ -26,7 +26,7 @@ le planning Dagster est à l'arrêt et la série temporelle ne se remplit plus.
 
 La carte a **deux sources** : *En direct* (le trafic mondial lu chez OpenSky au moment où
 l'on regarde, une seule lecture partagée par tous les visiteurs toutes les 90 s, sur un
-budget réservé à la moitié du quota du compte, `src/skytrace/live.py`) ou *Dernier relevé
+budget réservé à la moitié du quota du compte, `src/emissair/live.py`) ou *Dernier relevé
 stocké*. Si le direct est indisponible, elle retombe sur le relevé stocké et le dit. Les
 graphiques du reste de la page lisent toujours l'historique de l'entrepôt.
 
@@ -42,7 +42,7 @@ sur plusieurs étapes ; le recoupement les écarte tous.
 
 Le départ et la destination d'un vol ne sont pas dans le signal ADS-B : ils viennent de
 l'itinéraire publié pour l'indicatif (adsbdb), affiché seulement s'il passe par la
-position observée (`src/skytrace/routes.py`).
+position observée (`src/emissair/routes.py`).
 
 Sur la carte, chaque appareil est une silhouette orientée selon son cap réel.
 Le **fond de carte** n'est pas une carte routière : terres, lacs, frontières et
@@ -118,7 +118,7 @@ Elles sont assumées et documentées plutôt que masquées :
   gratuit n'en a pas la mémoire : c'est la collecte qui construit, et le site
   télécharge le résultat. Si le stockage ne répond pas, la page attend et
   réessaie. Un entrepôt neuf est bâti par tranches de volume borné
-  ([`tranches.py`](../src/skytrace/warehouse/tranches.py)) : mesuré sur 11,7
+  ([`tranches.py`](../src/emissair/warehouse/tranches.py)) : mesuré sur 11,7
   millions de lignes, 2,1 Go de pic contre 6,7 Go d'un seul bloc, pour un
   résultat identique ligne à ligne.
 

@@ -1,7 +1,7 @@
 """Réglages communs : secrets de l'hébergeur, configuration et journal.
 
 Importer ce module suffit : les secrets sont recopiés dans l'environnement
-AVANT que `skytrace.config` ne les lise."""
+AVANT que `emissair.config` ne les lise."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ import os
 
 import streamlit as st
 
-from skytrace.config import get_settings
-from skytrace.logging_conf import get_logger
+from emissair.config import get_settings
+from emissair.logging_conf import get_logger
 
 #: Ce que l'hébergeur peut fournir. Streamlit Community Cloud passe ses secrets
 #: par `st.secrets` (TOML), pas par l'environnement où la configuration les lit.
@@ -48,7 +48,7 @@ _recopier_les_secrets()
 
 SETTINGS = get_settings()
 
-logger = get_logger("skytrace.dashboard")
+logger = get_logger("emissair.dashboard")
 
 #: Cadence NOMINALE du collecteur déployé (cron GitHub Actions).
 #:

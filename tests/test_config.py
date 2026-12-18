@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from skytrace.config import (
+from emissair.config import (
     BOUNDING_BOXES,
     CREDITS_ANONYME,
     CREDITS_AUTHENTIFIE,

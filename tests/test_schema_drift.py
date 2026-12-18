@@ -28,7 +28,7 @@ import yaml
 from socle import reconstruction
 
 RACINE = Path(__file__).resolve().parents[1]
-MARTS = RACINE / "dbt" / "skytrace" / "models" / "marts"
+MARTS = RACINE / "dbt" / "emissair" / "models" / "marts"
 
 
 @pytest.fixture(scope="module")

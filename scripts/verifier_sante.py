@@ -68,7 +68,7 @@ def sonder(url: str) -> tuple[int, str]:
     """
     requete = urllib.request.Request(  # noqa: S310 - schema verifie par l'appelant
         urljoin(url, HEALTH_PATH),
-        headers={"User-Agent": "skytrace-verification-sante"},
+        headers={"User-Agent": "emissair-verification-sante"},
     )
 
     class SansRedirection(urllib.request.HTTPRedirectHandler):

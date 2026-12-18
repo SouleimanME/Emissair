@@ -10,7 +10,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import pytest
 
-from skytrace.agent import lecture
+from emissair.agent import lecture
 
 
 def courbe(n: int = 60) -> go.Figure:

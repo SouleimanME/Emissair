@@ -18,8 +18,8 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from skytrace.warehouse import tranches
-from skytrace.warehouse.tranches import Tranche, planifier
+from emissair.warehouse import tranches
+from emissair.warehouse.tranches import Tranche, planifier
 
 MO = 1_000_000
 
@@ -160,7 +160,7 @@ class TestAucuneLignePerdueNiDoublee:
 
 class TestVolumesDuLac:
     def test_les_volumes_sont_cumules_par_partition(self, tmp_path):
-        from skytrace.config import Settings
+        from emissair.config import Settings
 
         for jour, heure, octets in (
             ("2026-09-01", "03", 100),
@@ -179,14 +179,14 @@ class TestVolumesDuLac:
         assert volumes == {date(2026, 9, 1): 150, date(2026, 9, 2): 70}
 
     def test_un_lac_absent_est_vide_pas_une_erreur(self, tmp_path):
-        from skytrace.config import Settings
+        from emissair.config import Settings
 
         assert tranches.volumes_du_lac(Settings(data_dir=tmp_path)) == {}
 
 
 class TestFaitsAbsents:
     def test_un_entrepot_absent_doit_etre_construit(self, tmp_path):
-        from skytrace.config import Settings
+        from emissair.config import Settings
 
         assert tranches.faits_absents(
             Settings(data_dir=tmp_path, duckdb_path=tmp_path / "x.duckdb")
@@ -195,7 +195,7 @@ class TestFaitsAbsents:
     def test_un_entrepot_sans_la_table_de_faits_doit_etre_construit(self, tmp_path):
         import duckdb
 
-        from skytrace.config import Settings
+        from emissair.config import Settings
 
         chemin = tmp_path / "x.duckdb"
         with duckdb.connect(str(chemin)) as connexion:
@@ -206,7 +206,7 @@ class TestFaitsAbsents:
     def test_un_entrepot_avec_la_table_de_faits_n_est_pas_reconstruit(self, tmp_path):
         import duckdb
 
-        from skytrace.config import Settings
+        from emissair.config import Settings
 
         chemin = tmp_path / "x.duckdb"
         with duckdb.connect(str(chemin)) as connexion:
@@ -220,7 +220,7 @@ class TestFaitsAbsents:
         """Repondre vrai lancerait une seconde construction par-dessus la premiere."""
         import duckdb
 
-        from skytrace.config import Settings
+        from emissair.config import Settings
 
         chemin = tmp_path / "x.duckdb"
         ecrivain = duckdb.connect(str(chemin))  # verrou d'ecriture, garde ouvert
@@ -233,7 +233,7 @@ class TestFaitsAbsents:
 
 class TestPreRemplissage:
     def _reglages(self, tmp_path):
-        from skytrace.config import Settings
+        from emissair.config import Settings
 
         for jour in ("2026-09-01", "2026-09-02", "2026-09-03", "2026-09-04"):
             dossier = tmp_path / "raw" / "opensky_states" / f"ingest_date={jour}" / "ingest_hour=00"
@@ -289,7 +289,7 @@ class TestPreRemplissage:
             tranches.pre_remplir(self._reglages(tmp_path), executer=echoue, budget_octets=100)
 
     def test_un_lac_vide_ne_lance_rien(self, tmp_path):
-        from skytrace.config import Settings
+        from emissair.config import Settings
 
         appels = []
         n = tranches.pre_remplir(

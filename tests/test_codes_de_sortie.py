@@ -29,7 +29,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from skytrace.commandes import codes, pipeline
+from emissair.commandes import codes, pipeline
 
 COLLECT_YML = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "collect.yml"
 
@@ -55,10 +55,10 @@ def test_un_test_en_echec_est_reconnu_comme_verdict(tmp_path):
     _ecrire_compte_rendu(
         tmp_path,
         [
-            {"status": "pass", "unique_id": "test.skytrace.not_null_latitude.aaa"},
+            {"status": "pass", "unique_id": "test.emissair.not_null_latitude.aaa"},
             {
                 "status": "fail",
-                "unique_id": "test.skytrace.accepted_range_heading_deg__360__0.bbb",
+                "unique_id": "test.emissair.accepted_range_heading_deg__360__0.bbb",
             },
         ],
     )
@@ -77,7 +77,7 @@ def test_une_erreur_dexecution_nest_pas_un_verdict(tmp_path):
     """
     _ecrire_compte_rendu(
         tmp_path,
-        [{"status": "error", "unique_id": "model.skytrace.fct_aircraft_positions"}],
+        [{"status": "error", "unique_id": "model.emissair.fct_aircraft_positions"}],
     )
 
     assert pipeline._verdicts_de_qualite(_Reglages(tmp_path)) == []
@@ -111,16 +111,16 @@ def test_le_pipeline_annonce_un_verdict_par_son_code_de_sortie(tmp_path, monkeyp
     """
     reglages = _Reglages(tmp_path)
     _ecrire_compte_rendu(
-        tmp_path, [{"status": "fail", "unique_id": "test.skytrace.accepted_range_cap.ccc"}]
+        tmp_path, [{"status": "fail", "unique_id": "test.emissair.accepted_range_cap.ccc"}]
     )
 
     monkeypatch.setattr(pipeline, "get_settings", lambda: reglages)
     monkeypatch.setattr(pipeline, "cmd_ingest_states", lambda _a: 0)
     monkeypatch.setattr(pipeline, "_maybe_refresh_air_quality", lambda _s: None)
     monkeypatch.setattr(pipeline, "_maybe_refresh_fleet", lambda _s: None)
-    monkeypatch.setattr("skytrace.storage.object_age_seconds", lambda *_a, **_k: 0)
-    monkeypatch.setattr("skytrace.storage.prune_old_states", lambda *_a, **_k: None)
-    monkeypatch.setattr("skytrace.warehouse.tranches.faits_absents", lambda _s: False)
+    monkeypatch.setattr("emissair.storage.object_age_seconds", lambda *_a, **_k: 0)
+    monkeypatch.setattr("emissair.storage.prune_old_states", lambda *_a, **_k: None)
+    monkeypatch.setattr("emissair.warehouse.tranches.faits_absents", lambda _s: False)
 
     def dbt_en_echec(_args):
         """Un vrai build en echec ecrit son compte rendu AVANT de rendre la main.
@@ -130,7 +130,7 @@ def test_le_pipeline_annonce_un_verdict_par_son_code_de_sortie(tmp_path, monkeyp
         l'effacement ne detruit pas le diagnostic du build courant.
         """
         _ecrire_compte_rendu(
-            tmp_path, [{"status": "fail", "unique_id": "test.skytrace.accepted_range_cap.ccc"}]
+            tmp_path, [{"status": "fail", "unique_id": "test.emissair.accepted_range_cap.ccc"}]
         )
         return 1
 
@@ -148,9 +148,9 @@ def test_une_panne_passagere_garde_son_code(tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline, "cmd_ingest_states", lambda _a: 0)
     monkeypatch.setattr(pipeline, "_maybe_refresh_air_quality", lambda _s: None)
     monkeypatch.setattr(pipeline, "_maybe_refresh_fleet", lambda _s: None)
-    monkeypatch.setattr("skytrace.storage.object_age_seconds", lambda *_a, **_k: 0)
-    monkeypatch.setattr("skytrace.storage.prune_old_states", lambda *_a, **_k: None)
-    monkeypatch.setattr("skytrace.warehouse.tranches.faits_absents", lambda _s: False)
+    monkeypatch.setattr("emissair.storage.object_age_seconds", lambda *_a, **_k: 0)
+    monkeypatch.setattr("emissair.storage.prune_old_states", lambda *_a, **_k: None)
+    monkeypatch.setattr("emissair.warehouse.tranches.faits_absents", lambda _s: False)
     monkeypatch.setattr(pipeline, "cmd_dbt", lambda _a: 1)
 
     code = pipeline.cmd_pipeline(argparse.Namespace(with_reference=False))
@@ -165,11 +165,11 @@ def _pipeline_sans_reseau(monkeypatch, tmp_path, *, faits_absents=False):
     monkeypatch.setattr(pipeline, "cmd_ingest_states", lambda _a: appels.append("collecte") or 0)
     monkeypatch.setattr(pipeline, "_maybe_refresh_air_quality", lambda _s: None)
     monkeypatch.setattr(pipeline, "_maybe_refresh_fleet", lambda _s: None)
-    monkeypatch.setattr("skytrace.storage.object_age_seconds", lambda *_a, **_k: 0)
-    monkeypatch.setattr("skytrace.storage.prune_old_states", lambda *_a, **_k: None)
-    monkeypatch.setattr("skytrace.warehouse.tranches.faits_absents", lambda _s: faits_absents)
+    monkeypatch.setattr("emissair.storage.object_age_seconds", lambda *_a, **_k: 0)
+    monkeypatch.setattr("emissair.storage.prune_old_states", lambda *_a, **_k: None)
+    monkeypatch.setattr("emissair.warehouse.tranches.faits_absents", lambda _s: faits_absents)
     monkeypatch.setattr(
-        "skytrace.warehouse.tranches.pre_remplir", lambda _s: appels.append("tranches") or 3
+        "emissair.warehouse.tranches.pre_remplir", lambda _s: appels.append("tranches") or 3
     )
     monkeypatch.setattr(pipeline, "cmd_dbt", lambda _a: appels.append("build") or 0)
     return appels
@@ -178,7 +178,7 @@ def _pipeline_sans_reseau(monkeypatch, tmp_path, *, faits_absents=False):
 def test_un_reessai_ne_recollecte_pas_un_releve_deja_ecrit(tmp_path, monkeypatch):
     """Le releve ecrit par la tentative precedente suffit : pas de credits redepenses."""
     appels = _pipeline_sans_reseau(monkeypatch, tmp_path)
-    monkeypatch.setattr("skytrace.storage.newest_snapshot_age_seconds", lambda *_a, **_k: 120.0)
+    monkeypatch.setattr("emissair.storage.newest_snapshot_age_seconds", lambda *_a, **_k: 120.0)
 
     code = pipeline.cmd_pipeline(argparse.Namespace(with_reference=False, sauter_si_recent=15))
 
@@ -188,7 +188,7 @@ def test_un_reessai_ne_recollecte_pas_un_releve_deja_ecrit(tmp_path, monkeypatch
 
 def test_un_releve_ancien_declenche_la_collecte(tmp_path, monkeypatch):
     appels = _pipeline_sans_reseau(monkeypatch, tmp_path)
-    monkeypatch.setattr("skytrace.storage.newest_snapshot_age_seconds", lambda *_a, **_k: 3600.0)
+    monkeypatch.setattr("emissair.storage.newest_snapshot_age_seconds", lambda *_a, **_k: 3600.0)
 
     pipeline.cmd_pipeline(argparse.Namespace(with_reference=False, sauter_si_recent=15))
 
@@ -201,7 +201,7 @@ def test_un_lac_illisible_ne_bloque_pas_la_collecte(tmp_path, monkeypatch):
     def illisible(*_a, **_k):
         raise OSError("R2 injoignable")
 
-    monkeypatch.setattr("skytrace.storage.newest_snapshot_age_seconds", illisible)
+    monkeypatch.setattr("emissair.storage.newest_snapshot_age_seconds", illisible)
 
     pipeline.cmd_pipeline(argparse.Namespace(with_reference=False, sauter_si_recent=15))
 
@@ -224,7 +224,7 @@ def test_une_tranche_en_echec_laisse_le_reessai_possible(tmp_path, monkeypatch):
     def tranche_tuee(_s):
         raise subprocess.CalledProcessError(-9, ["dbt", "run"])
 
-    monkeypatch.setattr("skytrace.warehouse.tranches.pre_remplir", tranche_tuee)
+    monkeypatch.setattr("emissair.warehouse.tranches.pre_remplir", tranche_tuee)
 
     code = pipeline.cmd_pipeline(argparse.Namespace(with_reference=False))
 

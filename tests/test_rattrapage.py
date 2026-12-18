@@ -18,7 +18,7 @@ import time
 
 import pytest
 
-from skytrace.ingestion import states as mod
+from emissair.ingestion import states as mod
 
 
 @pytest.fixture

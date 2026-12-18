@@ -1,6 +1,6 @@
 """Ferme dans le referentiel LOCAL l'aeroport le plus frequente de l'entrepot.
 
-Sert a la CI : apres ce script, `skytrace dbt build` doit passer. OurAirports
+Sert a la CI : apres ce script, `emissair dbt build` doit passer. OurAirports
 ferme des terrains de temps en temps, et le 12 decembre 2026 la fermeture de
 l'un d'eux arretait toute la collecte (voir dim_airport).
 """
@@ -14,7 +14,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
-from skytrace.config import get_settings
+from emissair.config import get_settings
 
 
 def main() -> int:

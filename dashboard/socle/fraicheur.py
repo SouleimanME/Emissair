@@ -4,15 +4,15 @@ POURQUOI. Sur Streamlit Community Cloud, une poussée sur `main` met à jour
 les fichiers SANS redémarrer le processus. Streamlit recharge les modules
 voisins du script (`dashboard/`), pas ceux de `src/`. Après la poussée du
 7 décembre 2026, `copilote.py` (neuf) demandait `DailySpend` à un
-`skytrace.agent.quota` resté en mémoire dans sa version d'avant : la page
+`emissair.agent.quota` resté en mémoire dans sa version d'avant : la page
 Copilote tombait sur une ImportError jusqu'au redémarrage manuel de l'app.
 
 COMMENT. Une empreinte du code (date de modification la plus récente des
 sources) est posée sur le paquet à l'import. À chaque exécution du script, si
-l'empreinte du disque diffère, `skytrace` et tous les modules du tableau de
+l'empreinte du disque diffère, `emissair` et tous les modules du tableau de
 bord sont retirés de `sys.modules` : le prochain import relit le dépôt. Les
 deux ensemble, parce qu'un module du tableau de bord resté en place garderait
-des références vers l'ancien `skytrace`. Coût : une centaine de `stat`.
+des références vers l'ancien `emissair`. Coût : une centaine de `stat`.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ import sys
 import threading
 from pathlib import Path
 
-PAQUET = "skytrace"
+PAQUET = "emissair"
 ATTRIBUT = "__empreinte_du_depot__"
 #: Le Python, et ce que `dashboard/client` sert au navigateur.
 SOURCES = {".py", ".js", ".css", ".html", ".svg"}
@@ -51,7 +51,7 @@ def _du_dossier(module, dossier: Path) -> bool:
 def rafraichir(paquet: Path, tableau: Path) -> bool:
     """Décharge le code si le dépôt a changé depuis son import. Rend True si oui.
 
-    `paquet` : le dossier de `skytrace`. `tableau` : celui du tableau de bord.
+    `paquet` : le dossier de `emissair`. `tableau` : celui du tableau de bord.
     """
     actuelle = empreinte(paquet, tableau)
     with _VERROU:

@@ -1,7 +1,7 @@
 <script>
 (() => {
-  if (window.__skytraceMolette) return;
-  window.__skytraceMolette = true;
+  if (window.__emissairMolette) return;
+  window.__emissairMolette = true;
   window.addEventListener("wheel", (e) => {
     if (e.ctrlKey || e.metaKey) return;
     const carte = e.target.closest && e.target.closest('[data-testid="stDeckGlJsonChart"]');

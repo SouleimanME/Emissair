@@ -6,7 +6,7 @@
 # Sans `DAGSTER_HOME` pointant vers un repertoire persistant, Dagster cree
 # un dossier temporaire supprime a l'arret : l'historique des
 # materialisations, l'etat des plannings (actif / inactif) et les journaux
-# de run disparaissent a chaque redemarrage. La commande `skytrace dagster`
+# de run disparaissent a chaque redemarrage. La commande `emissair dagster`
 # positionne la variable automatiquement.
 #
 # Le nom du fichier doit etre `dagster.yaml` : Dagster ignore silencieusement

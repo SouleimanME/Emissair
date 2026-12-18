@@ -8,7 +8,7 @@ import httpx
 import pandas as pd
 import pytest
 
-from skytrace import routes, traces
+from emissair import routes, traces
 from vues import parcours
 
 T0 = 1_797_000_000.0  # 10 déc. 2026, 18 h 40 UTC

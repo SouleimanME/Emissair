@@ -77,7 +77,7 @@ export default {
       return reponse(
         {
           etat: "JAMAIS_PUBLIE",
-          detail: "Aucun document de sante dans le lac. Lancer `skytrace publier-sante`.",
+          detail: "Aucun document de sante dans le lac. Lancer `emissair publier-sante`.",
         },
         503,
       );

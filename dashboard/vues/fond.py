@@ -11,7 +11,7 @@ from pydeck.bindings.json_tools import default_serialize
 from pydeck.types import String as PdkString
 
 import client
-from skytrace import routes
+from emissair import routes
 from socle.theme import jetons, rgb
 
 #: Taille des silhouettes d'avion, en pixels (constante quel que soit le

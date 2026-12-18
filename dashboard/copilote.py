@@ -1,7 +1,7 @@
 """Pages IA du tableau de bord : copilote, briefing horaire, architecture.
 
 Ce module ne contient que de l'AFFICHAGE. Toute la logique - bac a sable
-SQL, outils, boucle agent, quotas, evaluation - vit dans `skytrace.agent`,
+SQL, outils, boucle agent, quotas, evaluation - vit dans `emissair.agent`,
 testee sans Streamlit. Le theme (jetons de couleur, mise en forme Plotly) est
 recu du tableau de bord plutot que redefini : une seule source de verite pour
 l'apparence.
@@ -23,7 +23,7 @@ import streamlit as st
 
 import client
 import garde_fous
-from skytrace.agent.loop import (
+from emissair.agent.loop import (
     CopilotAgent,
     Failed,
     Finished,
@@ -32,8 +32,8 @@ from skytrace.agent.loop import (
     ToolCall,
     ToolResult,
 )
-from skytrace.agent.quota import QUESTION_MAX_USD
-from skytrace.agent.tools import Artifact, Toolbox
+from emissair.agent.quota import QUESTION_MAX_USD
+from emissair.agent.tools import Artifact, Toolbox
 from socle.chargement import attente
 from socle.reglages import logger
 
@@ -471,7 +471,7 @@ def page_copilot(
             Aucune clé d'API Anthropic n'y est configurée. Le reste du tableau de bord
             fonctionne normalement. Pour l'activer, ajoutez <code>ANTHROPIC_API_KEY</code>
             aux secrets de l'application, ou lancez en local
-            <code>skytrace ask "votre question"</code>.</div>
+            <code>emissair ask "votre question"</code>.</div>
             """,
             unsafe_allow_html=True,
         )
@@ -545,8 +545,8 @@ def cached_briefing(snapshot_key: str, database: str) -> dict[str, Any]:
     Une exception n'est PAS mise en cache par Streamlit : un echec passager
     sera retente au rendu suivant au lieu d'etre fige pour une heure.
     """
-    from skytrace.agent.briefing import collect_facts, write_briefing
-    from skytrace.agent.sql import Sandbox
+    from emissair.agent.briefing import collect_facts, write_briefing
+    from emissair.agent.sql import Sandbox
 
     _ = snapshot_key
     briefing = write_briefing(collect_facts(Sandbox(Path(database))), client=anthropic_client())
@@ -617,7 +617,7 @@ def render_lecture(figure: Any, cle: str, titre: str) -> None:
     """Le bouton sous un graphique, puis les trois lignes de lecture une fois demandées."""
     if not agent_available() or os.environ.get("SKYTRACE_LECTURE", "1") == "0":
         return
-    from skytrace.agent.lecture import donnees_de_la_figure, empreinte, expliquer
+    from emissair.agent.lecture import donnees_de_la_figure, empreinte, expliquer
 
     donnees = donnees_de_la_figure(figure, titre)
     if not donnees["series"]:

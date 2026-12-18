@@ -9,7 +9,7 @@ import pandas as pd
 import streamlit as st
 
 import client
-from skytrace.config import PROJECT_ROOT
+from emissair.config import PROJECT_ROOT
 
 
 def _latest_eval() -> dict[str, Any] | None:
@@ -75,9 +75,9 @@ def page_architecture() -> None:
             """,
             unsafe_allow_html=True,
         )
-        st.code("claude mcp add skytrace -- skytrace mcp", language="bash", wrap_lines=True)
+        st.code("claude mcp add emissair -- emissair mcp", language="bash", wrap_lines=True)
         st.code(
-            'skytrace ask "Quelle compagnie domine le ciel européen ce soir ?" -v',
+            'emissair ask "Quelle compagnie domine le ciel européen ce soir ?" -v',
             language="bash",
             wrap_lines=True,
         )
@@ -113,11 +113,11 @@ def _render_evaluation() -> None:
         st.caption(
             "Chaque question du jeu `evals/cas.yaml` est posée à l'agent, puis confrontée à "
             "une requête SQL de référence exécutée sur le même entrepôt : notation "
-            "déterministe, sans modèle juge. Lancer `skytrace agent-eval` publie ici le "
+            "déterministe, sans modèle juge. Lancer `emissair agent-eval` publie ici le "
             "dernier rapport."
         )
         try:
-            from skytrace.agent.evals import load_cases
+            from emissair.agent.evals import load_cases
 
             cas = load_cases(PROJECT_ROOT / "evals" / "cas.yaml")
             st.dataframe(

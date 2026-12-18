@@ -56,5 +56,5 @@ transfère, pas la syntaxe.
 - Un `docker-compose.yml` est tout de même fourni pour la reproductibilité.
 - Si le projet devait être repris par une équipe déjà outillée Airflow, la
   couche `orchestration/` serait à réécrire - mais elle seule : la
-  bibliothèque `skytrace` et le projet dbt sont indépendants de
+  bibliothèque `emissair` et le projet dbt sont indépendants de
   l'orchestrateur.

@@ -69,5 +69,5 @@ def test_le_navigateur_remplace_l_adresse_sans_l_empiler():
 
 
 def test_le_globe_annonce_et_relit_l_avion_et_la_recherche():
-    assert "skytrace:lien" in ciel.JS and "skytrace:lien" in hall.NAVIGATION_JS
+    assert "emissair:lien" in ciel.JS and "emissair:lien" in hall.NAVIGATION_JS
     assert "ids.includes(lien.avion)" in ciel.JS

@@ -79,7 +79,7 @@ def _requete(url: str, jeton: str, *, donnees: bytes | None = None) -> tuple[int
             "Accept": "application/vnd.github+json",
             "Authorization": f"Bearer {jeton}",
             "X-GitHub-Api-Version": API_VERSION,
-            "User-Agent": "skytrace-declencheur",
+            "User-Agent": "emissair-declencheur",
         },
         method="POST" if donnees is not None else "GET",
     )

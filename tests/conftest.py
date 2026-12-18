@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from skytrace.config import Settings, get_settings
+from emissair.config import Settings, get_settings
 
 # Des l'import, pas seulement pendant les tests : `socle.reglages` lit la
 # configuration quand un test importe un module du tableau de bord, donc des

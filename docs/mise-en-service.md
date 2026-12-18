@@ -57,7 +57,7 @@ Actions* :
 Verification, sans jamais afficher les valeurs :
 
 ```bash
-.venv\Scripts\skytrace.exe info
+.venv\Scripts\emissair.exe info
 ```
 
 Le budget doit passer de 400 a 4 000.
@@ -67,7 +67,7 @@ manquee de moins d'une heure, rejouee a l'instant manque. C'est modeste. La
 commande le dit elle-meme plutot que de laisser croire le contraire :
 
 ```bash
-.venv\Scripts\skytrace.exe backfill
+.venv\Scripts\emissair.exe backfill
 ```
 
 ---

@@ -54,8 +54,8 @@ jobs:
         if: steps.resolution.outputs.change == 'true'
         run: |
           python scripts/generate_demo_data.py --hours 12 --per-hour 4 --aircraft 200
-          skytrace dbt build
-          skytrace dbt build
+          emissair dbt build
+          emissair dbt build
           dagster definitions validate -m orchestration.definitions
 
       - uses: actions/upload-artifact@v7

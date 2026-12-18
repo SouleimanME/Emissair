@@ -6,7 +6,7 @@ import httpx
 import pytest
 import respx
 
-from skytrace.opensky.auth import TOKEN_URL, AuthenticationError, OpenSkyAuth
+from emissair.opensky.auth import TOKEN_URL, AuthenticationError, OpenSkyAuth
 
 
 @pytest.fixture

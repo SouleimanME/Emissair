@@ -80,18 +80,18 @@ jobs:
           extras: transform,agent,ml
 
       - name: Verification de l'acces R2
-        run: skytrace storage-check
+        run: emissair storage-check
 
       - name: Restauration de l'entrepot
         # Conserve d'une execution a l'autre : dbt ne traite que le nouveau releve.
         # La cle contient l'empreinte des modeles : un modele modifie repart d'un
-        # entrepot neuf, construit par tranches (src/skytrace/warehouse/tranches.py).
+        # entrepot neuf, construit par tranches (src/emissair/warehouse/tranches.py).
         uses: actions/cache/restore@v6
         with:
           path: data/warehouse
-          key: entrepot-${{ hashFiles('dbt/skytrace/models/**', 'dbt/skytrace/macros/**', 'dbt/skytrace/dbt_project.yml') }}-${{ github.run_id }}
+          key: entrepot-${{ hashFiles('dbt/emissair/models/**', 'dbt/emissair/macros/**', 'dbt/emissair/dbt_project.yml') }}-${{ github.run_id }}
           restore-keys: |
-            entrepot-${{ hashFiles('dbt/skytrace/models/**', 'dbt/skytrace/macros/**', 'dbt/skytrace/dbt_project.yml') }}-
+            entrepot-${{ hashFiles('dbt/emissair/models/**', 'dbt/emissair/macros/**', 'dbt/emissair/dbt_project.yml') }}-
 
       - name: Collecte et transformation
         # Ingestion d'un releve, referentiels manquants, `dbt build`. Un test dur
@@ -99,8 +99,8 @@ jobs:
         #
         # Trois tentatives, parce qu'OpenSky et R2 ont des pannes de quelques
         # secondes et que rejouer ne duplique rien (`delete+insert`). Mais on ne
-        # retente que ce qui peut reussir : `skytrace pipeline` le dit par son code
-        # de sortie (src/skytrace/commandes/codes.py).
+        # retente que ce qui peut reussir : `emissair pipeline` le dit par son code
+        # de sortie (src/emissair/commandes/codes.py).
         run: |
           for tentative in 1 2 3; do
             echo "::group::Tentative $tentative/3"
@@ -112,7 +112,7 @@ jobs:
             # `--sauter-si-recent 15` : une tentative qui a echoue APRES avoir
             # collecte a deja ecrit son releve. Le reessai ne refait que la
             # transformation, sans redepenser de credits ni doubler le releve.
-            skytrace pipeline --sauter-si-recent 15
+            emissair pipeline --sauter-si-recent 15
             code=$?
             set -e
             echo "::endgroup::"
@@ -142,30 +142,30 @@ jobs:
 
       - name: Journal du ciel
         # Une edition par journee UTC refermee, chaque chiffre verifie avant
-        # parution (src/skytrace/agent/journal.py), environ 0,2 centime. `--rattraper 7`
+        # parution (src/emissair/agent/journal.py), environ 0,2 centime. `--rattraper 7`
         # complete la semaine. Avant la publication, pour que l'edition y figure ;
         # jamais bloquante, et sans effet si la cle manque.
         continue-on-error: true
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: skytrace journal --rattraper 7
+        run: emissair journal --rattraper 7
 
       - name: Prevision du trafic
         # Les 24 prochaines heures, par le modele qui gagne le backtest sur
-        # les quatre dernieres semaines (voir src/skytrace/prevision.py).
+        # les quatre dernieres semaines (voir src/emissair/prevision.py).
         # Quelques secondes de calcul, aucun service exterieur. Jamais
         # bloquante : sans elle, la demo garde la prevision precedente et
         # en affiche la date.
         continue-on-error: true
-        run: skytrace prevoir
+        run: emissair prevoir
 
       - name: Publication de l'entrepot de service
         # CE QUE LA DEMO PUBLIQUE LIT. Le conteneur gratuit de Streamlit ne
         # reconstruit plus rien : il telecharge cet entrepot compact (toutes
         # les tables agregees, et les positions detaillees des 7 derniers
         # jours), verifie son empreinte et le met en place d'un coup. Voir
-        # src/skytrace/warehouse/service.py.
-        run: skytrace publier-entrepot
+        # src/emissair/warehouse/service.py.
+        run: emissair publier-entrepot
 
       - name: Sauvegarde de l'entrepot
         # Seulement apres un build reussi : un entrepot a moitie construit
@@ -173,14 +173,14 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: data/warehouse
-          key: entrepot-${{ hashFiles('dbt/skytrace/models/**', 'dbt/skytrace/macros/**', 'dbt/skytrace/dbt_project.yml') }}-${{ github.run_id }}
+          key: entrepot-${{ hashFiles('dbt/emissair/models/**', 'dbt/emissair/macros/**', 'dbt/emissair/dbt_project.yml') }}-${{ github.run_id }}
 
       - name: Publication de l'etat du pipeline
         # Document JSON a la racine du lac, lisible sans identifiants si le
         # bucket expose une adresse publique. Publie APRES la collecte, et
         # seulement si elle a reussi : un etat publie apres un echec
         # annoncerait une fraicheur qui n'existe pas.
-        run: skytrace publier-sante
+        run: emissair publier-sante
 
       - name: Battement vers le moniteur externe
         # Le seul signal qui detecte l'arret des crons : le pipeline ANNONCE qu'il

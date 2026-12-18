@@ -15,8 +15,8 @@ import duckdb
 import pandas as pd
 import pytest
 
-from skytrace.agent import sql
-from skytrace.agent.sql import QueryFailedError, Sandbox, UnsafeQueryError, frame_to_text, validate
+from emissair.agent import sql
+from emissair.agent.sql import QueryFailedError, Sandbox, UnsafeQueryError, frame_to_text, validate
 
 ECRITURES = [
     "drop table marts.dim_airport",

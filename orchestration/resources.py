@@ -16,13 +16,13 @@ from pathlib import Path
 from dagster import ConfigurableResource
 from dagster_dbt import DbtCliResource, DbtProject
 
-from skytrace.config import PROJECT_ROOT, Settings, get_settings
-from skytrace.ingestion import IngestedReference, IngestedSnapshot, ingest_airports, ingest_states
+from emissair.config import PROJECT_ROOT, Settings, get_settings
+from emissair.ingestion import IngestedReference, IngestedSnapshot, ingest_airports, ingest_states
 
 # ---------------------------------------------------------------------------
 # Projet dbt
 # ---------------------------------------------------------------------------
-DBT_PROJECT_DIR = PROJECT_ROOT / "dbt" / "skytrace"
+DBT_PROJECT_DIR = PROJECT_ROOT / "dbt" / "emissair"
 
 # dbt est un sous-process : il ne voit ni la configuration Python ni le
 # fichier `.env`. Les chemins doivent donc etre pousses dans l'environnement

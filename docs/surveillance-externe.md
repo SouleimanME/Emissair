@@ -183,7 +183,7 @@ utilisable sans compte chez un tiers.
 ## Le document de sante publie sur le lac
 
 ```bash
-skytrace publier-sante
+emissair publier-sante
 ```
 
 Ecrit `sante.json` a la racine du bucket, en JSON, apres chaque collecte :
@@ -365,7 +365,7 @@ s'il fuitait reste borne a ce perimetre.
 
 Notez sa date d'expiration dans un agenda : c'est l'echeance a ne pas
 manquer. Le jour ou il cesse de servir, la veille le remarque
-(`skytrace declencheur`, rouge apres six heures sans collecte lancee de
+(`emissair declencheur`, rouge apres six heures sans collecte lancee de
 l'exterieur) et GitHub previent par courriel.
 
 ## 2. Le verifier avant de le confier a un tiers

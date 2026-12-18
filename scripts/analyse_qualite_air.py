@@ -19,7 +19,7 @@ La demarche, en trois niveaux de rigueur croissante :
 
 Chaque niveau controle est accompagne de son intervalle (bootstrap sur les
 aeroports) et de sa p-valeur (inversion de signe par aeroport) : voir
-`skytrace.stats`.
+`emissair.stats`.
 
 Sorties : un rapport Markdown et une figure PNG dans docs/.
 
@@ -39,9 +39,9 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from skytrace.config import get_settings
-from skytrace.stats import estimate
-from skytrace.warehouse import connect
+from emissair.config import get_settings
+from emissair.stats import estimate
+from emissair.warehouse import connect
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
 REPORT = DOCS / "analyse_trafic_qualite_air.md"
@@ -320,7 +320,7 @@ def write_report(panel: pd.DataFrame, results: dict, per_ap: pd.DataFrame) -> No
 def main() -> int:
     settings = get_settings()
     if not settings.resolved_duckdb_path.exists():
-        print("Entrepot introuvable. Lancer d'abord : skytrace pipeline")
+        print("Entrepot introuvable. Lancer d'abord : emissair pipeline")
         return 1
 
     panel = load_panel()

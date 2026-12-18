@@ -6,9 +6,9 @@ import re
 
 import pytest
 
-from skytrace.agent.documentation import DEPOT, lire
-from skytrace.agent.tools import Toolbox
-from skytrace.config import PROJECT_ROOT
+from emissair.agent.documentation import DEPOT, lire
+from emissair.agent.tools import Toolbox
+from emissair.config import PROJECT_ROOT
 
 SECTIONS = lire(PROJECT_ROOT)
 

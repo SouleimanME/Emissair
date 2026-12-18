@@ -162,7 +162,7 @@ def render_pipeline_health() -> None:
     """Le pipeline juge sur pieces : chaque passage, ses tests, ses credits, son cout.
 
     Lit `pipeline.passages`, ecrite par la collecte elle-meme a chaque
-    execution (voir src/skytrace/passages.py), et `journal.editions` pour le
+    execution (voir src/emissair/passages.py), et `journal.editions` pour le
     cout du modele. Les echecs y figurent au meme titre que les reussites :
     une page de sante qui ne montrerait que le vert ne prouverait rien.
     """

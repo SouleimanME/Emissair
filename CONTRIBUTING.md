@@ -24,14 +24,14 @@ Un message de commit commence par `feat`, `fix`, `docs`, `test`, `refactor`,
 | Lire une table | `load()` de [`socle/entrepot.py`](dashboard/socle/entrepot.py), avec des paramètres `?` |
 | Changer une couleur, une taille | les jetons en tête de [`theme.css`](dashboard/client/theme.css) |
 | Montrer une attente | `attente()` de [`socle/chargement.py`](dashboard/socle/chargement.py) |
-| Ajouter une commande `skytrace` | un module de `src/skytrace/commandes/` et sa fonction `declarer` |
+| Ajouter une commande `emissair` | un module de `src/emissair/commandes/` et sa fonction `declarer` |
 | Ajouter une métrique | un modèle dbt, jamais un calcul dans une vue |
 
 ## Ce que la CI refuse
 
 - Une fonction de plus de 50 instructions, ou de complexité supérieure à 12 (ruff).
 - Un module de plus de 800 lignes, ou sans docstring.
-- Le socle du tableau de bord qui dépend d'une vue, le paquet `skytrace` qui
+- Le socle du tableau de bord qui dépend d'une vue, le paquet `emissair` qui
   dépend du tableau de bord, un cycle d'imports.
 - Une connexion DuckDB ouverte depuis une vue.
 - Un script client mal formé, ou qui insère du HTML à partir d'une donnée.

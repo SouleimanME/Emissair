@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from skytrace.stats import _demean, _p_inversions, estimate, within_correlation
+from emissair.stats import _demean, _p_inversions, estimate, within_correlation
 
 RAPIDE = {"iterations": 300}
 

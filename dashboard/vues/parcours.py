@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 import pandas as pd
 import streamlit as st
 
-from skytrace import habitudes, routes, traces
+from emissair import habitudes, routes, traces
 from socle.entrepot import load
 
 

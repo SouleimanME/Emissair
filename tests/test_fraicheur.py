@@ -1,4 +1,4 @@
-"""Le tableau de bord relit `skytrace` quand le dépôt a changé sous un processus vivant."""
+"""Le tableau de bord relit `emissair` quand le dépôt a changé sous un processus vivant."""
 
 from __future__ import annotations
 
@@ -12,18 +12,18 @@ from socle import fraicheur
 
 @pytest.fixture
 def faux_paquet(tmp_path, monkeypatch):
-    """Un paquet `skytrace` jetable, à la place du vrai le temps du test."""
-    racine = tmp_path / "skytrace"
+    """Un paquet `emissair` jetable, à la place du vrai le temps du test."""
+    racine = tmp_path / "emissair"
     (racine / "agent").mkdir(parents=True)
     (racine / "__init__.py").write_text("", encoding="utf-8")
     (racine / "agent" / "__init__.py").write_text("", encoding="utf-8")
     (racine / "agent" / "quota.py").write_text("VERSION = 1\n", encoding="utf-8")
-    sauves = {n: m for n, m in sys.modules.items() if n.split(".")[0] in ("skytrace", "voisin")}
+    sauves = {n: m for n, m in sys.modules.items() if n.split(".")[0] in ("emissair", "voisin")}
     for nom in sauves:
         del sys.modules[nom]
     monkeypatch.syspath_prepend(str(tmp_path))
     yield racine
-    for nom in [n for n in sys.modules if n.split(".")[0] in ("skytrace", "voisin")]:
+    for nom in [n for n in sys.modules if n.split(".")[0] in ("emissair", "voisin")]:
         del sys.modules[nom]
     sys.modules.update(sauves)
 
@@ -42,13 +42,13 @@ def tableau(tmp_path):
 
 def test_code_modifie_relu_au_passage_suivant(faux_paquet, tableau):
     assert fraicheur.rafraichir(faux_paquet, tableau) is False
-    from skytrace.agent import quota
+    from emissair.agent import quota
 
     assert quota.VERSION == 1
     import voisin  # noqa: F401
 
     assert fraicheur.rafraichir(faux_paquet, tableau) is False, "rien n'a changé"
-    assert "skytrace.agent.quota" in sys.modules
+    assert "emissair.agent.quota" in sys.modules
 
     fichier = faux_paquet / "agent" / "quota.py"
     fichier.write_text("VERSION = 2\nclass DailySpend: ...\n", encoding="utf-8")
@@ -57,14 +57,14 @@ def test_code_modifie_relu_au_passage_suivant(faux_paquet, tableau):
 
     assert fraicheur.rafraichir(faux_paquet, tableau) is True
     assert "voisin" not in sys.modules
-    from skytrace.agent.quota import VERSION, DailySpend  # noqa: F401
+    from emissair.agent.quota import VERSION, DailySpend  # noqa: F401
 
     assert VERSION == 2
 
 
 def test_paquet_charge_sans_empreinte_est_relu(faux_paquet, tableau):
     """Le processus en ligne au moment du déploiement : chargé avant le contrôle."""
-    import skytrace  # noqa: F401
+    import emissair  # noqa: F401
 
     assert fraicheur.rafraichir(faux_paquet, tableau) is True
 

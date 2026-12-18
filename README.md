@@ -85,12 +85,12 @@ flowchart LR
 
 | Sujet | Fichier |
 |---|---|
-| Modèles dbt et leurs tests | [`dbt/skytrace/models/`](dbt/skytrace/models) |
-| Reconstruire des vols à partir de relevés | [`fct_flights.sql`](dbt/skytrace/models/marts/fct_flights.sql) |
-| Bac à sable SQL du copilote | [`agent/sql.py`](src/skytrace/agent/sql.py), [`agent/isole.py`](src/skytrace/agent/isole.py) |
-| Vérifier chaque chiffre écrit par l'IA | [`agent/journal.py`](src/skytrace/agent/journal.py) |
-| Construire la table de faits à mémoire bornée | [`warehouse/tranches.py`](src/skytrace/warehouse/tranches.py) |
-| Publier sans jamais servir un fichier à moitié écrit | [`warehouse/service.py`](src/skytrace/warehouse/service.py) |
+| Modèles dbt et leurs tests | [`dbt/emissair/models/`](dbt/emissair/models) |
+| Reconstruire des vols à partir de relevés | [`fct_flights.sql`](dbt/emissair/models/marts/fct_flights.sql) |
+| Bac à sable SQL du copilote | [`agent/sql.py`](src/emissair/agent/sql.py), [`agent/isole.py`](src/emissair/agent/isole.py) |
+| Vérifier chaque chiffre écrit par l'IA | [`agent/journal.py`](src/emissair/agent/journal.py) |
+| Construire la table de faits à mémoire bornée | [`warehouse/tranches.py`](src/emissair/warehouse/tranches.py) |
+| Publier sans jamais servir un fichier à moitié écrit | [`warehouse/service.py`](src/emissair/warehouse/service.py) |
 
 Pour modifier le projet, [CONTRIBUTING](CONTRIBUTING.md) dit où va quoi et ce que la CI refuse.
 
@@ -100,8 +100,8 @@ Sans compte ni configuration, sur Python 3.11 ou plus :
 
 ```bash
 pip install -e ".[transform,orchestration,dashboard,dev]"
-skytrace pipeline      # un relevé, puis dbt build
-skytrace dashboard
+emissair pipeline      # un relevé, puis dbt build
+emissair dashboard
 ```
 
 Le [guide de lancement](docs/guide-lancement.md) détaille l'installation, les

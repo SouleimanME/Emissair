@@ -16,8 +16,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from skytrace import declencheur
-from skytrace.cli import main
+from emissair import declencheur
+from emissair.cli import main
 
 MAINTENANT = dt.datetime(2026, 12, 18, 12, 0, tzinfo=dt.UTC)
 

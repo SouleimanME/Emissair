@@ -5,7 +5,7 @@ from __future__ import annotations
 import plotly.express as px
 import streamlit as st
 
-from skytrace.stats import estimate
+from emissair.stats import estimate
 from socle.entrepot import load, par_version
 from socle.graphes import graphique, style_fig
 from socle.texte import virgule

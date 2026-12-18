@@ -1,7 +1,7 @@
 """Ce qui borne l'usage public de Claude : questions, dépense, visiteurs.
 
 La clé d'API est celle du propriétaire du dépôt, et la page est ouverte à
-tous. Les compteurs sont dans `skytrace.agent.quota` ; ici, on les partage
+tous. Les compteurs sont dans `emissair.agent.quota` ; ici, on les partage
 entre les sessions et on décide si une question peut partir.
 """
 
@@ -16,7 +16,7 @@ from typing import Any
 
 import streamlit as st
 
-from skytrace.agent.quota import (
+from emissair.agent.quota import (
     DEFAULT_DAILY_BUDGET_USD,
     DEFAULT_DAILY_LIMIT,
     DEFAULT_SESSION_LIMIT,

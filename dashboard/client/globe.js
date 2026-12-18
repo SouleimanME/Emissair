@@ -1768,9 +1768,9 @@ export default function (component) {
 
   // L'adresse de la page dit ce que le globe montre (voir liens.py).
   const annoncer = () => {
-    window.skytraceLien = Object.assign(window.skytraceLien || {},
+    window.emissairLien = Object.assign(window.emissairLien || {},
       { avion: memoire.suivi || '', cherche: memoire.recherche || '' });
-    document.dispatchEvent(new CustomEvent('skytrace:lien'));
+    document.dispatchEvent(new CustomEvent('emissair:lien'));
   };
   const copierLien = async (e) => {
     const b = e.currentTarget;
@@ -1968,14 +1968,14 @@ export default function (component) {
   ecouteursRecherche.forEach(([el, type, f]) => el.addEventListener(type, f));
   // Une recherche lancee depuis la palette (Ctrl K) : voir hall.py.
   const rechercheDemandee = () => {
-    const texte = window.skytraceRecherche;
+    const texte = window.emissairRecherche;
     if (typeof texte !== 'string') return;
-    window.skytraceRecherche = null;
+    window.emissairRecherche = null;
     if (mode === 'temps') basculerTemps();
     interrompre();
     rechercher(texte);
   };
-  document.addEventListener('skytrace:recherche', rechercheDemandee);
+  document.addEventListener('emissair:recherche', rechercheDemandee);
 
   const majCockpit = () => {
     const possible = choisi >= 0 && mode !== 'temps' && data.alt[choisi] >= 0;
@@ -2387,7 +2387,7 @@ export default function (component) {
     boutonCockpit.removeEventListener('click', clicCockpit);
     bandeau.querySelector('.c-effacer').removeEventListener('click', effacerSurligne);
     ecouteursRecherche.forEach(([el, type, f]) => el.removeEventListener(type, f));
-    document.removeEventListener('skytrace:recherche', rechercheDemandee);
+    document.removeEventListener('emissair:recherche', rechercheDemandee);
     memoire.regard = regard;
   };
   instances.set(parentElement, nettoyer);

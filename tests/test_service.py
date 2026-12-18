@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 import duckdb
 import pytest
 
-from skytrace.warehouse import service
+from emissair.warehouse import service
 
 
 @pytest.fixture
@@ -155,7 +155,7 @@ def test_les_editions_du_journal_sont_copiees(entrepot, tmp_path):
 
 
 def test_une_archive_illisible_ne_bloque_pas_la_publication(settings, entrepot, monkeypatch):
-    from skytrace.agent import journal
+    from emissair.agent import journal
 
     def panne(_):
         raise OSError("bucket injoignable")
@@ -265,7 +265,7 @@ def test_une_panne_de_r2_n_est_pas_une_absence(settings, tmp_path, monkeypatch):
         def open_input_stream(self, _chemin):
             raise OSError("R2 injoignable")
 
-    monkeypatch.setattr("skytrace.storage.stockage", lambda _settings: (Panne(), "racine"))
+    monkeypatch.setattr("emissair.storage.stockage", lambda _settings: (Panne(), "racine"))
     with pytest.raises(OSError, match="injoignable"):
         service.telecharger(settings, tmp_path / "x.duckdb")
 

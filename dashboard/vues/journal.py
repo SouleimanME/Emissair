@@ -8,7 +8,7 @@ import duckdb
 import pandas as pd
 import streamlit as st
 
-from skytrace import edition
+from emissair import edition
 from socle.entrepot import load
 
 #: Editions proposees dans le selecteur : deux mois d'archive.

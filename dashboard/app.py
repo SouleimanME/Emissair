@@ -16,7 +16,7 @@ Streamlit rejoue ce fichier à chaque interaction, mais garde les modules
 importés : rien de propre à un visiteur ne doit vivre dans une constante de
 module (voir `socle.theme`).
 
-Lancement : `skytrace dashboard` (ou `streamlit run dashboard/app.py`).
+Lancement : `emissair dashboard` (ou `streamlit run dashboard/app.py`).
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ if str(DEPOT / "src") not in sys.path:
 # redémarrer le processus, et du code neuf appellerait un module périmé.
 from socle import fraicheur  # noqa: E402
 
-fraicheur.rafraichir(DEPOT / "src" / "skytrace", DEPOT / "dashboard")
+fraicheur.rafraichir(DEPOT / "src" / "emissair", DEPOT / "dashboard")
 
 from socle import entrepot, theme  # noqa: E402
 

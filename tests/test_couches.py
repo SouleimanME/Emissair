@@ -245,7 +245,7 @@ def _page_reponse() -> None:
     import streamlit as st
 
     import copilote
-    from skytrace.agent.tools import Artifact
+    from emissair.agent.tools import Artifact
 
     table = pd.DataFrame({"aircraft_icao24": ["3c6444", "<script>", "4ca7b5"]})
     tour = {

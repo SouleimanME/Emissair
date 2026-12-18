@@ -16,9 +16,9 @@ import pyarrow as pa
 import pytest
 import yaml
 
-from skytrace import storage
-from skytrace.commandes import pipeline
-from skytrace.commandes.codes import CODE_OK, CODE_VERDICT_QUALITE
+from emissair import storage
+from emissair.commandes import pipeline
+from emissair.commandes.codes import CODE_OK, CODE_VERDICT_QUALITE
 
 DEPOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = sorted((DEPOT / ".github" / "workflows").glob("*.yml"))
@@ -72,7 +72,7 @@ def _transformations(monkeypatch, settings, codes):
     faits = []
     monkeypatch.setattr(pipeline, "get_settings", lambda: settings)
     monkeypatch.setattr(pipeline, "cmd_ingest_states", lambda _a: CODE_OK)
-    monkeypatch.setattr("skytrace.storage.object_age_seconds", lambda *_a, **_k: 0)
+    monkeypatch.setattr("emissair.storage.object_age_seconds", lambda *_a, **_k: 0)
     for nom in ("air_quality", "fleet", "carburant", "weather"):
         monkeypatch.setattr(pipeline, f"_maybe_refresh_{nom}", lambda _s: None)
     monkeypatch.setattr(pipeline, "_maybe_ingest_adsblol", lambda _s: None)

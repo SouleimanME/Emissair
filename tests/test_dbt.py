@@ -1,4 +1,4 @@
-"""Ce que `skytrace dbt` transmet, et ce que les modeles promettent.
+"""Ce que `emissair dbt` transmet, et ce que les modeles promettent.
 
 Le passe-plat ajoutait le projet du depot APRES les arguments demandes. dbt
 retenant la derniere occurrence, `--project-dir` etait ignore : le test de
@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from skytrace.commandes.outils import _arguments_dbt
+from emissair.commandes.outils import _arguments_dbt
 
 RACINE = Path(__file__).resolve().parents[1]
-MODELES = RACINE / "dbt" / "skytrace" / "models"
+MODELES = RACINE / "dbt" / "emissair" / "models"
 
 
 def test_sans_precision_le_projet_du_depot(settings):

@@ -7,9 +7,9 @@ import pyarrow.parquet as pq
 import pytest
 import respx
 
-from skytrace.ingestion.reference import AIRPORTS_URL, ingest_airports
-from skytrace.ingestion.states import ingest_states, partition_key
-from skytrace.opensky.client import BASE_URL, OpenSkyClient, StatesSnapshot
+from emissair.ingestion.reference import AIRPORTS_URL, ingest_airports
+from emissair.ingestion.states import ingest_states, partition_key
+from emissair.opensky.client import BASE_URL, OpenSkyClient, StatesSnapshot
 
 STATES_URL = f"{BASE_URL}/states/all"
 

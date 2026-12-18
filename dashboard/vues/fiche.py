@@ -10,8 +10,8 @@ import plotly.express as px
 import streamlit as st
 
 import pays
-from skytrace import routes, vols
-from skytrace.photos import fetch_photo, looks_military
+from emissair import routes, vols
+from emissair.photos import fetch_photo, looks_military
 from socle.entrepot import load
 from socle.graphes import graphique, style_fig
 from socle.texte import moment_lisible, nombre, phase_label

@@ -71,9 +71,9 @@ def test_toute_base_ouverte_par_le_site_a_un_plafond():
     for fichier in (
         "dashboard/socle/entrepot.py",
         "dashboard/socle/reconstruction.py",
-        "src/skytrace/agent/sql.py",
-        "src/skytrace/agent/isole.py",
-        "src/skytrace/donnees_ouvertes.py",
+        "src/emissair/agent/sql.py",
+        "src/emissair/agent/isole.py",
+        "src/emissair/donnees_ouvertes.py",
     ):
         source = (RACINE / fichier).read_text(encoding="utf-8")
         for appel in re.finditer(r"duckdb\.connect\(", source):

@@ -7,7 +7,7 @@
 # la copie site-packages se fige a une ancienne version et masque le code
 # frais du depot - symptome typique : "Settings object has no attribute ...".
 #
-# Ici, `skytrace` n'existe qu'a un seul endroit : `src/`, toujours a jour
+# Ici, `emissair` n'existe qu'a un seul endroit : `src/`, toujours a jour
 # avec le depot.
 
 # Les versions exactes, testees ensemble par la CI.

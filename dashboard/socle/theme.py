@@ -78,7 +78,7 @@ TOKENS_NUIT = {
 }
 
 #: Lit dans le navigateur le fond REELLEMENT affiche : `st.context.theme` est faux
-#: pendant un changement (issue Streamlit 11920). Elle pose `data-skytrace`, que la
+#: pendant un changement (issue Streamlit 11920). Elle pose `data-emissair`, que la
 #: feuille de style suit aussitot, et previent le serveur si son theme differe,
 #: pour que Plotly et deck.gl, qui ne lisent pas le CSS, suivent aussi.
 SONDE_THEME_JS = client.lire("sonde_theme.js")
@@ -179,7 +179,7 @@ def _feuille_de_style() -> str:
     # Les encres de nuit dependent de l'attribut pose par la sonde, pas du
     # theme que le serveur croit actif : la page bascule a l'instant meme ou
     # le lecteur change de theme, et jamais a moitie.
-    nuit = _variables_css(TOKENS_NUIT, 'html[data-skytrace="dark"]')
+    nuit = _variables_css(TOKENS_NUIT, 'html[data-emissair="dark"]')
     cache = ".st-key-sonde_theme,.st-key-hall_navigation,.st-key-lien_partageable,.st-key-haut{display:none}"
     return THEME_CSS + nuit + cache
 

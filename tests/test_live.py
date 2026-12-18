@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from skytrace import live
+from emissair import live
 
 INSTANT = 1_765_000_000
 
@@ -48,7 +48,7 @@ def test_une_panne_rend_un_repli_et_ne_leve_pas(settings, monkeypatch):
         def __init__(self, *a, **k):
             raise RuntimeError("hors ligne")
 
-    monkeypatch.setattr("skytrace.opensky.client.OpenSkyClient", Panne)
+    monkeypatch.setattr("emissair.opensky.client.OpenSkyClient", Panne)
     direct = live.lire(settings)
     assert direct.positions is None
     assert direct.erreur == "OpenSky ne répond pas"
@@ -161,8 +161,8 @@ def test_le_direct_echoue_vite(monkeypatch, tmp_path):
         def __exit__(self, *_):
             return False
 
-    import skytrace.opensky.client as client
-    from skytrace.config import Settings
+    import emissair.opensky.client as client
+    from emissair.config import Settings
 
     monkeypatch.setattr(client, "OpenSkyClient", FauxClient)
     settings = Settings(SKYTRACE_DATA_DIR=str(tmp_path))

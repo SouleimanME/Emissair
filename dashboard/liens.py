@@ -81,6 +81,6 @@ def decrire(
 
 
 #: Composant sans rendu. Le globe (`ciel.JS`) et le hall deposent dans
-#: `window.skytraceLien` l'avion suivi, la recherche et l'onglet ouvert, puis
-#: emettent `skytrace:lien` ; Python donne les filtres. Ici, on ecrit.
+#: `window.emissairLien` l'avion suivi, la recherche et l'onglet ouvert, puis
+#: emettent `emissair:lien` ; Python donne les filtres. Ici, on ecrit.
 JS = client.lire("liens.js").replace("__CLES__", json.dumps(CLES))

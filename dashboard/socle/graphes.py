@@ -114,7 +114,7 @@ def graphique(figure, cle: str, titre: str) -> None:
 
     `cle` identifie le graphique (stable d'une page à l'autre) ; `titre` est
     ce que le modèle lit en premier. La lecture part des données de la figure
-    elle-même : voir src/skytrace/agent/lecture.py.
+    elle-même : voir src/emissair/agent/lecture.py.
     """
     # Une clef explicite : sans elle, Streamlit en tire une du contenu, et deux
     # graphiques identiques (le meme avion suivi sur le globe ET choisi sur la

@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from skytrace import storage
+from emissair import storage
 
 
 @pytest.fixture

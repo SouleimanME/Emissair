@@ -41,7 +41,7 @@ au rouge, et le courriel est merite.
 > Relancer la vraie collecte evite d'avoir deux chemins a tenir d'accord.
 
 La veille demande aussi **quand le cron tiers a lance sa derniere collecte**
-(`skytrace declencheur`). C'est lui qui tient la cadence horaire (voir plus
+(`emissair declencheur`). C'est lui qui tient la cadence horaire (voir plus
 bas), avec un jeton qui expire. Expire, rien n'echoue : la veille et le cron
 GitHub relancent encore quelques collectes par jour, assez pour que le lac
 paraisse frais. Au-dela de six heures de silence, la veille passe donc au

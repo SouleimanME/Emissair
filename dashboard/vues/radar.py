@@ -15,7 +15,7 @@ from pydeck.types import String as PdkString
 
 import pays
 import recherche
-from skytrace import live
+from emissair import live
 from socle.cadre import choix_obligatoire, section
 from socle.entrepot import load
 from socle.graphes import graphique, style_fig

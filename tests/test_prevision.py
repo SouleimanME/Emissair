@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from skytrace import prevision
+from emissair import prevision
 
 
 def releves(semaines: int = 9, *, bruit: float = 0.02, graine: int = 0) -> pd.DataFrame:
@@ -127,7 +127,7 @@ def test_commande_prevoir_lit_l_entrepot_et_archive(settings, monkeypatch, tmp_p
 
     import duckdb
 
-    from skytrace.commandes import exploitation
+    from emissair.commandes import exploitation
 
     frame = releves()
     lignes = frame.loc[frame.index.repeat(2)].reset_index(drop=True)

@@ -18,7 +18,7 @@ python -m venv .venv
 pip install -e ".[transform,orchestration,dashboard,analysis,dev]"
 ```
 
-A partir de la, la commande `skytrace` est disponible tant que
+A partir de la, la commande `emissair` est disponible tant que
 l'environnement est active (`.venv\Scripts\activate` a chaque nouveau
 terminal).
 
@@ -43,7 +43,7 @@ Le tableau de bord et l'analyse lisent l'entrepot DuckDB. Il faut donc au
 moins un passage du pipeline pour le remplir :
 
 ```bash
-skytrace pipeline
+emissair pipeline
 ```
 
 Cette commande fait tout : un snapshot du trafic OpenSky, le referentiel
@@ -58,7 +58,7 @@ Cinq surfaces, chacune pour un usage different.
 ### a. Le tableau de bord (le plus visuel)
 
 ```bash
-skytrace dashboard
+emissair dashboard
 ```
 
 Ouvre `http://localhost:8501` : carte du dernier releve, courbe du trafic,
@@ -68,7 +68,7 @@ C'est la vue a montrer a quelqu'un de non technique.
 ### b. L'orchestrateur Dagster (la sante du pipeline)
 
 ```bash
-skytrace dagster
+emissair dagster
 ```
 
 Ouvre `http://localhost:3000` : le graphe de lignee (du fichier Parquet
@@ -79,11 +79,11 @@ Automation.
 ### c. La documentation dbt (le catalogue de donnees)
 
 ```bash
-skytrace dbt docs generate
+emissair dbt docs generate
 ```
 
 ```bash
-skytrace dbt docs serve
+emissair dbt docs serve
 ```
 
 Ouvre `http://localhost:8080` : chaque modele avec sa description, chaque
@@ -105,18 +105,18 @@ figure a partir des donnees courantes.
 Etat du lac, de l'entrepot et des quotas :
 
 ```bash
-skytrace info
+emissair info
 ```
 
 Une requete ad hoc (mettre le `--limit` en option, jamais dans le SQL) :
 
 ```bash
-skytrace dbt show --limit 15 --inline "select airport_label, sum(distinct_aircraft) as aeronefs from marts.fct_airport_activity group by 1 order by 2 desc"
+emissair dbt show --limit 15 --inline "select airport_label, sum(distinct_aircraft) as aeronefs from marts.fct_airport_activity group by 1 order by 2 desc"
 ```
 
 ## 4. Faire tourner la collecte en continu
 
-- **En local** : `skytrace dagster`, puis activer les plannings dans
+- **En local** : `emissair dagster`, puis activer les plannings dans
   l'onglet Automation. La collecte se declenche alors toute seule.
 - **Dans le cloud** : c'est deja le cas. Le workflow GitHub Actions
   *Collecte planifiee* collecte une fois par heure et publie les donnees
@@ -133,22 +133,22 @@ ruff check .
 ```
 
 ```bash
-skytrace dbt build
+emissair dbt build
 ```
 
 ## Aide-memoire
 
 | Commande | Effet |
 |---|---|
-| `skytrace pipeline` | Collecte + transformation, en une fois |
-| `skytrace dashboard` | Tableau de bord sur localhost:8501 |
-| `skytrace dagster` | Orchestrateur sur localhost:3000 |
-| `skytrace dbt docs generate` puis `serve` | Documentation dbt sur localhost:8080 |
+| `emissair pipeline` | Collecte + transformation, en une fois |
+| `emissair dashboard` | Tableau de bord sur localhost:8501 |
+| `emissair dagster` | Orchestrateur sur localhost:3000 |
+| `emissair dbt docs generate` puis `serve` | Documentation dbt sur localhost:8080 |
 | `python scripts/analyse_qualite_air.py` | Analyse trafic / qualite de l'air |
-| `skytrace info` | Etat du lac, de l'entrepot, des quotas |
-| `skytrace ingest-states` | Un seul snapshot de trafic |
-| `skytrace ingest-air-quality` | Rafraichit la qualite de l'air |
-| `skytrace dbt build` | Transformations et tests dbt |
+| `emissair info` | Etat du lac, de l'entrepot, des quotas |
+| `emissair ingest-states` | Un seul snapshot de trafic |
+| `emissair ingest-air-quality` | Rafraichit la qualite de l'air |
+| `emissair dbt build` | Transformations et tests dbt |
 | `pytest -q` / `ruff check .` | Tests unitaires / analyse statique |
 
 ## En ligne (ce que voit un recruteur)

@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from skytrace.ml import (
+from emissair.ml import (
     BASELINE_FEATURE,
     FEATURES,
     ROTORCRAFT_RE,
@@ -258,10 +258,10 @@ class TestPersistance:
     """
 
     def test_survit_a_un_aller_retour_sur_disque(self, tmp_path, monkeypatch):
-        from skytrace.ml import load_model, save_model, train_and_evaluate
+        from emissair.ml import load_model, save_model, train_and_evaluate
 
         monkeypatch.setenv("SKYTRACE_DATA_DIR", str(tmp_path))
-        from skytrace.config import get_settings
+        from emissair.config import get_settings
 
         get_settings.cache_clear()
 
@@ -279,10 +279,10 @@ class TestPersistance:
         get_settings.cache_clear()
 
     def test_sans_modele_entraine_le_message_dit_quoi_faire(self, tmp_path, monkeypatch):
-        from skytrace.ml import load_model
+        from emissair.ml import load_model
 
         monkeypatch.setenv("SKYTRACE_DATA_DIR", str(tmp_path))
-        from skytrace.config import get_settings
+        from emissair.config import get_settings
 
         get_settings.cache_clear()
         with pytest.raises(FileNotFoundError, match="model train"):
@@ -292,10 +292,10 @@ class TestPersistance:
     def test_les_versions_precedentes_sont_conservees(self, tmp_path, monkeypatch):
         from dataclasses import replace
 
-        from skytrace.ml import list_versions, load_model, save_model, train_and_evaluate
+        from emissair.ml import list_versions, load_model, save_model, train_and_evaluate
 
         monkeypatch.setenv("SKYTRACE_DATA_DIR", str(tmp_path))
-        from skytrace.config import get_settings
+        from emissair.config import get_settings
 
         get_settings.cache_clear()
 

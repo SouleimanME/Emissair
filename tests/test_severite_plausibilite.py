@@ -30,7 +30,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-MODELES = Path(__file__).resolve().parents[1] / "dbt" / "skytrace" / "models"
+MODELES = Path(__file__).resolve().parents[1] / "dbt" / "emissair" / "models"
 
 #: Colonnes qui portent une MESURE DE CAPTEUR, ou une valeur qui en derive
 #: directement. Une valeur hors bornes y est du bruit, jamais une rupture de

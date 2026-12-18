@@ -34,9 +34,9 @@ import pyarrow.parquet as pq
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from skytrace.config import get_settings
-from skytrace.ingestion.states import partition_key
-from skytrace.opensky.schema import states_to_arrow
+from emissair.config import get_settings
+from emissair.ingestion.states import partition_key
+from emissair.opensky.schema import states_to_arrow
 
 SEED = 20260817
 
@@ -193,7 +193,7 @@ def write_air_quality(settings, now, hours: int, rng: random.Random) -> int:
     """
     import math
 
-    from skytrace.ingestion.air_quality import AIR_QUALITY_SCHEMA, ecrire_par_jour
+    from emissair.ingestion.air_quality import AIR_QUALITY_SCHEMA, ecrire_par_jour
 
     ingested_at = datetime.now(UTC)
     rows = []
@@ -253,7 +253,7 @@ DEMO_MANUFACTURERS = [
 
 def write_aircraft_db(settings, rng: random.Random, n: int = 300) -> int:
     """Base aeronefs synthetique couvrant les icao24 de demo."""
-    from skytrace.ingestion.fleet import AIRCRAFT_DB_COLUMNS
+    from emissair.ingestion.fleet import AIRCRAFT_DB_COLUMNS
 
     rows = []
     for i in range(n):
@@ -282,7 +282,7 @@ def write_aircraft_db(settings, rng: random.Random, n: int = 300) -> int:
 
 def write_airlines(settings) -> int:
     """Referentiel compagnies synthetique (prefixes d'indicatif de demo)."""
-    from skytrace.ingestion.fleet import AIRLINES_COLUMNS
+    from emissair.ingestion.fleet import AIRLINES_COLUMNS
 
     rows = [
         {
@@ -323,7 +323,7 @@ DEMO_DISTANCES_NM = (125, 250, 500, 750, 1000, 1500, 2000, 3000, 4000, 6000, 800
 
 def write_carburant(settings) -> int:
     """Table carburant synthetique, au schema de la vraie (voir ingestion/carburant.py)."""
-    from skytrace.ingestion.carburant import CLE, SCHEMA
+    from emissair.ingestion.carburant import CLE, SCHEMA
 
     lignes = []
     for type_, (lto, par_nm) in DEMO_CARBURANT.items():
@@ -414,7 +414,7 @@ def main() -> int:
     print(f"Flotte     : {ac_rows} aeronefs, {al_rows} compagnies")
     print(f"Carburant  : {carburant_rows} lignes (table de demonstration)")
     print(f"Lac        : {settings.resolved_data_dir}")
-    print("\nEtape suivante : skytrace dbt build")
+    print("\nEtape suivante : emissair dbt build")
     return 0
 
 

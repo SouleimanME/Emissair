@@ -40,19 +40,19 @@ CHARGES = [
 class TestFiltreAdresseOaci:
     @pytest.mark.parametrize("charge", CHARGES)
     def test_aucune_charge_ne_passe_le_filtre(self, charge):
-        from skytrace.ml import _est_adresse_oaci
+        from emissair.ml import _est_adresse_oaci
 
         assert not _est_adresse_oaci(charge)
 
     @pytest.mark.parametrize("valide", ["4bb4e7", "ABCDEF", "000000", "a1b2c3"])
     def test_une_vraie_adresse_passe(self, valide):
-        from skytrace.ml import _est_adresse_oaci
+        from emissair.ml import _est_adresse_oaci
 
         assert _est_adresse_oaci(valide)
 
     def test_le_filtre_est_bien_appele_avant_la_requete(self):
         """Le filtre ne sert a rien s'il n'est pas sur le chemin."""
-        source = (RACINE / "src" / "skytrace" / "ml.py").read_text(encoding="utf-8")
+        source = (RACINE / "src" / "emissair" / "ml.py").read_text(encoding="utf-8")
         corps = source.split("def predict_aircraft")[1].split("\ndef ")[0]
         assert "_est_adresse_oaci" in corps
         assert "?" in corps, "les adresses doivent etre liees, pas interpolees"

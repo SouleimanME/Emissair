@@ -8,7 +8,7 @@
 # quelqu'un qui vient de cloner le depot.
 #
 # Contrepartie : le navigateur ne s'ouvre plus automatiquement. La commande
-# `skytrace dashboard` affiche l'URL a la place.
+# `emissair dashboard` affiche l'URL a la place.
 
 [server]
 headless = true
