@@ -30,7 +30,7 @@ administrer et sans frais d'hébergement.
 | Positions collectées | 40 millions |
 | Appareils distincts | 211 518 |
 | Contrôles de données à chaque passage | 196 |
-| Tests Python | 1 281 |
+| Tests Python | 1 306 |
 
 ## Trois résultats
 

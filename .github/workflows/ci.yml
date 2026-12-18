@@ -86,7 +86,9 @@ jobs:
 
       - uses: ./.github/actions/python
         with:
-          extras: transform,analysis
+          # `dashboard`, `agent` et `dev` : pour afficher les vraies pages sur
+          # l'entrepot construit ici (etape "Chaque page s'affiche").
+          extras: transform,analysis,dashboard,agent,dev
 
       - name: Generation du lac de donnees synthetique
         run: python scripts/generate_demo_data.py --hours 12 --per-hour 4 --aircraft 200
@@ -155,6 +157,15 @@ jobs:
 
       - name: Inventaire de l'entrepot
         run: skytrace info
+
+      - name: Chaque page s'affiche sur l'entrepot construit
+        # Les tests unitaires du tableau de bord remplacent les vues par des
+        # doublures. Celui-ci ouvre les sept onglets et les trois autres pages
+        # sur l'entrepot que dbt vient de construire, et refuse toute
+        # exception, meme confinee dans un avertissement de section.
+        env:
+          SKYTRACE_PAGES_SUR_ENTREPOT: "1"
+        run: pytest tests/test_pages_affichees.py -p no:cacheprovider
 
       - name: Analyse trafic / qualite de l'air
         # Verifie que le script d'analyse s'execute de bout en bout et
