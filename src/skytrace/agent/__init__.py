@@ -1,4 +1,4 @@
-"""Couche agent de SkyTrace : interroger l'entrepot en langage naturel.
+"""Couche agent d'Émissair : interroger l'entrepot en langage naturel.
 
 Le pipeline produit un entrepot propre, teste et documente. Cette couche le
 rend interrogeable par un agent Claude, sans rien lui ceder de ses garanties :

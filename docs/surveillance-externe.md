@@ -326,7 +326,7 @@ s'executer. Ce qui a ete constate ensuite, sur deux jours :
 |---|---|
 | Les executions par `push` ont continue de fonctionner | Actions n'est pas restreint |
 | Un depot voisin, calendriers non modifies, est reparti seul | Ce n'est pas le compte |
-| SkyTrace : plus de 40 h sans un seul declenchement planifie | L'ordonnanceur, specifiquement |
+| Émissair : plus de 40 h sans un seul declenchement planifie | L'ordonnanceur, specifiquement |
 | Pousser un commit n'a rien change | L'activite du depot ne suffit pas |
 
 La lecon n'est pas qu'il faut mieux configurer le cron. C'est que

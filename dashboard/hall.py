@@ -106,7 +106,7 @@ def tableau_departs(textes: dict[str, str]) -> str:
         _ligne(nom, textes.get(nom, ""), "page", chemin) for nom, chemin in PAGES.items()
     )
     return (
-        '<nav class="departs" aria-label="Rubriques de SkyTrace">'
+        '<nav class="departs" aria-label="Rubriques d’Émissair">'
         '<div class="departs-tete">'
         '<p class="departs-titre" role="heading" aria-level="2">Départs</p>'
         '<p class="departs-chapeau">Chaque rubrique du projet, avec ce qu\'elle montre '
@@ -132,7 +132,7 @@ def bandeau() -> str:
     )
     return (
         '<nav class="dock" aria-label="Aller à une rubrique" aria-hidden="true">'
-        '<a class="dock-nom" href="#" data-hall="haut">SkyTrace</a>'
+        '<a class="dock-nom" href="#" data-hall="haut">Émissair</a>'
         '<span class="dock-sep"></span>'
         f"{onglets}"
         '<span class="dock-sep"></span>'

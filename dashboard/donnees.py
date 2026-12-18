@@ -93,7 +93,7 @@ def page_donnees(entrepot: Path, dbt_project_dir: Path, theme, graphique: Callab
         """
         <div class="page-head">
           <div class="page-title" role="heading" aria-level="1">Données ouvertes</div>
-          <p class="page-lede">Les tables que SkyTrace a le droit de republier, avec leur
+          <p class="page-lede">Les tables qu'Émissair a le droit de republier, avec leur
           dictionnaire, en téléchargement et en SQL. Les positions OpenSky qui nourrissent
           le radar n'y figurent pas : leurs conditions d'utilisation interdisent de les
           redistribuer. Le relevé ouvert vient d'adsb.lol, un réseau de récepteurs bénévoles

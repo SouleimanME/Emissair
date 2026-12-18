@@ -26,7 +26,7 @@ def page_architecture() -> None:
     st.markdown(
         """
         <div class="page-head">
-          <div class="page-title" role="heading" aria-level="1">Comment SkyTrace
+          <div class="page-title" role="heading" aria-level="1">Comment Émissair
           est construit</div>
           <p class="page-lede">Un pipeline de données d'abord : collecte horaire, lac
           immuable, modèles dbt testés. Le copilote vient ensuite, et ne lit que les tables

@@ -1,4 +1,4 @@
-# SkyTrace
+# Émissair
 
 **Le trafic aérien mondial, collecté chaque heure, modélisé, testé, et
 interrogeable en français.** Un pipeline de données complet, en production
@@ -8,7 +8,7 @@ qu'on peut relire.
 [![CI](https://github.com/SouleimanME/Skytrace/actions/workflows/ci.yml/badge.svg)](https://github.com/SouleimanME/Skytrace/actions/workflows/ci.yml)
 [![Collecte](https://github.com/SouleimanME/Skytrace/actions/workflows/collect.yml/badge.svg)](https://github.com/SouleimanME/Skytrace/actions/workflows/collect.yml)
 
-[![Le globe de SkyTrace : recherche d'Air France, puis suivi d'un vol](docs/img/demo.webp)](https://skytrace-data.streamlit.app/~/+/)
+[![Le globe d'Émissair : recherche d'Air France, puis suivi d'un vol](docs/img/demo.webp)](https://skytrace-data.streamlit.app/~/+/)
 
 **[Ouvrir la démo](https://skytrace-data.streamlit.app/~/+/)**, ou aller droit à une vue :
 [les avions d'Air France](https://skytrace-data.streamlit.app/~/+/?cherche=Air+France),
@@ -22,7 +22,7 @@ qu'on peut relire.
 Une position d'avion non collectée est perdue pour toujours. La donnée arrive
 en continu, incomplète, parfois fausse, sous un quota strict, et elle grossit.
 C'est le quotidien d'un data engineer, et ce qu'un notebook sur un CSV figé ne
-montre pas. SkyTrace traite ce problème de bout en bout, sans serveur à
+montre pas. Émissair traite ce problème de bout en bout, sans serveur à
 administrer et sans frais d'hébergement.
 
 | En chiffres, au 18 décembre 2026 | |
@@ -123,7 +123,7 @@ comptes facultatifs et Dagster.
 ## Limite principale
 
 Les récepteurs ADS-B sont tenus par des bénévoles : l'Europe et l'Amérique du
-Nord sont bien couvertes, le Moyen-Orient et l'Afrique presque pas. SkyTrace
+Nord sont bien couvertes, le Moyen-Orient et l'Afrique presque pas. Émissair
 mesure le trafic **observable**, pas le trafic réel, et ne compare jamais les
 volumes de deux régions. [Les autres limites](docs/tableau-de-bord.md#limites-connues)
 

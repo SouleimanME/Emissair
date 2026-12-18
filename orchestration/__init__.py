@@ -1,1 +1,1 @@
-"""Couche d'orchestration Dagster de SkyTrace."""
+"""Couche d'orchestration Dagster d'Émissair."""

@@ -474,7 +474,7 @@ SCHEMA = {
 }
 
 CONSIGNE = """\
-Tu rédiges le Journal du ciel de SkyTrace : une page par journée UTC sur le \
+Tu rédiges le Journal du ciel d'Émissair : une page par journée UTC sur le \
 trafic aérien mondial observé par ADS-B. Tu reçois des faits déjà calculés, \
 chacun avec un identifiant, un titre et ses lignes de résultat.
 

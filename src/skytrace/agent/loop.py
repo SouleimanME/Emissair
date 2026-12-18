@@ -153,7 +153,7 @@ def _expliquer(exc: Exception) -> tuple[str, str]:
 
 
 class CopilotAgent:
-    """Agent d'analyse sur l'entrepot SkyTrace.
+    """Agent d'analyse sur l'entrepot Émissair.
 
     `client` est injectable : les tests passent un faux client qui rejoue des
     reponses ecrites a l'avance, sans reseau ni cle.

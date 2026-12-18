@@ -60,7 +60,7 @@ SCHEMA = {
 }
 
 CONSIGNE = """\
-Tu lis un graphique du tableau de bord SkyTrace (trafic aérien mondial \
+Tu lis un graphique du tableau de bord Émissair (trafic aérien mondial \
 observé par ADS-B) pour un visiteur. Tu reçois son titre, ses axes et ses \
 séries, en entier ou résumées par des statistiques déjà calculées.
 

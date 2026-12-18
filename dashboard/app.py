@@ -1,4 +1,4 @@
-"""Tableau de bord SkyTrace : le point d'entrée.
+"""Tableau de bord Émissair : le point d'entrée.
 
 Ce script ne fait que trois choses : préparer le processus, s'assurer qu'il y
 a des données à montrer, et donner la main à la page demandée.
@@ -42,7 +42,7 @@ from socle import entrepot, theme  # noqa: E402
 entrepot.gardien().passer()
 
 st.set_page_config(
-    page_title="SkyTrace · radar ADS-B et copilote IA",
+    page_title="Émissair · radar ADS-B et copilote IA",
     page_icon=":material/flight:",
     layout="wide",
     initial_sidebar_state="collapsed",

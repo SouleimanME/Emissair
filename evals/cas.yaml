@@ -1,4 +1,4 @@
-# Jeu d'evaluation du copilote SkyTrace.
+# Jeu d'evaluation du copilote Émissair.
 #
 # Chaque cas pose une question en francais et la confronte a une requete de
 # REFERENCE, executee au moment de l'evaluation sur le meme entrepot. La
@@ -24,7 +24,7 @@
       and not is_on_ground and not is_position_stale
 
 - id: appareils_distincts
-  question: Combien d'appareils différents SkyTrace a-t-il observés depuis le début de la collecte ?
+  question: Combien d'appareils différents Émissair a-t-il observés depuis le début de la collecte ?
   attendu: nombre
   tolerance: 0.01
   reference_sql: select count(*) from marts.dim_aircraft

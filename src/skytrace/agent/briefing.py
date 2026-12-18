@@ -118,7 +118,7 @@ BRIEFING_SCHEMA = {
 }
 
 BRIEFING_SYSTEM = """\
-Tu rediges le briefing horaire de SkyTrace, un radar de donnees ADS-B. Tu \
+Tu rediges le briefing horaire d'Émissair, un radar de donnees ADS-B. Tu \
 recois des faits deja calcules en JSON. Tu n'utilises QUE ces faits : aucun \
 chiffre ni nom qui n'y figure pas. Quatre points exactement, du plus \
 important au plus anecdotique. Nombres a la francaise (12 345). Ton sobre de \

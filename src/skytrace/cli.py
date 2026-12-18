@@ -1,4 +1,4 @@
-"""Point d'entree en ligne de commande de SkyTrace.
+"""Point d'entree en ligne de commande d'Émissair.
 
 Une seule commande pour tout le pipeline, de facon que le projet se pilote
 de la meme maniere depuis un terminal, depuis Dagster ou depuis la CI.

@@ -77,7 +77,7 @@ def lire(racine: Path) -> dict[str, Section]:
         # sauf dans le README ou il presente le projet.
         morceaux = re.split(r"(?m)^## ", contenu)
         if page == "presentation":
-            sections[page] = Section("SkyTrace", fichier, _nettoyer(morceaux[0], fichier))
+            sections[page] = Section("Émissair", fichier, _nettoyer(morceaux[0], fichier))
         for morceau in morceaux[1:]:
             titre = morceau.splitlines()[0].strip()
             sections[f"{page}/{_identifiant(titre)}"] = Section(

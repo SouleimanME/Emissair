@@ -1,4 +1,4 @@
-"""Serveur MCP : l'entrepot SkyTrace comme source de donnees pour n'importe quel agent.
+"""Serveur MCP : l'entrepot Émissair comme source de donnees pour n'importe quel agent.
 
 Le copilote du tableau de bord est UN client de ces outils. Le Model Context
 Protocol permet d'en brancher d'autres sans rien reecrire : Claude Desktop,
@@ -23,7 +23,7 @@ from skytrace.agent.tools import Toolbox
 from skytrace.config import Settings, get_settings
 
 INSTRUCTIONS = (
-    "Entrepot analytique SkyTrace : positions ADS-B mondiales collectees chaque "
+    "Entrepot analytique Émissair : positions ADS-B mondiales collectees chaque "
     "heure, modelisees en etoile (schema marts). Lire la ressource "
     "skytrace://catalogue avant d'ecrire du SQL. Requetes DuckDB en lecture "
     "seule, tables qualifiees (marts.xxx), horodatages UTC."

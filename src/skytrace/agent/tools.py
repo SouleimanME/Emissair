@@ -165,7 +165,7 @@ class Toolbox:
                 {
                     "name": "read_documentation",
                     "description": (
-                        "Ouvre une section de la documentation de SkyTrace : choix "
+                        "Ouvre une section de la documentation d'Émissair : choix "
                         "techniques et leurs raisons, methodes de calcul, resultats et "
                         "limites des analyses, surveillance, securite, donnees ouvertes. "
                         "A appeler pour toute question sur le projet lui-meme ou sur la "

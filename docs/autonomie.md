@@ -1,4 +1,4 @@
-# Ce qui fait tourner SkyTrace sans intervention
+# Ce qui fait tourner Émissair sans intervention
 
 Ce document repond a une seule question : **que faut-il faire pour que le
 projet continue de tourner ?** La reponse visee est « rien », et ce qui suit

@@ -62,7 +62,7 @@ SUGGESTIONS = [
         "Écarts",
         "Quels aéroports ont eu une activité inhabituelle cette semaine, et dans quel sens ?",
     ),
-    ("Couverture", "Dans quels pays d'immatriculation SkyTrace voit-il le plus d'avions ?"),
+    ("Couverture", "Dans quels pays d'immatriculation Émissair voit-il le plus d'avions ?"),
 ]
 
 TOOL_LABELS = {
