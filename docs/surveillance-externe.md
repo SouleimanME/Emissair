@@ -73,7 +73,7 @@ Le piege est verrouille par un test.
 ## Verifier la cible avant de configurer quoi que ce soit
 
 ```bash
-python scripts/verifier_sante.py https://skytrace-data.streamlit.app
+python scripts/verifier_sante.py https://emissair.streamlit.app
 ```
 
 Le script sonde l'adresse, rend le diagnostic, et imprime les valeurs exactes
@@ -94,7 +94,7 @@ Reglages, identiques chez l'un et l'autre :
 | Champ | Valeur |
 |---|---|
 | Type | HTTP(s), verification du code de reponse |
-| Adresse | `https://skytrace-data.streamlit.app/~/+/_stcore/health` |
+| Adresse | `https://emissair.streamlit.app/~/+/_stcore/health` |
 | Intervalle | 5 minutes |
 | Alerte si | le code de reponse n'est pas `200` |
 | Suivre les redirections | **non** |

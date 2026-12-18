@@ -8,14 +8,14 @@ qu'on peut relire.
 [![CI](https://github.com/SouleimanME/Skytrace/actions/workflows/ci.yml/badge.svg)](https://github.com/SouleimanME/Skytrace/actions/workflows/ci.yml)
 [![Collecte](https://github.com/SouleimanME/Skytrace/actions/workflows/collect.yml/badge.svg)](https://github.com/SouleimanME/Skytrace/actions/workflows/collect.yml)
 
-[![Le globe d'Émissair : recherche d'Air France, puis suivi d'un vol](docs/img/demo.webp)](https://skytrace-data.streamlit.app/~/+/)
+[![Le globe d'Émissair : recherche d'Air France, puis suivi d'un vol](docs/img/demo.webp)](https://emissair.streamlit.app/~/+/)
 
-**[Ouvrir la démo](https://skytrace-data.streamlit.app/~/+/)**, ou aller droit à une vue :
-[les avions d'Air France](https://skytrace-data.streamlit.app/~/+/?cherche=Air+France),
-[l'indice carbone](https://skytrace-data.streamlit.app/~/+/?onglet=carbone),
-[la prévision à 24 h](https://skytrace-data.streamlit.app/~/+/?onglet=trafic),
-[le copilote](https://skytrace-data.streamlit.app/~/+/copilote),
-[les données ouvertes](https://skytrace-data.streamlit.app/~/+/donnees).
+**[Ouvrir la démo](https://emissair.streamlit.app/~/+/)**, ou aller droit à une vue :
+[les avions d'Air France](https://emissair.streamlit.app/~/+/?cherche=Air+France),
+[l'indice carbone](https://emissair.streamlit.app/~/+/?onglet=carbone),
+[la prévision à 24 h](https://emissair.streamlit.app/~/+/?onglet=trafic),
+[le copilote](https://emissair.streamlit.app/~/+/copilote),
+[les données ouvertes](https://emissair.streamlit.app/~/+/donnees).
 
 ## Le problème
 
@@ -41,7 +41,7 @@ longueur. L'âge de la flotte fait presque tout : la part d'avions récents est
 corrélée à l'indice à −0,71 sur les monocouloirs et −0,87 sur les gros porteurs.
 [Méthode et limites](docs/analyses.md#indice-carbone-des-compagnies--qui-fait-mieux-à-avion-et-distance-égaux-)
 
-[![Classement des compagnies par indice carbone](docs/img/carbone.webp)](https://skytrace-data.streamlit.app/~/+/?onglet=carbone)
+[![Classement des compagnies par indice carbone](docs/img/carbone.webp)](https://emissair.streamlit.app/~/+/?onglet=carbone)
 
 **Combien d'avions en vol demain à cette heure ?** Trois modèles sont mis en
 concurrence à chaque collecte, et seul le gagnant du backtest est publié. Le
@@ -50,7 +50,7 @@ mais à peine une simple médiane des quatre dernières semaines (6,5 %). En
 production, du 7 au 17 décembre 2026, les deux font jeu égal, à 4,3 %.
 [Détail](docs/analyses.md#les-24-prochaines-heures)
 
-[![Prévision du nombre d'avions en vol à 24 heures](docs/img/prevision.webp)](https://skytrace-data.streamlit.app/~/+/?onglet=trafic)
+[![Prévision du nombre d'avions en vol à 24 heures](docs/img/prevision.webp)](https://emissair.streamlit.app/~/+/?onglet=trafic)
 
 **Le trafic aérien se lit-il dans la pollution au sol ?** Presque pas : il
 explique environ 0,2 % de la variance du NO2. Un premier test concluait à un
