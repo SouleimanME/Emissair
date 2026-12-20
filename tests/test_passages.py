@@ -17,7 +17,7 @@ from emissair.opensky.client import OpenSkyClient
 
 DEBUT = datetime(2026, 12, 6, 14, 5, tzinfo=UTC)
 GITHUB = {
-    "GITHUB_REPOSITORY": "SouleimanME/skytrace",
+    "GITHUB_REPOSITORY": "SouleimanME/Emissair",
     "GITHUB_RUN_ID": "19876543210",
     "GITHUB_RUN_ATTEMPT": "2",
     "GITHUB_SERVER_URL": "https://github.com",
@@ -119,7 +119,7 @@ class TestDocument:
         assert doc["issue"] == "réussi" and doc["duree_s"] == 360.0
         assert doc["credits_restants"] == 3712 and doc["tentative"] == 2
         assert doc["execution"] == (
-            "https://github.com/SouleimanME/skytrace/actions/runs/19876543210"
+            "https://github.com/SouleimanME/Emissair/actions/runs/19876543210"
         )
 
     def test_exception_sans_son_message(self):

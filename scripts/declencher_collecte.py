@@ -29,13 +29,13 @@ jamais passe en argument (l'historique du terminal le conserverait) et jamais
 affiche. Un jeton a portee fine suffit :
 
     github.com/settings/personal-access-tokens/new
-      depot          : SouleimanME/Skytrace uniquement
+      depot          : SouleimanME/Emissair uniquement
       permission     : Actions -> Read and write
       expiration     : la plus courte qui vous convienne
 
 Usage :
     export SKYTRACE_GITHUB_TOKEN=...        # ou $env: sous PowerShell
-    python scripts/declencher_collecte.py SouleimanME/Skytrace
+    python scripts/declencher_collecte.py SouleimanME/Emissair
 """
 
 from __future__ import annotations

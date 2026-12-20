@@ -5,8 +5,8 @@ interrogeable en français.** Un pipeline de données complet, en production
 depuis août 2026, et un copilote IA dont chaque chiffre vient d'une requête
 qu'on peut relire.
 
-[![CI](https://github.com/SouleimanME/Skytrace/actions/workflows/ci.yml/badge.svg)](https://github.com/SouleimanME/Skytrace/actions/workflows/ci.yml)
-[![Collecte](https://github.com/SouleimanME/Skytrace/actions/workflows/collect.yml/badge.svg)](https://github.com/SouleimanME/Skytrace/actions/workflows/collect.yml)
+[![CI](https://github.com/SouleimanME/Emissair/actions/workflows/ci.yml/badge.svg)](https://github.com/SouleimanME/Emissair/actions/workflows/ci.yml)
+[![Collecte](https://github.com/SouleimanME/Emissair/actions/workflows/collect.yml/badge.svg)](https://github.com/SouleimanME/Emissair/actions/workflows/collect.yml)
 
 [![Le globe d'Émissair : recherche d'Air France, puis suivi d'un vol](docs/img/demo.webp)](https://emissair.streamlit.app/~/+/)
 

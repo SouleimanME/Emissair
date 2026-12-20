@@ -20,7 +20,7 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
-DEPOT = "https://github.com/SouleimanME/skytrace/blob/main/"
+DEPOT = "https://github.com/SouleimanME/Emissair/blob/main/"
 
 #: Nom donne a l'agent -> fichier du depot.
 PAGES = {

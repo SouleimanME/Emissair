@@ -87,17 +87,17 @@ votre compte, et son depot chez un tiers. Je ne manipule pas vos jetons.
 
 **A faire.** Le detail complet est dans
 [surveillance-externe.md](surveillance-externe.md). En bref : un jeton a
-portee fine (depot `Skytrace` seul, permission *Actions: Read and write*),
+portee fine (depot `Emissair` seul, permission *Actions: Read and write*),
 teste par
 
 ```bash
-python scripts/declencher_collecte.py SouleimanME/Skytrace
+python scripts/declencher_collecte.py SouleimanME/Emissair
 ```
 
 puis une tache horaire sur [cron-job.org](https://cron-job.org) qui appelle
 
 ```
-POST https://api.github.com/repos/SouleimanME/Skytrace/actions/workflows/collect.yml/dispatches
+POST https://api.github.com/repos/SouleimanME/Emissair/actions/workflows/collect.yml/dispatches
 ```
 
 **Ce qui s'active seul.** Rien a changer dans le depot : `collect.yml` accepte

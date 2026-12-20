@@ -31,7 +31,7 @@ PHOTOS_URL = "https://api.planespotters.net/pub/photos/hex/{icao24}"
 
 #: L'URL de contact est surchargeable : quiconque reprend le projet doit
 #: pouvoir se declarer aupres de la source plutot que d'usurper la nôtre.
-CONTACT_URL = os.environ.get("SKYTRACE_CONTACT_URL", "https://github.com/SouleimanME/Skytrace")
+CONTACT_URL = os.environ.get("SKYTRACE_CONTACT_URL", "https://github.com/SouleimanME/Emissair")
 USER_AGENT = f"emissair/0.1 (+{CONTACT_URL})"
 
 

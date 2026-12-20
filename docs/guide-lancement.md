@@ -153,6 +153,6 @@ emissair dbt build
 
 ## En ligne (ce que voit un recruteur)
 
-- Code : https://github.com/SouleimanME/Skytrace
+- Code : https://github.com/SouleimanME/Emissair
 - Executions du pipeline : onglet Actions du depot
 - Demo : l'URL Streamlit affichee au deploiement

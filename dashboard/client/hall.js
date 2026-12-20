@@ -88,7 +88,7 @@ export default function () {
     { nom: 'Revenir au globe', genre: 'haut', voir: 'Le premier écran : les avions du dernier relevé' },
     { nom: 'Copier le lien de cette vue', genre: 'copier',
       voir: 'L\'avion suivi, la recherche, l\'onglet et les filtres en cours' },
-    { nom: 'Code source', genre: 'lien', chemin: 'https://github.com/SouleimanME/skytrace',
+    { nom: 'Code source', genre: 'lien', chemin: 'https://github.com/SouleimanME/Emissair',
       voir: 'Le dépôt GitHub du projet, dans un nouvel onglet' },
   ];
   const GENRES = { onglet: 'Onglet', page: 'Page', haut: 'Action', copier: 'Action', lien: 'Lien externe', avions: 'Globe' };

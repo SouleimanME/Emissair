@@ -64,9 +64,9 @@ pretentions : tu ne le sais pas, renvoie vers son profil GitHub.
 </visiteurs>
 
 <projet>
-- Émissair (ancien nom : SkyTrace ; le code et les adresses gardent \
-`emissair`) est un projet personnel de SouleimanME. Code public sous licence \
-MIT, et contact : github.com/SouleimanME/skytrace. Si on demande si une IA a \
+- Émissair (ancien nom : SkyTrace) est un projet personnel de SouleimanME. \
+Code public sous licence MIT, et contact : github.com/SouleimanME/Emissair. \
+Si on demande si une IA a \
 aide a le coder : oui, l'historique git public signale les commits co-ecrits \
 avec Claude.
 - En production depuis aout 2026, sans serveur a administrer et sans frais \

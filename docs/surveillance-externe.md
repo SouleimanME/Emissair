@@ -355,7 +355,7 @@ incrementale en `delete+insert` sur la cle (appareil, instant).
 
 | Champ | Valeur |
 |---|---|
-| Repository access | *Only select repositories* -> `SouleimanME/Skytrace` |
+| Repository access | *Only select repositories* -> `SouleimanME/Emissair` |
 | Permissions | *Actions* -> **Read and write** |
 | Expiration | la plus courte qui vous convienne |
 
@@ -372,7 +372,7 @@ l'exterieur) et GitHub previent par courriel.
 
 ```bash
 export SKYTRACE_GITHUB_TOKEN=...
-python scripts/declencher_collecte.py SouleimanME/Skytrace
+python scripts/declencher_collecte.py SouleimanME/Emissair
 ```
 
 Sous PowerShell : `$env:SKYTRACE_GITHUB_TOKEN = "..."`.
@@ -400,7 +400,7 @@ Sur **cron-job.org** (gratuit), creer une tache :
 
 | Champ | Valeur |
 |---|---|
-| URL | `https://api.github.com/repos/SouleimanME/Skytrace/actions/workflows/collect.yml/dispatches` |
+| URL | `https://api.github.com/repos/SouleimanME/Emissair/actions/workflows/collect.yml/dispatches` |
 | Methode | `POST` |
 | Planification | toutes les heures |
 | Corps | `{"ref":"main"}` |
