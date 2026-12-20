@@ -17,6 +17,9 @@ from socle.theme import is_handheld, jetons, palette
 #: Express recopie d'abord etait du travail jete, la moitie de sa duree.
 px.defaults.template = "none"
 
+#: La fonte des instruments (voir `theme.css`) : graduations, légendes, infobulles.
+INSTRUMENT = "B612, Archivo, sans-serif"
+
 
 def chart_config() -> dict:
     """Options du rendu Plotly.
@@ -60,15 +63,15 @@ def style_fig(fig, height: int | None = None):
     """Applique le thème du tableau de bord à une figure Plotly.
 
     Choix de lisibilité plutôt que d'effet : grille discrète (elle guide sans
-    concurrencer la donnée), tout en Archivo, et infobulle blanche cerclée
+    concurrencer la donnée), graduations en B612, et infobulle blanche cerclée
     d'encre, comme une étiquette de carte.
     """
     axis = {
         "gridcolor": jetons()["grid"],
         "zerolinecolor": jetons()["line_strong"],
         "linecolor": jetons()["line_strong"],
-        "tickfont": {"family": "Archivo, sans-serif", "size": 12, "color": jetons()["muted"]},
-        "title": {"font": {"family": "Archivo, sans-serif", "size": 12, "color": jetons()["dim"]}},
+        "tickfont": {"family": INSTRUMENT, "size": 11, "color": jetons()["muted"]},
+        "title": {"font": {"family": INSTRUMENT, "size": 11, "color": jetons()["dim"]}},
     }
     fig.update_layout(
         template=jetons()["plotly"],
@@ -81,12 +84,12 @@ def style_fig(fig, height: int | None = None):
         yaxis=axis,
         legend={
             "bgcolor": "rgba(0,0,0,0)",
-            "font": {"family": "Archivo, sans-serif", "size": 12, "color": jetons()["muted"]},
+            "font": {"family": INSTRUMENT, "size": 11, "color": jetons()["muted"]},
         },
         hoverlabel={
             "bgcolor": jetons()["raised"],
             "bordercolor": jetons()["text"],
-            "font": {"family": "Archivo, sans-serif", "size": 13, "color": jetons()["text"]},
+            "font": {"family": INSTRUMENT, "size": 12, "color": jetons()["text"]},
         },
         # Virgule decimale et espace des milliers, sur les axes et au survol.
         separators=", ",
@@ -157,7 +160,7 @@ def barres(
         figure.update_traces(
             texttemplate=f"%{{text}}{unite}",
             textposition="outside",
-            textfont={"color": jetons()["muted"], "family": "Archivo, sans-serif"},
+            textfont={"color": jetons()["muted"], "family": INSTRUMENT},
             cliponaxis=False,
         )
     style_fig(figure, height=hauteur)

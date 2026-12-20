@@ -425,6 +425,22 @@ def _run_question(question: str, agent: CopilotAgent) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 # La page du copilote
 # ---------------------------------------------------------------------------
+def _exemples(actif: bool) -> str | None:
+    """Les questions d'exemple ; rend celle sur laquelle on vient d'appuyer."""
+    st.markdown('<p class="list-label">Exemples de questions</p>', unsafe_allow_html=True)
+    choisie = None
+    for i, (titre, texte) in enumerate(SUGGESTIONS):
+        # Une rangee a la fois : les filets restent alignes quelle que soit la
+        # longueur des questions.
+        if i % 3 == 0:
+            colonnes = st.columns(3, gap="large")
+        if colonnes[i % 3].button(
+            f"**{titre}** {texte}", key=f"suggestion_{i}", width="stretch", disabled=not actif
+        ):
+            choisie = texte
+    return choisie
+
+
 def page_copilot(
     database: Path,
     dbt_dir: Path,
@@ -446,6 +462,11 @@ def page_copilot(
         """,
         unsafe_allow_html=True,
     )
+
+    # Sans conversation, la question se pose juste sous le titre : sur un
+    # telephone, il fallait passer six exemples pour trouver le champ. Posee a
+    # la racine, la saisie s'epingle en bas et suit la conversation en cours.
+    hote = st if turns else st.container(key="saisie")
 
     # Quota, modele et remise a zero sous le titre, et non dans une barre
     # laterale : ce sont des informations sur la conversation, lues avec elle.
@@ -477,29 +498,21 @@ def page_copilot(
         )
 
     question = None
+    # La reponse a une premiere question s'ecrit juste sous la saisie, et les
+    # exemples lui laissent la place : plus bas, un telephone ne la verrait pas.
+    reponse, exemples = st.container(), st.empty()
     if not turns:
-        st.markdown('<p class="list-label">Exemples de questions</p>', unsafe_allow_html=True)
-        colonnes = st.columns(2, gap="large")
-        for i, (titre, texte) in enumerate(SUGGESTIONS):
-            with colonnes[i % 2]:
-                if st.button(
-                    f"**{titre}** {texte}",
-                    key=f"suggestion_{i}",
-                    width="stretch",
-                    disabled=not actif,
-                ):
-                    question = texte
+        with exemples.container():
+            question = _exemples(actif)
 
     for i, turn in enumerate(turns):
         render_turn(turn, theme, vers_globe, cle=str(i))
 
     if arrivee := st.session_state.pop("copilot_reponse_neuve", None):
         _composant_haut()(data={"tour": arrivee}, key="haut")
+    if turns:
+        reponse = st.container()
 
-    # Posee a la racine, la saisie s'epingle en bas et Streamlit fait defiler la
-    # page jusqu'a elle : utile pour suivre une conversation, mais une page sans
-    # question s'ouvrait alors titre cache. Dans un bloc, elle reste a sa place.
-    hote = st if turns else st.container()
     saisie = hote.chat_input(
         "Votre question sur le trafic aérien"
         if actif
@@ -510,12 +523,13 @@ def page_copilot(
     question = (saisie or question or "").strip()[: garde_fous.QUESTION_CARACTERES_MAX]
     if not question or not actif:
         if actif and restantes == 0:
-            st.info(garde_fous.QUESTIONS_EPUISEES)
+            reponse.info(garde_fous.QUESTIONS_EPUISEES)
         return
 
     if refus := garde_fous.prendre_une_question():
-        st.warning(refus)
+        reponse.warning(refus)
         return
+    exemples.empty()
 
     agent = CopilotAgent(
         toolbox(str(database), str(dbt_dir), hash((warehouse_epoch(database), id(Toolbox)))),
@@ -525,7 +539,8 @@ def page_copilot(
     )
     coupe = garde_fous.APPEL_COUPE_USD
     try:
-        turns.append(_run_question(question, agent))
+        with reponse:
+            turns.append(_run_question(question, agent))
         coupe = 0.0
     finally:
         # Meme si la page est quittee en plein appel : ce qui est consomme est compte.

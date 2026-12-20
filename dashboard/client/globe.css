@@ -1,10 +1,15 @@
 .ciel{
   --encre:#F2F4F1; --pale:#A9B4BC;
+  --instrument:'B612','Archivo',sans-serif;
+  /* Le globe va bord a bord ; ses textes restent alignes sur la colonne de la
+     page, et au-dessus de la fiche qui recouvre son bas. */
+  --bord:max(32px, calc((100cqi - 1120px) / 2));
+  --sol:calc(28px + var(--recouvre, 0px));
   /* Les tailles du titre suivent la largeur du heros (cqi), pas celle de la
      fenetre : sur un grand ecran, le heros reste borne par la page et le
      chiffre doit tenir sur une ligne dans sa colonne. */
   container-type:inline-size;
-  position:relative; overflow:hidden; border-radius:10px; isolation:isolate;
+  position:relative; overflow:hidden; isolation:isolate;
   height:var(--ciel-hauteur);
   background:
     radial-gradient(90% 80% at 66% 50%, #1A2B3B 0%, #101B26 52%, #090F16 100%);
@@ -13,24 +18,24 @@
 }
 canvas{ position:absolute; inset:0; width:100%; height:100%; display:block;
   touch-action:pan-y; outline:none; }
-canvas:focus-visible{ box-shadow:inset 0 0 0 2px #F08DBB; border-radius:10px; }
+canvas:focus-visible{ box-shadow:inset 0 0 0 2px #F08DBB; }
 .ciel.tourne canvas{ cursor:grabbing; }
 .voile{ position:absolute; inset:0; pointer-events:none;
   background:
     linear-gradient(90deg, rgba(8,14,20,.78) 0%, rgba(8,14,20,.45) 30%, rgba(8,14,20,0) 50%),
     linear-gradient(180deg, rgba(8,14,20,0) 60%, rgba(8,14,20,.55) 100%); }
-.haut{ position:absolute; top:28px; left:32px; max-width:min(40%, 30rem);
-  display:flex; flex-direction:column; gap:10px; pointer-events:none; }
+.haut{ position:absolute; top:32px; left:var(--bord); max-width:min(34%, 25rem);
+  pointer-events:none; }
 .haut, .bas{ transition:opacity .45s ease; }
 /* Suivre un avion, c'est regarder lui seul : le titre s'efface. */
 .ciel.suit .haut, .ciel.suit .bas{ opacity:0; }
+.ciel.suit .aide{ visibility:hidden; }
 .ciel.suit .teintes, .ciel.suit .indice{ display:none; }
-.nom{ font-stretch:125%; font-weight:800; font-size:1.5rem; letter-spacing:-0.01em; }
-.desc{ margin:0; color:var(--pale); font-size:.875rem; line-height:1.55; }
-.bas{ position:absolute; left:32px; bottom:30px; max-width:min(46%, 36rem);
+.desc{ margin:0; color:var(--encre); font-size:1rem; line-height:1.55; text-wrap:pretty; }
+.bas{ position:absolute; left:var(--bord); bottom:var(--sol); max-width:min(46%, 36rem);
   pointer-events:none; }
 .titre{ margin:0; }
-.volets{ display:flex; flex-wrap:nowrap; gap:.1em; font-size:clamp(2.5rem, 6.8cqi, 5.75rem);
+.volets{ display:flex; flex-wrap:nowrap; gap:.1em; font-size:clamp(2.5rem, 5.6cqi, 5.5rem);
   line-height:1; perspective:600px; }
 .volet{ position:relative; display:inline-block; min-width:.78em; padding:.08em .1em .06em;
   text-align:center; background:#0B1218; color:var(--encre); border-radius:.07em;
@@ -42,16 +47,24 @@ canvas:focus-visible{ box-shadow:inset 0 0 0 2px #F08DBB; border-radius:10px; }
 @keyframes claque{ from{ transform:rotateX(-70deg); filter:brightness(.6); } to{ transform:none; } }
 .sep{ display:inline-block; width:.12em; }
 .suite{ display:block; margin-top:.3em; font-stretch:125%; font-weight:650;
-  font-size:clamp(1.25rem, 2.25cqi, 2rem); letter-spacing:-0.02em; line-height:1.1; }
+  font-size:clamp(1.25rem, 1.85cqi, 1.75rem); letter-spacing:-0.02em; line-height:1.1; }
 .lu{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);
   white-space:nowrap; }
 .proche{ margin:.7em 0 0; font-size:clamp(1rem, 1.4cqi, 1.1875rem); line-height:1.4;
   font-variant-numeric:tabular-nums; }
 .proche b{ font-weight:700; font-stretch:112%; }
-.legende{ margin:12px 0 0; max-width:56ch; color:var(--pale); font-size:.8125rem; line-height:1.55; }
-.cles{ position:absolute; right:28px; bottom:28px; display:flex; flex-direction:column;
+/* Ce qu'il faut savoir pour lire le globe, a un clic : sept lignes de mode
+   d'emploi couvraient le quart de l'ecran. */
+.aide{ margin:14px 0 0; pointer-events:auto; font-size:.8125rem; color:var(--pale); }
+.aide summary{ cursor:pointer; width:max-content; list-style:none; text-decoration:underline;
+  text-underline-offset:3px; text-decoration-color:rgba(242,244,241,.35); }
+.aide summary::-webkit-details-marker{ display:none; }
+@media (hover:hover){ .aide summary:hover{ color:var(--encre); } }
+.aide summary:focus-visible{ outline:2px solid #F08DBB; outline-offset:3px; }
+.legende{ margin:8px 0 0; max-width:52ch; line-height:1.55; }
+.cles{ position:absolute; right:var(--bord); bottom:var(--sol); display:flex; flex-direction:column;
   max-width:min(44%, 34rem);
-  align-items:flex-end; gap:10px; font-size:.8125rem; color:var(--pale);
+  align-items:flex-end; gap:10px; font-family:var(--instrument); font-size:.75rem; color:var(--pale);
   text-shadow:0 1px 6px rgba(8,14,20,.9); }
 .horloge{ margin:0; display:flex; flex-direction:column; align-items:flex-end; gap:2px; }
 .horloge b{ color:var(--encre); font-size:1.75rem; font-weight:650; font-stretch:112%;
@@ -67,9 +80,9 @@ canvas:focus-visible{ box-shadow:inset 0 0 0 2px #F08DBB; border-radius:10px; }
 .k0{ background:#45C989; } .k1{ background:#A9D36B; } .k2{ background:#F2A65A; }
 .k3{ background:#EA6A3A; } .k4{ background:#56636D; }
 .actions{ display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
-button{ font:inherit; font-weight:600; color:var(--encre); cursor:pointer;
+button{ font-family:'Archivo',sans-serif; font-size:.8125rem; line-height:1.5; font-weight:600; color:var(--encre); cursor:pointer;
   background:rgba(14,24,33,.7); border:1px solid rgba(242,244,241,.28);
-  border-radius:5px; padding:6px 12px; text-shadow:none; }
+  border-radius:5px; padding:6px 12px; text-shadow:none; transition:background-color .16s, border-color .16s; }
 button[hidden]{ display:none; }
 /* Le survol seulement avec une souris : sur un ecran tactile, l'etat de
    survol reste colle au bouton touche, qui a l'air encore enfonce. */
@@ -80,13 +93,13 @@ button:focus-visible, input:focus-visible{ outline:2px solid #F08DBB; outline-of
 .frise[hidden]{ display:none; }
 .frise input{ width:100%; margin:0; accent-color:#F08DBB; cursor:pointer; }
 .frise-bornes{ display:flex; justify-content:space-between; margin:0; font-size:.75rem; }
-.fiche{ position:absolute; top:24px; right:24px; width:min(290px, 36cqi);
+.fiche{ position:absolute; top:24px; right:var(--bord); width:min(290px, 36cqi);
   background:rgba(8,14,20,.86); border:1px solid #2E3D49; border-radius:8px;
   padding:14px 16px; backdrop-filter:blur(4px); }
 .fiche[hidden]{ display:none; }
-.zoom{ position:absolute; top:24px; right:24px; display:flex; flex-direction:column; gap:6px; }
+.zoom{ position:absolute; top:24px; right:var(--bord); display:flex; flex-direction:column; gap:6px; }
 .zoom button{ width:36px; height:36px; padding:0; font-size:1.25rem; line-height:1; }
-.ciel.suit .fiche{ right:72px; }
+.ciel.suit .fiche{ right:calc(var(--bord) + 48px); }
 .f-indic{ display:flex; flex-wrap:wrap; gap:3px; font-size:1.5rem; line-height:1; }
 .f-indic .volet{ min-width:.72em; }
 .f-cie{ margin:10px 0; font-weight:650; font-stretch:112%; font-size:1rem; }
@@ -101,8 +114,8 @@ button:focus-visible, input:focus-visible{ outline:2px solid #F08DBB; outline-of
 /* Les couches : des interrupteurs, en haut a droite, a gauche du zoom. */
 /* Le coin en haut a droite, a gauche du zoom : les couches, puis la reponse
    du copilote quand il y en a une. */
-.coin{ position:absolute; top:24px; right:72px; display:flex; flex-direction:column;
-  align-items:flex-end; gap:10px; max-width:calc(100% - 120px - min(40%, 30rem)); }
+.coin{ position:absolute; top:24px; right:calc(var(--bord) + 48px); display:flex; flex-direction:column;
+  align-items:flex-end; gap:10px; max-width:min(50%, 34rem); }
 .couches{ display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
 .couches button{ font-size:.8125rem; padding:7px 12px; }
 /* Une couche active est rose, avec la croix qui la retire : on voit d'un
@@ -149,14 +162,14 @@ button:focus-visible, input:focus-visible{ outline:2px solid #F08DBB; outline-of
 .trouve b, .copilote b{ display:block; color:var(--encre); font-weight:650; }
 .trouve button, .copilote button{ padding:4px 10px; font-size:.75rem; }
 /* Les prochains passages : un petit tableau des departs, en volets. */
-.passages{ margin:.9em 0 0; font-size:.8125rem; font-variant-numeric:tabular-nums; }
+.passages{ margin:1.1em 0 0; font-family:var(--instrument); font-size:.75rem; font-variant-numeric:tabular-nums; }
 .passages[hidden]{ display:none; }
 .p-titre{ margin:0 0 4px; color:var(--pale); }
 .passages ol{ list-style:none; margin:0; padding:0; display:grid; gap:3px;
   grid-template-columns:max-content max-content max-content; column-gap:14px; }
 .passages li{ display:contents; }
 .passages li span{ padding:2px 0; }
-.p-indic{ display:inline-block; font-weight:700; font-stretch:112%; letter-spacing:.04em;
+.p-indic{ display:inline-block; font-weight:700; letter-spacing:.04em;
   color:var(--encre); }
 .p-indic.claque{ animation:claque 120ms linear; }
 .p-dans{ color:#F08DBB; text-align:right; }
@@ -168,20 +181,19 @@ button:focus-visible, input:focus-visible{ outline:2px solid #F08DBB; outline-of
 .bulle b{ display:block; color:var(--encre); font-stretch:112%; font-size:.9375rem; }
 .bulle small{ display:block; margin-top:2px; font-size:.75rem; color:#F08DBB; }
 @media (max-width: 760px){
-  .ciel{ height:clamp(600px, 88svh, 760px); }
+  .ciel{ --bord:16px; --sol:calc(16px + var(--recouvre, 0px)); }
   .voile{ background:linear-gradient(180deg, rgba(8,14,20,.35) 0%, rgba(8,14,20,0) 18%,
     rgba(8,14,20,0) 46%, rgba(8,14,20,.9) 64%); }
-  .haut{ top:18px; left:18px; max-width:none; }
-  .desc, .legende, .teintes, .indice{ display:none; }
+  .haut, .aide, .teintes, .indice{ display:none; }
   /* Au-dessus des commandes, quelle que soit leur hauteur (mesuree par le script). */
-  .bas{ left:18px; right:18px; bottom:calc(var(--cles, 64px) + 30px); max-width:none; }
-  .cles{ left:18px; right:18px; bottom:18px; max-width:none; flex-direction:row; align-items:center;
+  .bas{ right:var(--bord); bottom:calc(var(--cles, 64px) + var(--sol) + 14px); max-width:none; }
+  .cles{ left:var(--bord); max-width:none; flex-direction:row; align-items:center;
     justify-content:space-between; }
   .horloge{ align-items:flex-start; }
   .horloge b{ font-size:1.25rem; }
   .cles{ flex-wrap:wrap; row-gap:8px; }
   .frise{ order:-1; width:100%; }
-  .fiche{ top:auto; right:12px; left:12px; bottom:calc(var(--cles, 64px) + 26px); width:auto;
+  .fiche{ top:auto; right:12px; left:12px; bottom:calc(var(--cles, 64px) + var(--sol) + 10px); width:auto;
     padding:12px 14px; }
   .fiche dl{ gap:2px 12px; font-size:.75rem; }
   .f-cie{ margin:6px 0; }
@@ -191,16 +203,18 @@ button:focus-visible, input:focus-visible{ outline:2px solid #F08DBB; outline-of
   /* En suivant un avion, la fiche a besoin de la place : seules restent les
      commandes du suivi. */
   .ciel.suit .horloge, .ciel.suit .temps-bouton{ display:none; }
-  .zoom{ top:16px; right:16px; }
+  .zoom{ top:16px; }
+  .zoom button{ width:44px; height:44px; }
   .ciel.suit .fiche{ right:12px; top:auto; }
-  .coin{ top:58px; left:18px; right:64px; max-width:none; align-items:stretch; gap:8px; }
+  .coin{ top:16px; left:var(--bord); right:72px; max-width:none; align-items:stretch; gap:8px; }
   .couches{ justify-content:flex-start; }
-  .couches button{ font-size:.75rem; padding:5px 9px; }
+  .couches button{ font-size:.8125rem; padding:7px 10px; }
   .chercher, .trouve, .copilote{ width:auto; }
   /* Sous 16 px, un telephone agrandit la page quand on touche le champ. */
   .ch-champ{ font-size:1rem; padding:7px 10px; }
   /* Le titre doit rester sous le globe : le tableau des passages, comme
      la legende, ne tient que sur un grand ecran. */
   .passages{ display:none; }
-  .actions{ flex:1 1 auto; }
+  .actions{ flex:1 1 100%; flex-wrap:nowrap; justify-content:stretch; }
+  .actions button{ flex:1 1 auto; min-height:44px; }
 }

@@ -44,7 +44,7 @@ showWidgetBorder = true
 showSidebarBorder = true
 font = "Archivo:https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap, sans-serif"
 headingFont = "Archivo, sans-serif"
-codeFont = "JetBrains Mono:https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap, monospace"
+codeFont = "B612 Mono:https://fonts.googleapis.com/css2?family=B612+Mono:wght@400;700&display=swap, monospace"
 baseFontSize = 16
 # Pas de variante par theme pour cette cle (Streamlit 1.61) : les graphes
 # du tableau de bord sont en Plotly et lisent PALETTE, accordee au theme.

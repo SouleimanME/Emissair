@@ -187,6 +187,56 @@ ECARTS_JOURS = 7
 
 ECARTS_MAX = 6
 
+#: Ceux qu'on voit d'emblée ; les autres se déplient.
+ECARTS_EN_TETE = 3
+
+
+def _ligne_ecart(ligne) -> str:
+    """Un aeroport qui s'ecarte de sa normale : de combien, quand, et par quel temps."""
+    hausse = ligne.ecart_relatif > 0
+    if ligne.presence_moyenne == 0:
+        valeur, mot = "0", "aucun appareil"
+    else:
+        valeur = f"{'+' if hausse else '−'}{abs(ligne.ecart_relatif) * 100:.0f}\u00a0%"
+        mot = "plus chargé" if hausse else "plus calme"
+    lieu = ", ".join(str(v) for v in (ligne.airport_municipality, ligne.airport_iso_country) if v)
+    detail = (
+        f"Le {jour_lisible(ligne.jour)} : {decimal(ligne.presence_moyenne)} appareils "
+        f"par relevé dans son rayon, contre {decimal(ligne.presence_normale)} d'habitude."
+    )
+    if ligne.jours > 1:
+        detail += f" Écart retenu {ligne.jours} jours sur sept."
+    if hasattr(ligne, "phenomene"):
+        temps = meteo.explication(ligne._asdict())
+        # Un temps calme ne dit rien de l'écart : répété sur cinq lignes
+        # de suite, il noyait celle où la météo compte.
+        if temps != meteo.CALME:
+            detail += f'<span class="ecart-meteo">{html.escape(temps)}</span>'
+    return (
+        f'<li class="ecart"><div><div class="ecart-nom">{html.escape(str(ligne.airport_label))}</div>'
+        f'<div class="ecart-lieu">{html.escape(lieu)}</div></div>'
+        f'<div class="ecart-val {"haut" if hausse else "bas"}">{valeur}<small>{mot}</small></div>'
+        f'<div class="ecart-detail">{detail}</div></li>'
+    )
+
+
+def _liste_ecarts(lignes: list[str]) -> str:
+    """Les premiers ecarts en clair, les autres a deplier."""
+    tete, reste = "".join(lignes[:ECARTS_EN_TETE]), lignes[ECARTS_EN_TETE:]
+    suite = (
+        f'<details class="ecarts-suite"><summary>Voir {len(reste)} autres aéroports</summary>'
+        f'<ul class="ecart-list">{"".join(reste)}</ul></details>'
+        if len(reste) > 1
+        else ""
+    )
+    if len(reste) == 1:
+        tete += reste[0]
+    return (
+        f'<ul class="ecart-list">{tete}</ul>{suite}'
+        if lignes
+        else '<p class="brief-lede">Rien à signaler : le trafic suit son rythme habituel.</p>'
+    )
+
 
 def render_ecarts() -> None:
     """Aeroports dont l'activite s'est nettement ecartee de leur normale.
@@ -252,36 +302,7 @@ def render_ecarts() -> None:
             "aéroport ne s'est nettement écarté de sa normale des 28 jours précédents."
         )
 
-    lignes = []
-    for ligne in ecarts.head(ECARTS_MAX).itertuples():
-        hausse = ligne.ecart_relatif > 0
-        if ligne.presence_moyenne == 0:
-            valeur, mot = "0", "aucun appareil"
-        else:
-            valeur = f"{'+' if hausse else '−'}{abs(ligne.ecart_relatif) * 100:.0f}\u00a0%"
-            mot = "plus chargé" if hausse else "plus calme"
-        lieu = ", ".join(
-            str(v) for v in (ligne.airport_municipality, ligne.airport_iso_country) if v
-        )
-        detail = (
-            f"Le {jour_lisible(ligne.jour)} : {decimal(ligne.presence_moyenne)} appareils "
-            f"par relevé dans son rayon, contre {decimal(ligne.presence_normale)} d'habitude."
-        )
-        if ligne.jours > 1:
-            detail += f" Écart retenu {ligne.jours} jours sur sept."
-        if "phenomene" in ecarts.columns:
-            detail += f'<span class="ecart-meteo">{html.escape(meteo.explication(ligne._asdict()))}</span>'
-        lignes.append(
-            f'<li class="ecart"><div><div class="ecart-nom">{html.escape(str(ligne.airport_label))}</div>'
-            f'<div class="ecart-lieu">{html.escape(lieu)}</div></div>'
-            f'<div class="ecart-val {"haut" if hausse else "bas"}">{valeur}<small>{mot}</small></div>'
-            f'<div class="ecart-detail">{detail}</div></li>'
-        )
-    liste = (
-        f'<ul class="ecart-list">{"".join(lignes)}</ul>'
-        if lignes
-        else '<p class="brief-lede">Rien à signaler : le trafic suit son rythme habituel.</p>'
-    )
+    liste = _liste_ecarts([_ligne_ecart(e) for e in ecarts.head(ECARTS_MAX).itertuples()])
 
     st.markdown(
         '<section class="ecarts" aria-labelledby="ecarts-titre">'
@@ -289,12 +310,13 @@ def render_ecarts() -> None:
         '<p class="byline">Détection statistique, sans modèle de langage</p>'
         '<div class="brief-title" id="ecarts-titre">Ce qui sort de l\'ordinaire</div>'
         f'<p class="brief-lede">{lede}</p>'
+        '<details class="methode"><summary>Comment c\'est calculé</summary>'
         '<p class="brief-note">Normale : médiane des 28 jours précédents ; écart retenu '
         "au-delà de 3,5 écarts robustes et de 30\u00a0%. Un écart peut venir du trafic "
         "réel ou de la couverture des récepteurs OpenSky : une présence nulle signale "
         "le plus souvent un récepteur en panne, pas un aéroport fermé. Météo : "
-        "Open-Météo sur place, le phénomène le plus gênant du jour ; une coïncidence "
-        "dans le temps, pas une preuve de cause.</p>"
+        "Open-Météo sur place, dite seulement quand un phénomène a pu gêner les vols ; une "
+        "coïncidence dans le temps, pas une preuve de cause.</p></details>"
         f"</div><div>{liste}</div></section>",
         unsafe_allow_html=True,
     )

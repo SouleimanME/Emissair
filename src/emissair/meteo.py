@@ -82,6 +82,10 @@ def phenomene_lisible(ligne: Mapping[str, Any]) -> str | None:
     return texte
 
 
+#: Rien à signaler : ni phénomène, ni absence à expliquer.
+CALME = "Pas de météo marquante sur place."
+
+
 def explication(ligne: Mapping[str, Any]) -> str:
     """La phrase météo d'un écart : le temps sur place, et ce qu'on peut en dire."""
     if not ligne.get("meteo_connue"):
@@ -101,7 +105,7 @@ def explication(ligne: Mapping[str, Any]) -> str:
                 "Pas de météo marquante sur place : la cause est sans doute ailleurs "
                 "(couverture du réseau, fermeture, grève)."
             )
-        return "Pas de météo marquante sur place."
+        return CALME
 
     if ligne.get("meteo_explique_probablement"):
         return f"{phenomene} : explication probable de la baisse."

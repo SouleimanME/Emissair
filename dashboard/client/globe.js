@@ -741,15 +741,17 @@ export default function (component) {
   const cadrer = () => {
     const r = racine.getBoundingClientRect();
     W = r.width; H = r.height;
+    // Le bas du globe passe sous la fiche du releve : il se centre au-dessus.
+    const libre = H - (parseFloat(getComputedStyle(racine).getPropertyValue('--recouvre')) || 0);
     dpr = Math.min(window.devicePixelRatio || 1, QUALITES[memoire.qualite].densite);
     toile.width = Math.round(W * dpr); toile.height = Math.round(H * dpr);
     if (W >= 760) {
-      cxRepos = W * 0.66; cxSuivi = W * 0.36; cyRepos = cySuivi = H * 0.5; R = Math.min(H * 0.43, W * 0.3);
+      cxRepos = W * 0.67; cxSuivi = W * 0.36; cyRepos = cySuivi = libre * 0.5; R = Math.min(libre * 0.45, W * 0.3);
     } else {
       // Sous la recherche et les couches ; plus haut quand la fiche, en bas,
       // prend la place du titre.
-      cxRepos = cxSuivi = W / 2; R = Math.min(W * 0.44, H * 0.235);
-      cyRepos = H * 0.4; cySuivi = H * 0.33;
+      cxRepos = cxSuivi = W / 2; R = Math.min(W * 0.45, libre * 0.25);
+      cyRepos = 112 + R; cySuivi = libre * 0.33;
     }
     placer();
     sale = true;

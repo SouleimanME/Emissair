@@ -138,7 +138,7 @@ def rgb_phases() -> dict[str, tuple[int, ...]]:
     return {phase: tuple(rgb(teinte)) for phase, teinte in couleurs_phases().items()}
 
 
-THEME_CSS = client.lire("theme.css") + client.lire("chargement.css")
+THEME_CSS = "".join(map(client.lire, ("theme.css", "hall.css", "chargement.css")))
 
 #: Fragments d'agent utilisateur des terminaux tenus en main.
 HANDHELD_HINTS = ("android", "iphone", "ipod", "ipad", "windows phone", "mobile")
@@ -172,6 +172,11 @@ def _variables_css(tokens: dict[str, str], selecteur: str) -> str:
     lignes = [f"--{nom}:{tokens[cle]};" for nom, cle in correspondance.items()]
     if tokens is TOKENS_NUIT:
         lignes.append("--ai-soft:rgba(125,170,227,0.10);")
+        # Sur un fond sombre, l'ombre se voit à peine : un filet clair au bord
+        # de la fiche dit la hauteur à sa place.
+        filet = "0 0 0 1px rgba(227,231,225,.09)"
+        lignes.append(f"--ombre-1:{filet},0 6px 16px -8px rgba(0,0,0,.6);")
+        lignes.append(f"--ombre-2:{filet},0 30px 60px -24px rgba(0,0,0,.8);")
     return selecteur + "{" + "".join(lignes) + "}"
 
 

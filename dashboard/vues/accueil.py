@@ -204,7 +204,9 @@ def _render_fraicheur(last_seen: pd.Timestamp, age_minutes: float) -> None:
         )
 
 
-def _render_indicateurs(overview: pd.Series, en_vol: list[int], airports_active: int) -> None:
+def _render_indicateurs(
+    overview: pd.Series, en_vol: list[int], airports_active: int, historique: str
+) -> None:
     """Une bande de cases sur un filet.
 
     L'évolution du nombre d'appareils en vol, seule valeur qui respire, puis
@@ -233,7 +235,7 @@ def _render_indicateurs(overview: pd.Series, en_vol: list[int], airports_active:
                 stat_card(
                     "Positions collectées",
                     nombre(int(overview["positions"])),
-                    "depuis le début",
+                    f"en {historique} de relevés",
                 ),
                 stat_card(
                     "Aéronefs distincts",
@@ -316,9 +318,16 @@ def _render_body(page: Composition) -> None:
     # Autonome : suivre un avion ne recalcule que le globe.
     page.section("Le globe", section_autonome, "Le globe", render_ciel, en_vol, last_seen)
 
-    _render_fraicheur(last_seen, age_minutes)
-    _render_indicateurs(overview, vol["aeronefs"].tolist(), int(airports_active))
-    st.caption(f"Historique couvert : {anciennete(span_hours * 60)} de relevés.")
+    # Une fiche posée au bord du globe : elle dépasse sur le premier écran, et
+    # dit ainsi que la page continue.
+    with st.container(key="releve"):
+        _render_fraicheur(last_seen, age_minutes)
+        _render_indicateurs(
+            overview,
+            vol["aeronefs"].tolist(),
+            int(airports_active),
+            anciennete(span_hours * 60),
+        )
 
     # -- Indice carbone ----------------------------------------------------
     # L'analyse la plus originale du projet, dite en une phrase ici ; son
@@ -349,13 +358,22 @@ def _render_body(page: Composition) -> None:
         page.section("Lecture du relevé", render_briefing_card, f"{last_seen:%d/%m %H:%M}")
 
     # -- Pied de page ------------------------------------------------------
-    st.divider()
-    st.caption(
-        f"Dernier relevé : {last_seen:%Y-%m-%d %H:%M:%S} UTC | "
-        f"Page rafraîchie à {datetime.now(UTC):%H:%M:%S} UTC | "
-        f"Entrepôt : {SETTINGS.resolved_duckdb_path.name} | "
-        "Sources : OpenSky Network (Schäfer et al., IPSN 2014) + adsb.lol (ODbL) + "
-        "OurAirports + Open-Météo + OpenFlights + EMEP/EEA (© EUROCONTROL)"
+    st.markdown(_pied_de_page(last_seen), unsafe_allow_html=True)
+
+
+def _pied_de_page(last_seen: pd.Timestamp) -> str:
+    """D'où viennent les données, de quand elles datent, où lire le code."""
+    return (
+        '<footer class="pied">'
+        '<div><p class="pied-titre">Sources</p><p>OpenSky Network (Schäfer et al., IPSN 2014), '
+        "adsb.lol (ODbL), OurAirports, Open-Météo, OpenFlights, EMEP/EEA (© EUROCONTROL).</p></div>"
+        '<div><p class="pied-titre">Fraîcheur</p>'
+        f"<p>Dernier relevé le {moment_lisible(last_seen)}.<br>"
+        f"Page composée à {datetime.now(UTC):%H:%M:%S} UTC.</p></div>"
+        '<div><p class="pied-titre">Projet</p>'
+        f'<p><a href="{hall.CODE_SOURCE}" target="_blank" rel="noopener noreferrer">Code source</a><br>'
+        '<a href="architecture" data-hall="page" data-cible="Architecture">Comment c\'est construit</a>'
+        "</p></div></footer>"
     )
 
 
@@ -490,8 +508,6 @@ def _tenir_le_lien() -> None:
 
 def page_radar() -> None:
     _ouvrir_le_lien()
-    # Le script du tableau des departs et du bandeau ; sans rendu propre.
-    _composant_navigation()(key="hall_navigation")
     # Les filtres sont DANS le fragment, au-dessus de la carte : en changer
     # ne rejoue que ce bloc, et tout ce qu'ils restreignent s'y trouve.
     st.fragment(render)()
@@ -502,7 +518,3 @@ def page_radar() -> None:
 
 def _composant_lien():
     return st.components.v2.component("lien_partageable", js=liens.JS)
-
-
-def _composant_navigation():
-    return st.components.v2.component("hall_navigation", js=hall.NAVIGATION_JS)

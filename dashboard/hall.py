@@ -11,7 +11,9 @@ titre, est dans `ciel.py`) :
 - le TABLEAU DES DEPARTS comme sommaire : chaque rubrique, ce qu'elle
   montre en ce moment, et l'action qu'ouvre la ligne. Ses lettres
   claquent comme celles d'un tableau Solari quand il entre a l'ecran ;
-- un BANDEAU D'EMBARQUEMENT qui suit le lecteur une fois le tableau passe.
+- un BANDEAU D'EMBARQUEMENT qui suit le lecteur une fois le tableau passe ;
+- une ENSEIGNE, sur toutes les pages : le nom du site et, sur telephone, le
+  menu que Streamlit y replie dans une barre laterale masquee.
 
 S'y ajoute une PALETTE (Ctrl K, Cmd K ou /) : une recherche sur les
 memes rubriques, pour qui prefere le clavier a la souris.
@@ -38,6 +40,17 @@ PAGES = {
     "Copilote IA": "copilote",
     "Données ouvertes": "donnees",
     "Architecture": "architecture",
+}
+
+#: Le depot du projet : la palette et le pied de page y menent.
+CODE_SOURCE = "https://github.com/SouleimanME/Emissair"
+
+#: Le menu du telephone : nom de la page, chemin, libelle qui tient sur la ligne.
+MENU = {
+    "Radar": ("./", "Radar"),
+    "Copilote IA": ("copilote", "Copilote"),
+    "Données ouvertes": ("donnees", "Données"),
+    "Architecture": ("architecture", "Architecture"),
 }
 
 
@@ -81,12 +94,10 @@ def apercus(
 
 
 def _ligne(nom: str, apercu: str, genre: str, chemin: str) -> str:
-    porte = "Ouvrir l'onglet" if genre == "onglet" else "Ouvrir la page"
     return (
         f'<a class="depart" href="{chemin}" data-hall="{genre}" data-cible="{nom}">'
         f'<span class="dest">{nom}</span>'
         f'<span class="voir">{apercu}</span>'
-        f'<span class="porte">{porte}</span>'
         "</a>"
     )
 
@@ -101,8 +112,8 @@ def _chercher(classe: str, libelle: str) -> str:
 
 def tableau_departs(textes: dict[str, str]) -> str:
     """Le sommaire du projet, compose comme un tableau des departs."""
-    onglets = "".join(_ligne(nom, textes.get(nom, ""), "onglet", "#") for nom in ONGLETS)
-    pages = "".join(
+    lignes = "".join(_ligne(nom, textes.get(nom, ""), "onglet", "#") for nom in ONGLETS)
+    lignes += "".join(
         _ligne(nom, textes.get(nom, ""), "page", chemin) for nom, chemin in PAGES.items()
     )
     return (
@@ -112,12 +123,30 @@ def tableau_departs(textes: dict[str, str]) -> str:
         '<p class="departs-chapeau">Chaque rubrique du projet, avec ce qu\'elle montre '
         "en ce moment.</p>"
         f"{_chercher('departs-chercher', 'Tout chercher')}</div>"
-        '<div class="departs-cols" aria-hidden="true">'
-        "<span>Destination</span><span>À voir</span><span></span></div>"
-        f"{onglets}"
-        '<p class="departs-groupe">Autres pages</p>'
-        f"{pages}"
+        f'<div class="departs-lignes">{lignes}</div>'
         "</nav>"
+    )
+
+
+def enseigne(page: str) -> str:
+    """Le nom du site et le menu du telephone, `page` etant celle a l'ecran.
+
+    L'accent du E est dessine (une aile en montee), donc tu aux lecteurs
+    d'ecran, qui lisent le nom ecrit dans `aria-label`.
+    """
+    ici = {page: ' aria-current="page"'}
+    liens = "".join(
+        f'<a href="{chemin}" data-hall="page" data-cible="{nom}"{ici.get(nom, "")}>{court}</a>'
+        for nom, (chemin, court) in MENU.items()
+    )
+    return (
+        '<div class="enseigne">'
+        '<a class="marque" href="./" data-hall="page" data-cible="Radar" aria-label="Émissair, accueil">'
+        '<span aria-hidden="true"><i></i>Emissair</span></a>'
+        '<a class="enseigne-chercher" href="#" data-hall="palette" aria-label="Rechercher">'
+        '<span class="icone" aria-hidden="true">search</span></a>'
+        f'<nav class="menu" aria-label="Pages">{liens}</nav>'
+        "</div>"
     )
 
 
@@ -170,6 +199,8 @@ _RUBRIQUES = [{"nom": nom, "genre": "onglet", "chemin": "#", "voir": ""} for nom
 #: les apercus y entrent par `textContent`, jamais comme du HTML.
 _NAVIGATION_JS = client.lire("hall.js")
 
-NAVIGATION_JS = _NAVIGATION_JS.replace(
-    "__RUBRIQUES__", json.dumps(_RUBRIQUES, ensure_ascii=False)
-).replace("__MOTS__", json.dumps(MOTS_CLES, ensure_ascii=False))
+NAVIGATION_JS = (
+    _NAVIGATION_JS.replace("__RUBRIQUES__", json.dumps(_RUBRIQUES, ensure_ascii=False))
+    .replace("__MOTS__", json.dumps(MOTS_CLES, ensure_ascii=False))
+    .replace("__CODE__", CODE_SOURCE)
+)

@@ -13,10 +13,12 @@ export default function () {
     const bloc = doc.querySelector('[data-testid="stTabs"]');
     return bloc ? [...bloc.querySelectorAll('[role="tab"]')] : [];
   };
+  // Sur telephone, Streamlit replie son menu dans la barre laterale : ses liens
+  // y restent utilisables, et changent de page sans recharger le site.
   const navigation = (nom) =>
-    [...doc.querySelectorAll('[data-testid="stTopNavLink"], [data-testid="stNavLink"]')]
+    [...doc.querySelectorAll('[data-testid="stTopNavLink"], [data-testid="stSidebarNavLink"]')]
       .find((l) => l.textContent.includes(nom));
-  let annonce = null;
+  let annonce = null, enAttente = null;
   const marquer = () => {
     const actif = onglets().find((t) => t.getAttribute('aria-selected') === 'true');
     const nom = actif ? actif.textContent.trim() : null;
@@ -65,7 +67,9 @@ export default function () {
     }
     const onglet = onglets().find((t) => t.textContent.trim() === cible);
     if (!onglet) {
-      // Hors de la page Radar, les onglets n'existent pas : on y revient.
+      // Hors de la page Radar, les onglets n'existent pas : on y revient, et
+      // l'onglet s'ouvrira quand ils seront la (voir `accrocher`).
+      enAttente = cible;
       const radar = navigation('Radar');
       if (radar) radar.click();
       return;
@@ -88,7 +92,7 @@ export default function () {
     { nom: 'Revenir au globe', genre: 'haut', voir: 'Le premier écran : les avions du dernier relevé' },
     { nom: 'Copier le lien de cette vue', genre: 'copier',
       voir: 'L\'avion suivi, la recherche, l\'onglet et les filtres en cours' },
-    { nom: 'Code source', genre: 'lien', chemin: 'https://github.com/SouleimanME/Emissair',
+    { nom: 'Code source', genre: 'lien', chemin: '__CODE__',
       voir: 'Le dépôt GitHub du projet, dans un nouvel onglet' },
   ];
   const GENRES = { onglet: 'Onglet', page: 'Page', haut: 'Action', copier: 'Action', lien: 'Lien externe', avions: 'Globe' };
@@ -309,11 +313,27 @@ export default function () {
     dock.toggleAttribute('inert', !passe);
     dock.setAttribute('aria-hidden', passe ? 'false' : 'true');
   };
+  // Telephone : le menu s'efface quand on descend, revient quand on remonte.
+  // Un seuil de dix pixels : le doigt qui tremble ne le fait pas clignoter.
+  // Avec une conversation en cours, Streamlit change de zone de defilement.
+  const ZONES = '[data-testid="stMain"], [data-testid="stAppScrollToBottomContainer"]';
+  let hauteur = 0;
+  const suivreLeSens = (zone) => {
+    const y = zone.scrollTop;
+    if (Math.abs(y - hauteur) < 10) return;
+    doc.documentElement.toggleAttribute('data-descend', y > hauteur && y > 120);
+    hauteur = y;
+  };
   let attente = false;
-  doc.addEventListener('scroll', () => {
+  doc.addEventListener('scroll', (e) => {
     if (attente) return;
     attente = true;
-    requestAnimationFrame(() => { attente = false; montrer(); });
+    const zone = e.target;
+    requestAnimationFrame(() => {
+      attente = false;
+      if (zone.matches && zone.matches(ZONES)) suivreLeSens(zone);
+      montrer();
+    });
   }, { capture: true, passive: true });
   // Sur Mac, le raccourci affiche s'ecrit avec la touche Commande.
   const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
@@ -328,6 +348,11 @@ export default function () {
       doc.querySelectorAll('kbd[data-touche]').forEach((k) => {
         if (k.textContent !== '⌘ K') k.textContent = '⌘ K';
       });
+    }
+    if (enAttente && onglets().length) {
+      const cible = enAttente;
+      enAttente = null;
+      aller('onglet', cible, '#');
     }
     montrer();
     marquer();

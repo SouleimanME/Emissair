@@ -111,5 +111,6 @@
 
 /* Le globe garde sa place avant d'arriver : sans quoi toute la page saute
    d'un écran quand il se monte. Son composant reprend la même hauteur. */
-:root{ --ciel-hauteur:clamp(560px, 86vh, 880px); }
-.st-key-ciel{ min-height:var(--ciel-hauteur); border-radius:10px; background:#101B26; }
+:root{ --ciel-hauteur:clamp(600px, calc(100svh - 60px), 1040px); }
+.st-key-ciel{ min-height:var(--ciel-hauteur); background:#0C141C; }
+@media (max-width: 767px){ :root{ --ciel-hauteur:clamp(600px, calc(100svh - 132px), 820px); } }

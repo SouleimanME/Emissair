@@ -28,8 +28,20 @@ def test_tableau_liste_chaque_rubrique_avec_son_action():
         assert f'data-hall="onglet" data-cible="{nom}"' in tableau
     for nom, chemin in hall.PAGES.items():
         assert f'href="{chemin}" data-hall="page" data-cible="{nom}"' in tableau
-    assert tableau.count("Ouvrir l'onglet") == len(hall.ONGLETS)
-    assert tableau.count("Ouvrir la page") == len(hall.PAGES)
+    assert tableau.count('class="depart"') == len(hall.ONGLETS) + len(hall.PAGES)
+
+
+def test_l_enseigne_mene_a_toutes_les_pages_et_marque_celle_a_l_ecran():
+    # Sur telephone, c'est le seul menu : Streamlit y replie le sien dans une
+    # barre laterale que le site masque.
+    assert set(hall.MENU) == {"Radar"} | set(hall.PAGES)
+    for page in hall.MENU:
+        enseigne = hall.enseigne(page)
+        for nom in hall.MENU:
+            assert f'data-hall="page" data-cible="{nom}"' in enseigne
+        assert enseigne.count('aria-current="page"') == 1
+        assert f'data-cible="{page}" aria-current="page"' in enseigne
+        assert 'data-hall="palette"' in enseigne
 
 
 def test_bandeau_cache_par_defaut_et_complet():

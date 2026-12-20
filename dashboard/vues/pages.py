@@ -6,6 +6,7 @@ import streamlit as st
 
 import copilote
 import donnees
+import hall
 from socle.graphes import graphique, theme_copilote
 from socle.reglages import SETTINGS
 from vues.accueil import page_radar
@@ -34,7 +35,7 @@ def page_donnees() -> None:
 
 def naviguer() -> None:
     """Déclare les pages et affiche celle que demande l'adresse."""
-    st.navigation(
+    page = st.navigation(
         [
             _page_accueil(),
             st.Page(
@@ -57,4 +58,9 @@ def naviguer() -> None:
             ),
         ],
         position="top",
-    ).run()
+    )
+    # Le script du hall sert toutes les pages : la recherche (Ctrl K) manquait
+    # à qui arrivait directement sur le copilote.
+    st.components.v2.component("hall_navigation", js=hall.NAVIGATION_JS)(key="hall_navigation")
+    st.markdown(hall.enseigne(page.title), unsafe_allow_html=True)
+    page.run()
