@@ -6,6 +6,8 @@ qui resterait celle du premier visiteur."""
 
 from __future__ import annotations
 
+from urllib.parse import quote
+
 import streamlit as st
 
 import client
@@ -138,7 +140,14 @@ def rgb_phases() -> dict[str, tuple[int, ...]]:
     return {phase: tuple(rgb(teinte)) for phase, teinte in couleurs_phases().items()}
 
 
-THEME_CSS = "".join(map(client.lire, ("theme.css", "hall.css", "chargement.css")))
+#: Le sol vu d'avion : des courbes de niveau qui se raccordent bord a bord
+#: (une somme de sinusoides periodiques, tracee par contourpy). Le dessin sert
+#: de masque, la couleur vient du theme. En ligne dans la feuille : le serveur
+#: de fichiers de Streamlit sert un SVG en texte brut.
+RELIEF = quote(client.lire("relief.svg"), safe=" '=/:")
+
+THEME_CSS = "".join(map(client.lire, ("theme.css", "hall.css", "chargement.css", "descente.css")))
+THEME_CSS += f':root{{--relief:url("data:image/svg+xml,{RELIEF}")}}'
 
 #: Fragments d'agent utilisateur des terminaux tenus en main.
 HANDHELD_HINTS = ("android", "iphone", "ipod", "ipad", "windows phone", "mobile")

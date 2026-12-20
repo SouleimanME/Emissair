@@ -91,7 +91,7 @@ def _lire(base: str, sql: str, params: tuple = ()) -> pd.DataFrame:
 def page_donnees(entrepot: Path, dbt_project_dir: Path, theme, graphique: Callable) -> None:
     st.markdown(
         """
-        <div class="page-head">
+        <div class="page-head midi">
           <div class="page-title" role="heading" aria-level="1">Données ouvertes</div>
           <p class="page-lede">Les tables qu'Émissair a le droit de republier, avec leur
           dictionnaire, en téléchargement et en SQL. Les positions OpenSky qui nourrissent

@@ -313,6 +313,13 @@ export default function () {
     dock.toggleAttribute('inert', !passe);
     dock.setAttribute('aria-hidden', passe ? 'false' : 'true');
   };
+  // L'en-tete prend la couleur de la nuit tant qu'il survole un ciel sombre :
+  // le globe, ou l'en-tete d'une page qui n'est pas en plein jour.
+  const ciel = () => {
+    const sombre = doc.querySelector('.st-key-ciel, .page-head:not(.midi)');
+    const sous = !!sombre && sombre.getBoundingClientRect().bottom > 60;
+    doc.documentElement.toggleAttribute('data-sous-ciel', sous);
+  };
   // Telephone : le menu s'efface quand on descend, revient quand on remonte.
   // Un seuil de dix pixels : le doigt qui tremble ne le fait pas clignoter.
   // Avec une conversation en cours, Streamlit change de zone de defilement.
@@ -333,6 +340,7 @@ export default function () {
       attente = false;
       if (zone.matches && zone.matches(ZONES)) suivreLeSens(zone);
       montrer();
+      ciel();
     });
   }, { capture: true, passive: true });
   // Sur Mac, le raccourci affiche s'ecrit avec la touche Commande.
@@ -355,6 +363,7 @@ export default function () {
       aller('onglet', cible, '#');
     }
     montrer();
+    ciel();
     marquer();
   };
   accrocher();

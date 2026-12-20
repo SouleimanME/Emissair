@@ -3,9 +3,8 @@
 /* ------------------------------------------------------------------ */
 /* Trois pieces empruntees a l'aerogare, et a elle seule : les volets du
    tableau Solari pour le chiffre du releve, le tableau des departs pour
-   le sommaire, un bandeau d'embarquement qui suit le lecteur. Le tableau
-   est la seule surface sombre de la page claire : c'est la piece forte,
-   tout le reste garde la carte aeronautique. */
+   le sommaire, un bandeau d'embarquement qui suit le lecteur. Hors du ciel
+   (descente.css), le tableau est la seule surface sombre de la page claire. */
 :root{
   --board:      #16212C;
   --board-cell: #22303B;
