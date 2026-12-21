@@ -3,7 +3,7 @@
 /* ------------------------------------------------------------------ */
 /* Lire une page, c'est perdre de l'altitude. On part de la nuit (le globe,
    ou le haut d'une page), on passe un horizon, des nuages, et on finit au
-   sol, sur la piste du pied de page. Chaque page a sa lumiere : le radar
+   sol, sur l'asphalte du pied de page. Chaque page a sa lumiere : le radar
    descend de nuit, le copilote a l'aube, les donnees en plein jour,
    l'architecture au crepuscule.
 
@@ -135,19 +135,11 @@ html[data-emissair="dark"] .page-head.midi::before{
     transparent 100%);
 }
 
-/* -- Au sol : le pied de page est le seuil de piste, ses bandes blanches,
-   puis l'asphalte. --------------------------------------------------- */
-/* Les bandes du seuil, en deux groupes de part et d'autre de l'axe, comme
-   on les voit en courte finale. */
-.pied{ position:relative; border-top:none; padding-top:112px;
+/* -- Au sol : le pied de page pose sur l'asphalte. ---------------------- */
+.pied{ position:relative; border-top:none; padding-top:var(--s-7);
   margin-top:calc(var(--s-7) + var(--s-5)); }
 .pied::before{ top:0; bottom:calc(-1 * (var(--s-7) + 56px + var(--s-5)));
-  --bandes:repeating-linear-gradient(90deg, #DCE0DC 0 10px, transparent 10px 26px);
-  background:
-    var(--bandes) calc(50% - 262px) 24px / 426px 52px no-repeat,
-    var(--bandes) calc(50% + 270px) 24px / 426px 52px no-repeat,
-    var(--asphalte);
-}
+  background:var(--asphalte); }
 .pied p{ color:var(--ciel-voile); }
 .pied .pied-titre{ color:var(--ciel-encre); }
 .pied a{ color:#9EC3EE; }
@@ -182,6 +174,4 @@ html[data-sous-ciel] :is(.marque, .enseigne-chercher){ color:var(--ciel-encre) !
 
 @media (max-width: 640px){
   .page-head::before{ top:-200px; }
-  .pied{ padding-top:104px; }
-  .pied::before{ background-size:calc(50% - 24px) 44px; background-position:0 24px, 100% 24px, 0 0; }
 }
