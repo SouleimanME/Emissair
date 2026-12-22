@@ -67,7 +67,7 @@ def verdict(
         return False, (
             f"Declencheur externe muet depuis {heures:.1f} h (seuil {seuil_heures:g} h). "
             "Son jeton GitHub a probablement expire : la collecte n'est plus horaire. "
-            "Voir docs/surveillance-externe.md."
+            "Voir docs/deploiement.md."
         )
     return True, f"Declencheur externe actif : derniere collecte lancee il y a {heures:.1f} h."
 

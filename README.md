@@ -1,9 +1,8 @@
 # Émissair
 
-**Le trafic aérien mondial, collecté chaque heure, modélisé, testé, et
-interrogeable en français.** Un pipeline de données complet, en production
-depuis août 2026, et un copilote IA dont chaque chiffre vient d'une requête
-qu'on peut relire.
+**Le trafic aérien mondial, relevé chaque heure depuis août 2026.** Le pipeline
+collecte, contrôle et publie les données ; le site les montre ; un copilote répond
+en français aux questions, avec le SQL qu'il a exécuté.
 
 [![CI](https://github.com/SouleimanME/Emissair/actions/workflows/ci.yml/badge.svg)](https://github.com/SouleimanME/Emissair/actions/workflows/ci.yml)
 [![Collecte](https://github.com/SouleimanME/Emissair/actions/workflows/collect.yml/badge.svg)](https://github.com/SouleimanME/Emissair/actions/workflows/collect.yml)
@@ -12,8 +11,8 @@ qu'on peut relire.
 
 **[Ouvrir la démo](https://emissair.streamlit.app/~/+/)**, ou aller droit à une vue :
 [les avions d'Air France](https://emissair.streamlit.app/~/+/?cherche=Air+France),
-[l'indice carbone](https://emissair.streamlit.app/~/+/?onglet=carbone),
-[la prévision à 24 h](https://emissair.streamlit.app/~/+/?onglet=trafic),
+[l'indice carbone](https://emissair.streamlit.app/~/+/carbone),
+[la prévision à 24 h](https://emissair.streamlit.app/~/+/trafic),
 [le copilote](https://emissair.streamlit.app/~/+/copilote),
 [les données ouvertes](https://emissair.streamlit.app/~/+/donnees).
 
@@ -21,16 +20,15 @@ qu'on peut relire.
 
 Une position d'avion non collectée est perdue pour toujours. La donnée arrive
 en continu, incomplète, parfois fausse, sous un quota strict, et elle grossit.
-C'est le quotidien d'un data engineer, et ce qu'un notebook sur un CSV figé ne
-montre pas. Émissair traite ce problème de bout en bout, sans serveur à
-administrer et sans frais d'hébergement.
+Émissair la collecte, la contrôle et la publie sans serveur à administrer ni frais
+d'hébergement.
 
-| En chiffres, au 18 décembre 2026 | |
+| En chiffres, au 22 décembre 2026 | |
 |---|---|
-| Positions collectées | 40 millions |
-| Appareils distincts | 211 518 |
-| Contrôles de données à chaque passage | 196 |
-| Tests Python | 1 306 |
+| Positions collectées | 41 millions |
+| Appareils distincts | 212 455 |
+| Contrôles de données à chaque passage | 198 |
+| Tests Python | 1 323 |
 
 ## Trois résultats
 
@@ -41,7 +39,7 @@ longueur. L'âge de la flotte fait presque tout : la part d'avions récents est
 corrélée à l'indice à −0,71 sur les monocouloirs et −0,87 sur les gros porteurs.
 [Méthode et limites](docs/analyses.md#indice-carbone-des-compagnies--qui-fait-mieux-à-avion-et-distance-égaux-)
 
-[![Les compagnies qui émettent le moins et le plus de CO₂, à distance égale](docs/img/carbone.webp)](https://emissair.streamlit.app/~/+/?onglet=carbone)
+[![Les compagnies qui émettent le moins et le plus de CO₂, à distance égale](docs/img/carbone.webp)](https://emissair.streamlit.app/~/+/carbone)
 
 **Combien d'avions en vol demain à cette heure ?** Trois modèles sont mis en
 concurrence à chaque collecte, et seul le gagnant du backtest est publié. Le
@@ -50,7 +48,7 @@ mais à peine une simple médiane des quatre dernières semaines (6,5 %). En
 production, du 7 au 17 décembre 2026, les deux font jeu égal, à 4,3 %.
 [Détail](docs/analyses.md#les-24-prochaines-heures)
 
-[![Prévision du nombre d'avions en vol à 24 heures](docs/img/prevision.webp)](https://emissair.streamlit.app/~/+/?onglet=trafic)
+[![Prévision du nombre d'avions en vol à 24 heures](docs/img/prevision.webp)](https://emissair.streamlit.app/~/+/trafic)
 
 **Le trafic aérien se lit-il dans la pollution au sol ?** Presque pas : il
 explique environ 0,2 % de la variance du NO2. Un premier test concluait à un
@@ -64,7 +62,7 @@ flowchart LR
     S["OpenSky, adsb.lol<br/>OurAirports, Open-Meteo<br/>EMEP/EEA"]
     S -->|"Python, chaque heure"| L["Lac Parquet<br/>Cloudflare R2"]
     L --> D["dbt + DuckDB<br/>staging, intermediate, marts"]
-    D -->|"196 contrôles"| E["Entrepôt de service<br/>publié sur R2"]
+    D -->|"198 contrôles"| E["Entrepôt de service<br/>publié sur R2"]
     E --> T["Tableau de bord<br/>Streamlit"]
     E --> C["Copilote Claude<br/>SQL en bac à sable"]
     G["GitHub Actions"] -.->|"en production"| L
@@ -116,7 +114,7 @@ comptes facultatifs et Dagster.
 | [Copilote IA](docs/copilote-ia.md) | Outils, évaluations, serveur MCP, Journal du ciel |
 | [Tableau de bord](docs/tableau-de-bord.md) | Ce que montre chaque vue, liens partageables, limites connues |
 | [Sécurité](docs/securite.md) | Ce qu'un visiteur peut toucher, et ce qui l'arrête |
-| [Exploitation](docs/exploitation.md) | Qualité, orchestration, surveillance, [déploiement](docs/deploiement.md) |
+| [Exploitation](docs/exploitation.md) | Qualité, orchestration, [autonomie](docs/autonomie.md), [mise en ligne](docs/deploiement.md) |
 | [Données ouvertes](docs/donnees-ouvertes.md) | Tables publiées, licences, console SQL |
 | [Décisions](docs/adr/) | Dagster, DuckDB, modèle en étoile, jointure spatiale, copilote |
 
@@ -131,23 +129,23 @@ volumes de deux régions. [Les autres limites](docs/tableau-de-bord.md#limites-c
 
 Code sous [licence MIT](LICENSE). Les données gardent la licence de leur source :
 
-- [OpenSky Network](https://opensky-network.org) - données ADS-B, usage
+- [OpenSky Network](https://opensky-network.org) : données ADS-B, usage
   non commercial et recherche
   ([conditions](https://opensky-network.org/about/terms-of-use)), non
   redistribuées. Référence demandée par OpenSky : Matthias Schäfer, Martin
   Strohmeier, Vincent Lenders, Ivan Martinovic et Matthias Wilhelm,
   « Bringing up OpenSky: A large-scale ADS-B sensor network for research »,
   *ACM/IEEE IPSN*, avril 2014.
-- [adsb.lol](https://adsb.lol) - relevé ouvert, Open Database License,
+- [adsb.lol](https://adsb.lol) : relevé ouvert, Open Database License,
   © contributeurs adsb.lol
-- [OurAirports](https://ourairports.com/data/) - référentiel aéroports,
+- [OurAirports](https://ourairports.com/data/) : référentiel aéroports,
   domaine public
-- [Open-Meteo](https://open-meteo.com/) - qualité de l'air, usage non
+- [Open-Meteo](https://open-meteo.com/) : qualité de l'air, usage non
   commercial gratuit
-- [OpenSky aircraft database](https://opensky-network.org/aircraft-database) -
+- [OpenSky aircraft database](https://opensky-network.org/aircraft-database) :
   métadonnées aéronefs, usage non commercial et recherche
-- [OpenFlights](https://openflights.org/data.html) - référentiel compagnies,
+- [OpenFlights](https://openflights.org/data.html) : référentiel compagnies,
   Open Database License
-- [Planespotters](https://www.planespotters.net/photos/api) - photographies
+- [Planespotters](https://www.planespotters.net/photos/api) : photographies
   d'aéronefs, usage non commercial ; chaque cliché est crédité à son auteur
   dans l'interface

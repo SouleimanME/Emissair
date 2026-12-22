@@ -1,208 +1,127 @@
-# Deploiement public (gratuit)
+# Mettre Émissair en ligne
 
-Ce document explique comment ce projet, concu pour tourner en local, est
-rendu visible en ligne **sans aucun cout et sans serveur a administrer**.
+Le projet tourne sans serveur et sans frais : GitHub Actions collecte et
+transforme, Cloudflare R2 stocke, Streamlit Community Cloud affiche.
 
-L'idee tient en une phrase : **GitHub Actions joue le role de
-l'ordonnanceur, Streamlit Community Cloud celui de la vitrine.**
-
-```
-1. GitHub Actions (collect.yml), une fois par heure :
-   collecte OpenSky + dbt build (qualite)
-        |
-        |  git commit + push des fichiers Parquet
-        v
-2. Depot GitHub : data/raw/**/*.parquet s'accumule
-        |
-        |  chaque push redeploie l'application
-        v
-3. Streamlit Cloud : reconstruit les marts (dbt), sert le tableau de bord
+```mermaid
+flowchart LR
+    A["cron-job.org<br/>chaque heure"] --> B["GitHub Actions<br/>collect.yml"]
+    B --> C["Cloudflare R2<br/>relevés et entrepôt"]
+    C --> D["Streamlit Cloud<br/>le site"]
+    B --> E["Healthchecks.io<br/>alerte si plus rien n'arrive"]
 ```
 
-Pourquoi ce decoupage plutot qu'un vrai serveur :
+Les quatre premières étapes suffisent. Les deux dernières sont facultatives :
+elles protègent d'une panne que le dépôt ne peut pas voir de l'intérieur.
 
-- **Cout nul.** Les minutes GitHub Actions sont illimitees sur un depot
-  public ; Streamlit Community Cloud est gratuit.
-- **Rien a administrer.** Pas de VPS, pas de conteneur en production, pas de
-  certificat a renouveler.
-- **L'historique git prouve que ca tourne.** Chaque snapshot est un commit
-  horodate : un recruteur voit une collecte qui dure depuis des semaines.
+## 1. Le stockage R2
 
-Dagster n'est PAS deploye : il reste l'ordonnanceur de developpement local,
-documente et illustre par des captures. GitHub Actions est son equivalent
-pour la production gratuite. Savoir distinguer l'outil de developpement du
-mecanisme de deploiement est exactement ce qu'on attend d'un data engineer.
+Créer un compte [Cloudflare](https://dash.cloudflare.com), ouvrir **R2**, puis :
 
-## Etape 1 - Publier le code sur GitHub
+1. **Create bucket**, région *Automatic*. Le laisser privé : il contient des
+   positions OpenSky, que leur licence interdit de redistribuer.
+2. **Manage R2 API Tokens**, **Create API Token**, permission *Object Read &
+   Write*, limitée à ce bucket. Le secret n'est montré qu'une fois.
 
-Le depot est deja initialise localement avec un premier commit. Il reste a
-le connecter a un depot distant **public** :
+L'offre gratuite couvre 10 Go et ne facture pas les téléchargements.
+Cloudflare demande une carte pour l'activer.
 
-1. Creer un depot vide sur https://github.com/new (par ex. `emissair`),
-   **sans** README ni .gitignore (ils existent deja).
-2. Le connecter et pousser :
+| Variable | Où la trouver |
+|---|---|
+| `SKYTRACE_R2_ACCOUNT_ID` | page d'accueil de R2 |
+| `SKYTRACE_R2_BUCKET` | le nom choisi |
+| `SKYTRACE_R2_ACCESS_KEY_ID` | le jeton créé |
+| `SKYTRACE_R2_SECRET_ACCESS_KEY` | le jeton créé |
 
-   ```bash
-   git remote add origin https://github.com/<ton-compte>/emissair.git
-   git push -u origin main
+Pour vérifier depuis sa machine, les mettre dans `.env` et lancer
+`emissair storage-check` : la commande écrit puis relit un petit fichier.
+
+## 2. La collecte
+
+Dans le dépôt GitHub, *Settings > Secrets and variables > Actions*, ajouter les
+quatre valeurs R2. Deux autres secrets sont utiles :
+
+| Secret | Ce qu'il apporte |
+|---|---|
+| `OPENSKY_CLIENT_ID`, `OPENSKY_CLIENT_SECRET` | 4 000 crédits par jour au lieu de 400 ([page *Account*](https://opensky-network.org)) |
+| `ANTHROPIC_API_KEY` | le Journal du ciel, rédigé une fois par jour |
+
+Lancer ensuite **Actions > Collecte planifiée > Run workflow**. Le premier
+passage construit l'entrepôt et le publie sur R2.
+
+## 3. Le site
+
+Sur [share.streamlit.io](https://share.streamlit.io), créer une application sur la
+branche `main` et le fichier `dashboard/app.py`. Dans *Settings > Secrets* :
+
+```toml
+SKYTRACE_R2_ACCOUNT_ID = "..."
+SKYTRACE_R2_BUCKET = "..."
+SKYTRACE_R2_ACCESS_KEY_ID = "..."
+SKYTRACE_R2_SECRET_ACCESS_KEY = "..."
+ANTHROPIC_API_KEY = "..."   # facultatif : active le copilote
+```
+
+Le site ne construit rien. Il télécharge le dernier entrepôt publié, puis guette
+le suivant.
+
+## 4. Le garder éveillé
+
+Streamlit endort une application sans visite. La variable de dépôt
+`SKYTRACE_APP_URL` (*Settings > Secrets and variables > Actions > Variables*)
+donne son adresse à `keepalive.yml`, qui l'ouvre dans un vrai navigateur. Une
+simple requête HTTP ne compterait pas comme une visite.
+
+## 5. Le déclencheur externe
+
+GitHub exécute les tâches planifiées « au mieux » : il n'honore le cron horaire
+de `collect.yml` qu'une à deux fois par jour. Du 26 au 28 août 2026, il a cessé
+de les lancer pendant plus de quarante heures. Un cron tiers passe par l'API,
+qui a continué de répondre.
+
+1. Créer un [jeton à portée fine](https://github.com/settings/personal-access-tokens/new)
+   limité à ce dépôt, avec la seule permission *Actions : Read and write*.
+2. Le vérifier. Il se lit dans l'environnement, jamais en argument :
+
+   ```powershell
+   $env:SKYTRACE_GITHUB_TOKEN = Read-Host "Jeton"
+   python scripts/declencher_collecte.py SouleimanME/Emissair
    ```
 
-## Etape 2 - Lancer la premiere collecte
+3. Sur [cron-job.org](https://cron-job.org), créer une tâche horaire :
 
-Le depot ne contient volontairement aucune donnee au depart. Pour amorcer :
+   | Champ | Valeur |
+   |---|---|
+   | Adresse | `https://api.github.com/repos/SouleimanME/Emissair/actions/workflows/collect.yml/dispatches` |
+   | Méthode | `POST` |
+   | Corps | `{"ref":"main"}` |
+   | En-têtes | `Accept: application/vnd.github+json`, `Authorization: Bearer <jeton>`, `X-GitHub-Api-Version: 2022-11-28` |
 
-1. Onglet **Actions** du depot GitHub.
-2. Workflow **Collecte planifiee** -> **Run workflow**.
+Une réponse `204` est un succès, `401` un jeton expiré, `403` une permission
+manquante. **Le jeton a une date d'expiration** : la noter dans un agenda. S'il
+cesse de servir, la veille le signale après six heures.
 
-Cette execution collecte un premier snapshot, telecharge le referentiel
-aeroports, et committe le tout. Ensuite le cron prend le relais toutes les
-une heure, sans intervention.
+## 6. Les alertes extérieures
 
-> Aucun secret n'est requis : la collecte tourne en mode anonyme OpenSky
-> (400 credits/jour, largement suffisant). Pour un quota superieur, ajouter
-> `OPENSKY_CLIENT_ID` et `OPENSKY_CLIENT_SECRET` dans
-> *Settings -> Secrets and variables -> Actions* du depot, puis les exposer
-> comme variables d'environnement dans `collect.yml`.
+Une surveillance hébergée sur GitHub s'arrête avec GitHub. Deux contrôles vivent
+donc ailleurs.
 
-## Etape 3 - Publier le tableau de bord
+**Le battement de cœur.** Créer une vérification sur
+[Healthchecks.io](https://healthchecks.io), période 1 heure, délai de grâce
+3 heures, et mettre son adresse dans le secret `SKYTRACE_HEARTBEAT_URL`. La
+collecte l'appelle après chaque réussite ; l'alerte part quand l'appel manque.
 
-1. Aller sur https://share.streamlit.io et se connecter avec GitHub.
-2. **New app** -> choisir le depot, la branche `main`, le fichier
-   `dashboard/app.py`.
-3. Deployer.
+**Le site.** Surveiller `https://emissair.streamlit.app/~/+/_stcore/health`, sans
+suivre les redirections, et alerter si le code n'est pas `200`. La racine du site
+répond `303`, que l'application marche ou dorme.
+`python scripts/verifier_sante.py <adresse>` fait le même contrôle à la main.
 
-Au premier demarrage, l'application installe les dependances
-(`requirements.txt`), **reconstruit les marts** a partir du lac Parquet
-versionne (via dbt, une poignee de secondes), puis affiche le tableau de
-bord. A chaque nouvelle collecte, un push redeploie l'application, qui
-reconstruit et reflete la donnee fraiche.
-
-## Le stockage : de git vers R2
-
-Historiquement, chaque collecte committait ses fichiers Parquet dans le
-depot. A l'echelle mondiale et en haute frequence, git n'est plus adapte.
-Le lac vit desormais sur **Cloudflare R2** (voir [`r2.md`](r2.md)) : le depot
-ne porte plus que le code, et le volume n'est borne que par la retention
-(`SKYTRACE_RETENTION_DAYS`, 180 jours par defaut).
-
-## La limite a connaitre : le cron GitHub n'est pas ponctuel
-
-Le workflow est declare une fois par heure, mais GitHub execute les crons
-**"au mieux"**, sans garantie de ponctualite - d'autant plus sur un depot
-public peu actif. Mesure faite sur ce projet, les ecarts reels entre deux
-collectes consecutives :
-
-| Ecart observe | 52 min | 57 min | 98 min | 105 min | 125 min | 226 min |
-|---|---|---|---|---|---|---|
-
-Deux consequences assumees dans le code :
-
-1. **Le cron est decale des minutes rondes** (`17 * * * *` plutot que
-   `0 * * * *`). La contention est maximale a :00, ou tout le monde
-   planifie ; se decaler reduit sensiblement l'attente.
-2. **La cadence demandee est celle que l'ordonnanceur peut tenir.** Elle a
-   ete ramenee de 30 a 60 minutes : sur 48 executions quotidiennes demandees,
-   GitHub n'en honorait qu'une quinzaine. Reclamer une cadence qui n'est pas
-   tenue ne collecte rien de plus, cela rend seulement le decalage illisible.
-   Une heure est de surcroit la resolution de l'analyse trafic / NO2.
-2. **Les seuils de fraicheur du tableau de bord sont calibres sur le
-   comportement observe**, pas sur la cadence theorique : vert jusqu'a
-   75 min, orange jusqu'a 4 h, rouge au-dela. Alerter des 35 min afficherait
-   une alerte en permanence - c'est-a-dire n'alerterait plus sur rien.
-
-Pour une ponctualite garantie, il faudrait un ordonnanceur dedie (Dagster
-sur une machine, ou un service cron payant). Le compromis retenu ici est
-assume : gratuit, sans serveur, et la latence reelle est rendue visible
-plutot que masquee.
-
-## L'autre limite : l'application se met en veille
-
-Streamlit Community Cloud arrete le conteneur d'une application restee sans
-visiteur. Le lien affiche alors une page "Zzzz" avec un bouton de reveil.
-Pour un lien de portfolio c'est genant : le premier visiteur tombe sur une
-page qui a l'air cassee.
-
-**La collecte, elle, n'est pas affectee.** GitHub Actions et R2 sont
-independants de Streamlit : pendant que la page dort, le pipeline continue
-d'ecrire dans le lac. C'est l'affichage qui s'eteint, pas la donnee.
-
-Deux details de la plateforme, decouverts en la sondant, qu'il faut connaitre
-pour diagnostiquer l'etat de l'application.
-
-**L'application n'est pas servie a la racine.** L'adresse publique rend une
-coquille Streamlit Cloud qui embarque l'application dans une iframe, sous le
-prefixe `/~/+/`. Sonder la racine ne dit donc rien de l'etat reel :
-
-| Chemin | Application en marche | Application endormie |
-|---|---|---|
-| `/_stcore/health` | `200` + du HTML | `200` + du HTML |
-| `/~/+/_stcore/health` | `200` + le texte `ok` | pas de `ok` |
-
-Le bon test est donc le second, et il porte sur le CORPS de la reponse, pas
-sur son statut - qui vaut 200 dans tous les cas.
-
-**La page de veille est rendue en JavaScript.** Son bouton de reveil n'existe
-pas au chargement du document : le chercher immediatement revient a conclure
-qu'il n'y en a pas.
-
-Cela explique aussi pourquoi **un `curl` periodique ne suffit pas** : la
-requete sur la racine est servie par le proxy sans jamais toucher au
-conteneur, donc elle ne remet pas le compteur d'inactivite a zero. Seule une
-session websocket - donc un vrai navigateur - compte comme une visite.
-
-Le workflow `keepalive.yml` fait cette visite quatre fois par jour avec
-Playwright (`scripts/keepalive.py`), et clique le bouton de reveil si
-l'application dort deja. Il est separe du workflow de collecte a dessein :
-son echec est cosmetique et ne doit jamais faire passer au rouge celui qui
-porte les donnees.
-
-Pour l'activer, definir la variable de depot `SKYTRACE_APP_URL` (Settings ->
-Secrets and variables -> Actions -> onglet Variables) avec l'adresse publique
-du tableau de bord. Sans elle le workflow ne fait rien, pour qu'un depot
-forke n'aille pas visiter l'application de quelqu'un d'autre.
-
-A savoir : l'offre gratuite est dimensionnee pour des applications peu
-visitees, et la maintenir eveillee par une visite programmee va contre cet
-esprit meme si rien ne l'interdit explicitement. L'intervalle est donc large
-- quatre visites par jour, la ou une par minute n'apporterait rien. Une
-alternative sans ambiguite existe : un hebergeur qui ne met pas en veille.
-
-
-## La veille : savoir que la collecte s'est arretee
-
-GitHub previent par courriel quand un workflow ECHOUE. Il ne dit rien de
-trois pannes silencieuses, pourtant les plus probables ici :
-
-- la collecte reussit mais n'ecrit rien (source muette, quota epuise) ;
-- GitHub desactive les taches planifiees d'un depot public reste soixante
-  jours sans commit, et la collecte s'arrete sans un seul echec ;
-- les identifiants R2 expirent.
-
-Dans ces trois cas tout reste vert et la donnee cesse d'arriver. La seule
-question qui les couvre est : quand le LAC a-t-il ete ecrit pour la derniere
-fois ? On interroge donc le lac et non l'entrepot, qu'une reconstruction
-fraiche a partir d'un lac fige rendrait faussement rassurant.
+**La fraîcheur, pour un script tiers.** Chaque collecte écrit `sante.json` sur R2.
+Le Worker de `cloudflare/sante/` ne sert que ce fichier et répond `503` quand il a
+vieilli :
 
 ```bash
-emissair watchdog --max-age-hours 3
+npx wrangler deploy --config cloudflare/sante/wrangler.toml
 ```
 
-La commande sort en erreur si le dernier releve depasse le seuil. Le workflow
-`veille.yml` la lance toutes les trois heures et, dans ce cas, relance la
-collecte. C'est elle qui passe au rouge, et declenche le courriel de GitHub, si
-la panne resiste.
-
-### L'angle mort de cette veille
-
-Elle ne peut pas detecter que GitHub a cesse d'executer les crons. C'est un
-cron GitHub qui surveille des crons GitHub : il partage le sort de ce qu'il
-observe. C'est arrive le 26 aout 2026, la panne a dure 32 heures, et rien
-n'a alerte.
-
-Le complement vit donc en dehors : voir
-[`surveillance-externe.md`](surveillance-externe.md).
-
-**Limite assumee.** Si GitHub desactive les taches planifiees du depot, il
-desactive aussi celle-ci : la veille s'eteint avec ce qu'elle surveille. Elle
-couvre les pannes de la collecte, pas la disparition de l'ordonnanceur. Un
-commit de temps en temps garde les deux en vie.
+[Retour au README](../README.md)

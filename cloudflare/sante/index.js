@@ -33,7 +33,7 @@
  * Les deux peuvent diverger, et le code HTTP doit porter les deux - c'est la
  * seule information que lit un moniteur de disponibilite.
  *
- * Deploiement : voir docs/surveillance-externe.md
+ * Deploiement : voir docs/deploiement.md
  */
 
 /** Cle unique servie. Tout le reste est refuse. */

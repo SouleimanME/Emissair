@@ -70,7 +70,7 @@ jobs:
         # perdue. On echoue donc franchement plutot que de tourner dans le vide.
         run: |
           if [ -z "${SKYTRACE_R2_BUCKET}" ] || [ -z "${SKYTRACE_R2_ACCESS_KEY_ID}" ]; then
-            echo "::error::Secrets R2 manquants. Definir SKYTRACE_R2_* dans les secrets du depot (voir docs/r2.md)."
+            echo "::error::Secrets R2 manquants. Definir SKYTRACE_R2_* dans les secrets du depot (voir docs/deploiement.md)."
             exit 1
           fi
 

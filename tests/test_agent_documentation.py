@@ -42,14 +42,14 @@ def test_une_section_se_lit_et_ses_liens_s_ouvrent(nom):
 
 def test_les_modes_d_emploi_du_proprietaire_ne_sont_pas_proposes():
     fichiers = {section.fichier for section in SECTIONS.values()}
-    assert not fichiers & {"docs/mise-en-service.md", "docs/r2.md", "docs/surveillance-externe.md"}
+    assert not fichiers & {"docs/deploiement.md", "docs/guide-lancement.md"}
 
 
 def test_l_outil_ne_lit_que_les_sections_connues(mini_warehouse):
     boite = Toolbox(*mini_warehouse)
     nom = next(n for n in SECTIONS if "carbone" in n)
     assert "EMEP" in boite.execute("read_documentation", {"section": nom}).content
-    for piege in ("../.env", ".env", "docs/r2.md", ""):
+    for piege in ("../.env", ".env", "docs/deploiement.md", ""):
         assert boite.execute("read_documentation", {"section": piege}).is_error
 
 

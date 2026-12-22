@@ -21,7 +21,7 @@ Les *données ouvertes* et l'*architecture* s'ouvrent depuis les Coulisses, le p
 page ou la recherche (Ctrl K). Chaque page s'ouvre sur sa réponse, dessinée pour être lue
 sans légende : un avion dessiné vaut un avion, un bloc vaut un passage du pipeline. Ces
 dessins sont calculés par le serveur ([`dessins.py`](../dashboard/vues/dessins.py)) ;
-les graphiques détaillés viennent dessous.
+ils se lisent aussi bien sur un téléphone, et les classements viennent dessous.
 
 ## Ce qui le rend rapide
 
@@ -41,9 +41,8 @@ données. Cinq règles, tenues par `tests/test_vitesse.py` :
 ## La carte et les fiches
 
 Le tableau de bord guette un nouvel entrepôt chaque minute, ne se redessine que s'il
-y en a un, et affiche un **bandeau de fraîcheur** : vert si le dernier relevé
-date de moins d'un cycle, rouge s'il remonte à plusieurs heures - auquel cas
-le planning Dagster est à l'arrêt et la série temporelle ne se remplit plus.
+y en a un, et n'affiche une **alerte de fraîcheur** que si le dernier relevé a plus de
+deux heures et demie.
 
 La carte a **deux sources** : *En direct* (le trafic mondial lu chez OpenSky au moment où
 l'on regarde, une seule lecture partagée par tous les visiteurs toutes les 90 s, sur un
@@ -51,7 +50,7 @@ budget réservé à la moitié du quota du compte, `src/emissair/live.py`) ou *D
 stocké*. Si le direct est indisponible, elle retombe sur le relevé stocké et le dit. Les
 graphiques du reste de la page lisent toujours l'historique de l'entrepôt.
 
-Sous la carte, **Comparé à d'habitude** situe le relevé affiché par rapport à la même
+Sous la carte, **Par rapport à d'habitude** situe le relevé affiché par rapport à la même
 heure du même jour de semaine (`fct_normale_horaire`, médiane sur huit semaines, plage du
 10e au 90e centile) : nombre d'avions en vol dans le monde, et aéroports actifs nettement
 hors de leur plage. Il signale aussi les **déroutements probables** : un vol en approche
@@ -107,8 +106,6 @@ six dixièmes de seconde, et reste immobile si le système demande moins de mouv
 
 ## Limites connues
 
-Elles sont assumées et documentées plutôt que masquées :
-
 - **La zone est un rectangle**, pas une frontière. La fenêtre « France »
   attrape Zurich, Barcelone et Gatwick. C'est le comportement de l'API
   OpenSky, qui ne prend qu'une boîte englobante.
@@ -119,19 +116,12 @@ Elles sont assumées et documentées plutôt que masquées :
   mouvements.
 - **La couverture ADS-B est très inégale, c'est la limite principale.** Le
   réseau OpenSky repose sur des récepteurs hébergés par des bénévoles : là où
-  personne n'en installe, aucun avion n'est vu, même s'il en passe. Mesuré sur
-  un relevé mondial de 8 194 aéronefs :
-
-  | Europe | Amérique du Nord | Asie (S/E) | Afrique | Moyen-Orient | Russie |
-  |---|---|---|---|---|---|
-  | 57 % | 19 % | 13 % | 4 % | **0,6 %** | **0,2 %** |
-
-  Le Moyen-Orient à 0,6 % alors que Dubaï et Doha comptent parmi les premiers
-  hubs mondiaux montre bien qu'il s'agit d'un biais d'observation, pas d'une
-  réalité du trafic. **Ces données mesurent le trafic observable par le
-  réseau, pas le trafic réel** : toute comparaison entre régions est donc à
-  proscrire, et les analyses de ce projet restent intra-région ou
-  intra-aéroport.
+  personne n'en installe, aucun avion n'est vu, même s'il en passe. Sur les
+  sept jours précédant le 22 décembre 2026, l'Amérique du Nord fait 54 % des
+  positions, l'Europe 24 %, l'Asie 14 % et l'Afrique 1,5 %. Dubaï et Doha, parmi
+  les premiers hubs mondiaux, y sont presque invisibles. **Ces données mesurent
+  le trafic que le réseau entend, pas le trafic réel** : les analyses restent à
+  l'intérieur d'une région ou d'un aéroport.
 - **En mode anonyme, pas d'historique.** Seul l'instant présent est
   accessible : la profondeur d'historique se construit en laissant tourner
   l'ordonnanceur.

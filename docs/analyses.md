@@ -276,7 +276,7 @@ signale le plus souvent un récepteur en panne.
 
 Dire « c'est inhabituel » ne suffit pas : on veut savoir pourquoi. Pour
 chaque écart retenu, et seulement pour eux (trois ou quatre par jour dans le
-monde), le pipeline demande à Open-Météo la météo horaire du jour aux
+monde), le pipeline demande à Open-Meteo la météo horaire du jour aux
 coordonnées de l'aéroport ([`weather.py`](../src/emissair/ingestion/weather.py)).
 Une seule requête par journée couvre tous ses aéroports. `fct_ecarts_meteo`
 en tire alors le phénomène le plus gênant pour l'exploitation et ses heures

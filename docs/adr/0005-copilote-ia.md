@@ -61,5 +61,5 @@ pour l'écriture.
   publique.
 - Sans clé d'API, le copilote s'affiche en mode hors ligne ; le reste du
   tableau de bord est inchangé.
-- Le briefing de la page d'accueil n'envoie au modèle que six agrégats
-  calculés en SQL, et lui demande une sortie structurée (schéma JSON).
+- Le Journal du ciel n'envoie au modèle que des agrégats calculés en SQL, et
+  lui demande une sortie structurée (schéma JSON).

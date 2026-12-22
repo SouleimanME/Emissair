@@ -152,16 +152,16 @@ def make_figure(panel: pd.DataFrame, per_ap: pd.DataFrame) -> None:
         edgecolor="none",
     )
     ax1.set_xlabel("Avions distincts par heure")
-    ax1.set_ylabel("NO2 au sol (ug/m3)")
-    ax1.set_title("Trafic horaire vs NO2 (tous aeroports)")
+    ax1.set_ylabel("NO2 au sol (µg/m³)")
+    ax1.set_title("Trafic horaire et NO2 (tous aéroports)")
     ax1.grid(True, alpha=0.2)
 
     # Droite : correlation intra-aeroport, aeroport par aeroport.
     colors = ["#dc2626" if r < 0 else "#16a34a" for r in per_ap["r"]]
     ax2.barh(per_ap["aeroport"], per_ap["r"], color=colors)
     ax2.axvline(0, color="#334155", linewidth=1)
-    ax2.set_xlabel("Correlation avions ~ NO2 (par aeroport)")
-    ax2.set_title("Le lien horaire est majoritairement nul ou negatif")
+    ax2.set_xlabel("Corrélation avions ~ NO2 (par aéroport)")
+    ax2.set_title("Le lien horaire, aéroport par aéroport")
     ax2.grid(True, axis="x", alpha=0.2)
 
     fig.tight_layout()
@@ -186,24 +186,24 @@ def fmt_p(e) -> str:
 def _donnees(panel: pd.DataFrame) -> list[str]:
     span = f"{panel['activity_hour'].min()} -> {panel['activity_hour'].max()}"
     lines = []
-    lines.append("# Le trafic aerien se lit-il dans le NO2 au sol ?")
+    lines.append("# Le trafic aérien se lit-il dans le NO2 au sol ?")
     lines.append("")
     lines.append(
         "Analyse construite sur le mart `fct_airport_hourly_air_quality`, qui "
-        "joint l'activite aeroportuaire horaire (positions ADS-B OpenSky) aux "
-        "concentrations de polluants mesurees au sol a proximite (Open-Meteo)."
+        "joint l'activité aéroportuaire horaire (positions ADS-B OpenSky) aux "
+        "concentrations de polluants mesurées au sol à proximité (Open-Meteo)."
     )
     lines.append("")
-    lines.append("## Donnees")
+    lines.append("## Données")
     lines.append("")
-    lines.append(f"- Panel : **{len(panel)} observations** (aeroport x heure).")
-    lines.append(f"- Aeroports : **{panel['airport_iata_code'].nunique()}**.")
-    lines.append(f"- Periode : {span} (UTC).")
+    lines.append(f"- Panel : **{len(panel)} observations** (aéroport x heure).")
+    lines.append(f"- Aéroports : **{panel['airport_iata_code'].nunique()}**.")
+    lines.append(f"- Période : {span} (UTC).")
     lines.append("")
     lines.append(
-        "> Echantillon encore modeste : il s'etoffe a chaque execution du "
-        "pipeline. Les ordres de grandeur ci-dessous sont deja stables, la "
-        "precision augmentera avec le temps."
+        "> L'échantillon est encore modeste : il s'étoffe à chaque exécution du "
+        "pipeline. Les ordres de grandeur ci-dessous sont déjà stables, la "
+        "précision augmentera avec le temps."
     )
     lines.append("")
     return lines
@@ -212,44 +212,44 @@ def _donnees(panel: pd.DataFrame) -> list[str]:
 def _resultat(no2: dict, per_ap: pd.DataFrame) -> list[str]:
     neg = (per_ap["r"] < 0).sum()
     lines = []
-    lines.append("## Resultat")
+    lines.append("## Résultat")
     lines.append("")
     lines.append(
-        "Hypothese testee : *plus il y a d'avions autour d'un aeroport a une "
-        "heure donnee, plus le NO2 mesure au sol est eleve.*"
+        "Hypothèse testée : *plus il y a d'avions autour d'un aéroport à une "
+        "heure donnée, plus le NO2 mesuré au sol est élevé.*"
     )
     lines.append("")
     inc = no2["incertitude"]
-    lines.append("| Niveau de controle | r avions ~ NO2 | IC 95 % | p |")
+    lines.append("| Niveau de contrôle | r avions ~ NO2 | IC 95 % | p |")
     lines.append("|---|---|---|---|")
     lines.append(f"| 1. Brute (pooled) | **{fmt(no2['naive'])}** | - | - |")
     niveaux = (
-        ("2. Intra-aeroport (retrait de l'effet aeroport)", "within"),
+        ("2. Intra-aéroport (retrait de l'effet aéroport)", "within"),
         ("3. + retrait du cycle jour/nuit", "resid"),
-        ("4. + retrait de l'effet du jour (semaine, meteo)", "jour"),
+        ("4. + retrait de l'effet du jour (semaine, météo)", "jour"),
     )
     for libelle, cle in niveaux:
         e = inc[cle]
         lines.append(f"| {libelle} | **{fmt(no2[cle])}** | {fmt_ic(e)} | {fmt_p(e)} |")
     lines.append("")
     lines.append(
-        "> Le chiffre est un **coefficient de correlation de Pearson (r)** : "
-        "sans unite, de -1 (tendances opposees) a +1 (tendances identiques), "
-        "0 signifiant aucun lien. Le NO2 sous-jacent est mesure en "
-        "microgrammes par metre cube (ug/m3)."
+        "> Le chiffre est un **coefficient de corrélation de Pearson (r)** : "
+        "sans unité, de -1 (tendances opposées) à +1 (tendances identiques), "
+        "0 signifiant aucun lien. Le NO2 sous-jacent est mesuré en "
+        "microgrammes par mètre cube (µg/m³)."
     )
     lines.append("")
     lines.append(
-        f"Vu aeroport par aeroport, la correlation est negative pour "
-        f"**{neg} des {len(per_ap)}** aeroports ayant assez d'heures :"
+        f"Vu aéroport par aéroport, la corrélation est négative pour "
+        f"**{neg} des {len(per_ap)}** aéroports ayant assez d'heures :"
     )
     lines.append("")
-    lines.append("| Aeroport | Heures | r (avions ~ NO2) |")
+    lines.append("| Aéroport | Heures | r (avions ~ NO2) |")
     lines.append("|---|---|---|")
     for _, r in per_ap.iterrows():
         lines.append(f"| {r['aeroport']} | {int(r['heures'])} | {fmt(r['r'])} |")
     lines.append("")
-    lines.append("![Trafic vs NO2](img/analyse_trafic_qualite_air.png)")
+    lines.append("![Trafic et NO2](img/analyse_trafic_qualite_air.png)")
     lines.append("")
     return lines
 
@@ -257,56 +257,53 @@ def _resultat(no2: dict, per_ap: pd.DataFrame) -> list[str]:
 def _interpretation(no2: dict) -> list[str]:
     inc = no2["incertitude"]
     lines = []
-    lines.append("## Interpretation")
+    lines.append("## Interprétation")
+    lines.append("")
+    lines.append("Chaque niveau retire un facteur de confusion, et le chiffre bouge a chaque fois.")
     lines.append("")
     lines.append(
-        "Chaque niveau retire un facteur de confusion, et le chiffre bouge a "
-        "chaque fois : c'est l'enseignement principal."
-    )
-    lines.append("")
-    lines.append(
-        "- **Effet 'entre aeroports'.** Les grands hubs sont dans des "
-        "metropoles au NO2 de fond plus eleve. Ils cumulent beaucoup de "
-        "trafic ET beaucoup de NO2, ce qui gonfle la correlation brute. Une "
-        "fois la moyenne de chaque aeroport retiree, il ne reste presque rien "
+        "- **Effet 'entre aéroports'.** Les grands hubs sont dans des "
+        "métropoles au NO2 de fond plus élevé. Ils cumulent beaucoup de "
+        "trafic et beaucoup de NO2, ce qui gonfle la corrélation brute. Une "
+        "fois la moyenne de chaque aéroport retirée, il ne reste presque rien "
         f"({fmt(no2['within'])}, p = {fmt_p(inc['within'])})."
     )
     lines.append(
-        "- **Cycle jour/nuit.** Le trafic aerien reste haut toute la journee ; "
+        "- **Cycle jour/nuit.** Le trafic aérien reste haut toute la journée ; "
         "le NO2 culmine aux pointes du matin et du soir et tombe au plus bas "
-        "l'apres-midi, quand l'air se melange. Ce decalage masque le lien : "
+        "l'après-midi, quand l'air se mélange. Ce décalage masque le lien : "
         "une fois la moyenne "
-        "par heure de la journee retiree, une heure plus chargee que "
-        "d'habitude A CETTE HEURE-LA s'accompagne d'un peu plus de NO2 "
+        "par heure de la journée retirée, une heure plus chargée que "
+        "d'habitude à cette heure-là s'accompagne d'un peu plus de NO2 "
         f"({fmt(no2['resid'])})."
     )
     lines.append(
         "- **Effet du jour.** L'essentiel de ce lien vient pourtant des jours "
         "entiers : un jour de semaine a plus d'avions et plus de circulation "
-        "qu'un dimanche, une journee sans vent garde le NO2 au sol. Une fois "
-        f"l'effet du jour retire, il reste {fmt(no2['jour'])}."
+        "qu'un dimanche, une journée sans vent garde le NO2 au sol. Une fois "
+        f"l'effet du jour retiré, il reste {fmt(no2['jour'])}."
     )
     lines.append("")
     r4 = no2["jour"]
     lines.append(
-        f"**Conclusion.** A l'echelle horaire, le trafic aerien n'explique "
-        f"qu'une part negligeable du NO2 au sol : r = {fmt(r4)}, soit environ "
-        f"{100 * r4**2:.1f} % de sa variance. Le NO2 mesure pres d'un aeroport "
-        "est domine par le trafic routier, le chauffage et la meteo. Le "
-        "resultat est une correlation descriptive, jamais une causalite."
+        f"**Conclusion.** À l'échelle horaire, le trafic aérien n'explique "
+        f"qu'une part négligeable du NO2 au sol : r = {fmt(r4)}, soit environ "
+        f"{100 * r4**2:.1f} % de sa variance. Le NO2 mesuré près d'un aéroport "
+        "est dominé par le trafic routier, le chauffage et la météo. Le "
+        "résultat est une corrélation descriptive, jamais une causalité."
     )
     lines.append("")
     lines.append("## Limites")
     lines.append("")
     lines.append(
-        "- Open-Meteo fournit un NO2 **modelise** (reanalyse), pas une station "
+        "- Open-Meteo fournit un NO2 **modélisé** (réanalyse), pas une station "
         "de mesure physique au bout de piste."
     )
     lines.append(
-        "- Le point de reference est le centre de l'aeroport ; le panache "
-        "reel depend du vent, non pris en compte ici."
+        "- Le point de référence est le centre de l'aéroport ; le panache "
+        "réel dépend du vent, non pris en compte ici."
     )
-    lines.append("- L'activite est inferee de la couverture ADS-B, inegale selon les zones.")
+    lines.append("- L'activité est inférée de la couverture ADS-B, inégale selon les zones.")
     lines.append("")
     return lines
 
@@ -320,14 +317,14 @@ def write_report(panel: pd.DataFrame, results: dict, per_ap: pd.DataFrame) -> No
 def main() -> int:
     settings = get_settings()
     if not settings.resolved_duckdb_path.exists():
-        print("Entrepot introuvable. Lancer d'abord : emissair pipeline")
+        print("Entrepôt introuvable. Lancer d'abord : emissair pipeline")
         return 1
 
     panel = load_panel()
     if len(panel) < 10:
         print(
             f"Panel trop court ({len(panel)} lignes) pour une analyse. "
-            "Laisser le pipeline accumuler des donnees."
+            "Laisser le pipeline accumuler des données."
         )
         return 1
 
@@ -338,11 +335,11 @@ def main() -> int:
     write_report(panel, results, per_ap)
 
     no2 = results["no2_ugm3"]
-    print("=== Trafic aerien ~ NO2 au sol ===")
+    print("=== Trafic aérien ~ NO2 au sol ===")
     print(f"  observations        : {len(panel)}")
-    print(f"  correlation brute   : {fmt(no2['naive'])}")
-    print(f"  intra-aeroport      : {fmt(no2['within'])}")
-    print(f"  + de-saisonnalisee  : {fmt(no2['resid'])}")
+    print(f"  corrélation brute   : {fmt(no2['naive'])}")
+    print(f"  intra-aéroport      : {fmt(no2['within'])}")
+    print(f"  + désaisonnalisée  : {fmt(no2['resid'])}")
     print(f"  + effet du jour     : {fmt(no2['jour'])}")
     print(f"\n  rapport : {REPORT}")
     print(f"  figure  : {FIGURE}")
