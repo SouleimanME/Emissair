@@ -1,14 +1,13 @@
-"""Chaque onglet et chaque page s'affichent sur un vrai entrepot.
+"""Chaque page s'affiche sur un vrai entrepot.
 
 Les autres tests du tableau de bord remplacent les vues par des doublures ou
 lisent un entrepot de quelques lignes. Aucun ne dessinait les vraies pages sur
-un entrepot construit par dbt : un onglet casse par un modele renomme ou une
+un entrepot construit par dbt : une page cassee par un modele renomme ou une
 colonne retiree serait arrive en ligne sans qu'un test rougisse.
 
-Ce test ouvre l'application entiere, onglet par onglet, puis les trois autres
-pages, et refuse toute exception - y compris celles que `socle.cadre.section`
-confine dans un avertissement « Section ... indisponible » pour que le reste
-de la page survive. Une erreur affichee volontairement par une vue
+Ce test ouvre l'accueil par l'application entiere, puis chaque page, et refuse
+toute exception - y compris celles que `socle.cadre.section` confine dans un
+avertissement « Section ... indisponible » pour que le reste de la page survive. Une erreur affichee volontairement par une vue
 (`st.error`, par exemple une collecte regionale) n'en est pas une.
 
 Il lui faut un entrepot construit : la CI le lance juste apres `dbt build` sur
@@ -44,30 +43,29 @@ def _sans_exception(page: AppTest) -> None:
     assert not confinees, confinees
 
 
-@pytest.mark.parametrize("onglet", hall.ONGLETS)
-def test_chaque_onglet_s_affiche(onglet):
-    page = AppTest.from_file(str(DEPOT / "dashboard" / "app.py"), default_timeout=DELAI)
-    page.session_state["onglet_ouvert"] = onglet
-    page.run()
+def test_l_application_s_ouvre_sur_l_accueil():
+    page = AppTest.from_file(str(DEPOT / "dashboard" / "app.py"), default_timeout=DELAI).run()
     _sans_exception(page)
-    # L'onglet demande est bien celui qui a ete dessine.
-    assert page.session_state["onglet_ouvert"] == onglet
+    assert page.session_state["page_ouverte"] == hall.ACCUEIL
 
 
 def _une_page(nom: str) -> None:
+    import streamlit as st
+
     from socle import entrepot, theme
 
     theme.poser_le_theme()
     entrepot.attendre_des_donnees()
     from vues import pages
 
-    getattr(pages, nom)()
+    st.session_state["page_ouverte"] = nom
+    pages.RENDUS[nom]()
 
 
-@pytest.mark.parametrize("nom", ["page_copilote", "page_donnees", "page_architecture"])
+@pytest.mark.parametrize("nom", [nom for nom in hall.PAGES if nom != hall.ACCUEIL])
 def test_chaque_page_s_affiche(nom, monkeypatch):
     # Le copilote reste en demonstration : aucun appel a Claude depuis la CI.
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     page = AppTest.from_function(_une_page, args=(nom,), default_timeout=DELAI).run()
     _sans_exception(page)
-    assert page.markdown, "page vide"
+    assert len(page.main.children) > 1, "page vide"

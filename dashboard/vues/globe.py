@@ -55,22 +55,31 @@ def avion_du_globe(icao24: str) -> dict | None:
     return premier_appareil(load(requete, (icao24,)))
 
 
-def render_avion_pose(icao24: str) -> None:
-    """L'avion d'un lien partage, qui n'est plus en vol : son dernier releve."""
+def _demander_complete() -> None:
+    st.session_state["ciel_complete"] = True
+
+
+def _fermer_pose() -> None:
+    st.session_state["ciel_suivi"] = None
+
+
+@st.dialog("Dernière position connue", width="large", on_dismiss=_fermer_pose)
+def montrer_avion_pose(icao24: str) -> None:
+    """L'avion d'un lien partagé, qui n'est plus en vol : son dernier relevé."""
     avion = avion_du_globe(icao24)
     if avion is None:
         st.info("L'avion de ce lien n'a été vu par aucun relevé de ces derniers jours.")
         return
-    with st.container(key="fiche_globe"):
-        st.info(
-            "L'avion de ce lien n'est pas en vol au dernier relevé. Voici sa dernière "
-            f"position connue, le {moment_lisible(avion['snapshot_at'])}."
-        )
-        render_aircraft_card(avion, None, False, cle="globe")
-        if st.button("Fermer la fiche", type="tertiary", key="fiche_pose_fermer"):
-            st.session_state["ciel_suivi"] = None
-            # La page entière : l'adresse, tenue hors du globe, doit suivre.
-            st.rerun()
+    st.info(
+        "L'avion de ce lien n'est pas en vol au dernier relevé. Voici sa dernière "
+        f"position connue, le {moment_lisible(avion['snapshot_at'])}."
+    )
+    render_aircraft_card(avion, None, False, cle="globe")
+
+
+@st.dialog("Fiche de l'avion", width="large")
+def montrer_fiche(avion, trajet, coherent, depart, contredit) -> None:
+    render_aircraft_card(avion, trajet, coherent, depart=depart, contredit=contredit, cle="globe")
 
 
 def render_ciel(en_vol: int, last_seen) -> None:
@@ -104,7 +113,7 @@ def render_ciel(en_vol: int, last_seen) -> None:
             logger.exception("Fiche du globe indisponible")
             details, piste = pd.DataFrame(), pd.DataFrame()
         fiche = ciel.fiche(suivi, details, piste)
-        # La fiche complete, sous le globe : la meme que celle de la carte.
+        # La fiche complete : la meme que celle de la carte, en dialogue.
         # Son decollage et son arrivee s'affichent aussi dans le globe.
         try:
             avion = avion_du_globe(suivi)
@@ -134,16 +143,16 @@ def render_ciel(en_vol: int, last_seen) -> None:
         ),
         on_temps_change=_ciel_demande_temps,
         on_suivi_change=_ciel_demande_suivi,
+        on_complete_change=_demander_complete,
         on_surligne_efface_change=_ciel_efface_surligne,
     )
+    # Un seul dialogue a la fois, et seulement quand on le demande : la fiche
+    # complete ne couvre pas le globe a chaque clic sur un avion.
+    demandee = st.session_state.pop("ciel_complete", False)
     if pose is not None:
-        render_avion_pose(pose)
-    if complete is not None:
-        avion, trajet, coherent, depart, contredit = complete
-        with st.container(key="fiche_globe"):
-            render_aircraft_card(
-                avion, trajet, coherent, depart=depart, contredit=contredit, cle="globe"
-            )
+        montrer_avion_pose(pose)
+    elif complete is not None and demandee:
+        montrer_fiche(*complete)
 
 
 def _composant_ciel():

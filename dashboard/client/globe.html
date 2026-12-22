@@ -2,6 +2,7 @@
   <canvas class="globe" tabindex="0" role="img"
     aria-label="Globe des avions en vol au dernier relevé. Les flèches du clavier le font tourner, plus et moins le rapprochent et l'éloignent, Échap arrête le suivi d'un avion."></canvas>
   <div class="voile" aria-hidden="true"></div>
+  <div class="ombre" aria-hidden="true"></div>
   <div class="haut">
     <p class="desc">Les positions ADS-B des avions du monde entier, relevées chaque heure
     par le réseau OpenSky, modélisées avec dbt dans DuckDB, et interrogeables en
@@ -91,4 +92,6 @@
     <button class="eloigner" type="button" aria-label="Éloigner">−</button>
   </div>
   <div class="bulle" hidden></div>
+  <p class="plus-bas" aria-hidden="true">Faites défiler<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="2"><path d="M5 9l7 7 7-7"/></svg></p>
 </div>

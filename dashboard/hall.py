@@ -1,206 +1,152 @@
-"""Le hall de departs : le sommaire de la page Radar, et son bandeau.
+"""La barre du site : son nom, ses pages, et la recherche.
 
-La page Radar tenait dix rubriques - sept onglets et trois pages - derriere
-une rangee d'onglets placee a mi-hauteur, sous la lecture et les ecarts. Un
-visiteur qui ne descendait pas jusque-la ne savait pas qu'il existait un
-indice carbone detaille, un journal redige ou une console SQL.
+Streamlit dessine sa propre navigation ; elle est masquée. La nôtre tient en
+haut de chaque page, sur ordinateur comme sur téléphone, dans la couleur de la
+page ouverte. Ses liens cliquent sur ceux de Streamlit (`vues/pages.py` les
+pose, invisibles) : on change de page sans recharger le site.
 
-Ce module emprunte deux pieces a l'aerogare (la troisieme, les volets du
-titre, est dans `ciel.py`) :
+S'y ajoute une PALETTE (Ctrl K, Cmd K ou /) : une recherche sur les pages et
+sur les avions du globe, pour qui préfère le clavier à la souris.
 
-- le TABLEAU DES DEPARTS comme sommaire : chaque rubrique, ce qu'elle
-  montre en ce moment, et l'action qu'ouvre la ligne. Ses lettres
-  claquent comme celles d'un tableau Solari quand il entre a l'ecran ;
-- un BANDEAU D'EMBARQUEMENT qui suit le lecteur une fois le tableau passe ;
-- une ENSEIGNE, sur toutes les pages : le nom du site et, sur telephone, le
-  menu que Streamlit y replie dans une barre laterale masquee.
-
-S'y ajoute une PALETTE (Ctrl K, Cmd K ou /) : une recherche sur les
-memes rubriques, pour qui prefere le clavier a la souris.
-
-Le HTML est produit ici, sans Streamlit, pour etre teste tel quel. Les
-textes recus sont du HTML deja sur : chaque valeur venue des donnees passe
-par `html.escape` dans `apercus`, et nulle part ailleurs.
+Le HTML est produit ici, sans Streamlit, pour être testé tel quel. Aucune
+valeur venue des données n'y entre.
 """
 
 from __future__ import annotations
 
-import html
 import json
 
 import client
-from socle.texte import decimal
 
-#: Onglets de la page Radar, dans leur ordre d'affichage. Le libelle est
-#: aussi la cle : le script du hall retrouve l'onglet a son texte.
-ONGLETS = ("Radar", "Carbone", "Journal", "Trafic", "Flotte", "Analyse", "Coulisses")
+#: Le nom de la page d'accueil, qui porte le globe.
+ACCUEIL = "Radar"
 
-#: Les autres pages : libelle du lien de navigation, et chemin de la page.
+#: Chaque page : son chemin, son nom court dans la barre, et ce qu'on y trouve.
 PAGES = {
-    "Copilote IA": "copilote",
-    "Données ouvertes": "donnees",
-    "Architecture": "architecture",
+    "Radar": ("./", "Radar", "Le globe des avions en vol, à tourner, filtrer et suivre"),
+    "Aujourd'hui": (
+        "aujourdhui",
+        "Aujourd'hui",
+        "Les aéroports qui sortent de l'ordinaire, et le journal du ciel",
+    ),
+    "Trafic": ("trafic", "Trafic", "La prévision à 24 heures, la carte à filtrer, les liaisons"),
+    "Carbone": ("carbone", "Carbone", "Qui émet le moins de CO₂, à distance égale"),
+    "Copilote IA": (
+        "copilote",
+        "Copilote",
+        "Posez une question en français : Claude écrit le SQL et répond",
+    ),
+    "Coulisses": ("coulisses", "Coulisses", "Le pipeline, ses contrôles, ses pannes"),
+    "Données ouvertes": (
+        "donnees",
+        "Données",
+        "Les tables republiables, à télécharger ou à interroger en SQL",
+    ),
+    "Architecture": ("architecture", "Architecture", "Du collecteur au site, le schéma complet"),
 }
 
-#: Le depot du projet : la palette et le pied de page y menent.
+#: Celles de la barre ; les deux autres s'ouvrent depuis les Coulisses, le pied
+#: de page et la palette.
+EN_PIED = ("Données ouvertes", "Architecture")
+MENU = tuple(nom for nom in PAGES if nom not in EN_PIED)
+
+#: Où mènent les anciennes adresses « ?onglet= » : les onglets sont des pages.
+ANCIENS_ONGLETS = {
+    "Radar": "Trafic",
+    "Carbone": "Carbone",
+    "Journal": "Aujourd'hui",
+    "Trafic": "Trafic",
+    "Flotte": "Carbone",
+    "Analyse": "Carbone",
+    "Coulisses": "Coulisses",
+}
+
+#: Le dépôt du projet : la palette et le pied de page y mènent.
 CODE_SOURCE = "https://github.com/SouleimanME/Emissair"
 
-#: Le menu du telephone : nom de la page, chemin, libelle qui tient sur la ligne.
-MENU = {
-    "Radar": ("./", "Radar"),
-    "Copilote IA": ("copilote", "Copilote"),
-    "Données ouvertes": ("donnees", "Données"),
-    "Architecture": ("architecture", "Architecture"),
+
+def lien_de_page(nom: str, contenu: str, classe: str = "") -> str:
+    """Un lien vers une page du site ; `contenu` est du HTML déjà sûr."""
+    habit = f' class="{classe}"' if classe else ""
+    return f'<a href="{PAGES[nom][0]}" data-hall="page" data-cible="{nom}"{habit}>{contenu}</a>'
+
+
+#: Où mène la fin de chaque page, et ce qu'elle promet. Le copilote n'en a
+#: pas : sa conversation tient le bas de l'écran.
+SUITES = {
+    "Aujourd'hui": ("Trafic", "Et demain, combien d'avions ?"),
+    "Trafic": ("Carbone", "Et qui émet le moins de CO₂ ?"),
+    "Carbone": ("Copilote IA", "Une autre question ? Posez-la en français"),
+    "Coulisses": ("Architecture", "Le schéma complet, du collecteur au site"),
+    "Données ouvertes": ("Coulisses", "Comment ces données sont collectées"),
+    "Architecture": ("Données ouvertes", "Les tables, à télécharger ou à interroger"),
 }
 
 
-def apercus(
-    en_vol: int,
-    aeroports: int,
-    sobre: str | None = None,
-    gourmande: str | None = None,
-) -> dict[str, str]:
-    """Ce que montre chaque rubrique, dit en une ligne, en HTML sur.
-
-    Trois lignes portent un chiffre du releve ; les autres disent ce qu'on
-    trouvera, pas comment c'est construit. Les noms de compagnies viennent
-    d'OpenFlights : echappes ici.
-    """
-    if sobre and gourmande:
-        carbone = (
-            f"<b>{html.escape(sobre)}</b> émet le moins de CO₂ par siège-kilomètre, "
-            f"<b>{html.escape(gourmande)}</b> le plus, à avion et distance égaux"
-        )
-    else:
-        carbone = "Quelles compagnies émettent le moins de CO₂ par siège-kilomètre"
-    return {
-        "Radar": (
-            f"<b>{decimal(en_vol, 0)}</b> appareils sur la carte, à filtrer par phase, "
-            "constructeur, pays ou compagnie"
-        ),
-        "Carbone": carbone,
-        "Journal": "Le récit de la journée du ciel, rédigé par Claude, sources jointes",
-        "Trafic": (
-            f"Prévision à 24 heures, cycle jour et nuit, liaisons entre "
-            f"<b>{decimal(aeroports, 0)}</b> aéroports actifs"
-        ),
-        "Flotte": "Compagnies, constructeurs et âge des appareils observés",
-        "Analyse": "Trafic aérien et dioxyde d'azote mesuré près des aéroports",
-        "Coulisses": "Santé du pipeline, ponctualité de la collecte, dérive du modèle",
-        "Copilote IA": "Posez une question en français : Claude écrit le SQL et répond",
-        "Données ouvertes": "Les tables republiables, à télécharger ou à interroger en SQL",
-        "Architecture": "Du collecteur au tableau de bord, le schéma complet",
-    }
-
-
-def _ligne(nom: str, apercu: str, genre: str, chemin: str) -> str:
-    return (
-        f'<a class="depart" href="{chemin}" data-hall="{genre}" data-cible="{nom}">'
-        f'<span class="dest">{nom}</span>'
-        f'<span class="voir">{apercu}</span>'
-        "</a>"
-    )
-
-
-def _chercher(classe: str, libelle: str) -> str:
-    """Le bouton qui ouvre la palette ; le raccourci est ecrit a cote."""
-    return (
-        f'<a class="{classe}" href="#" data-hall="palette">'
-        f"{libelle}<kbd data-touche>Ctrl K</kbd></a>"
-    )
-
-
-def tableau_departs(textes: dict[str, str]) -> str:
-    """Le sommaire du projet, compose comme un tableau des departs."""
-    lignes = "".join(_ligne(nom, textes.get(nom, ""), "onglet", "#") for nom in ONGLETS)
-    lignes += "".join(
-        _ligne(nom, textes.get(nom, ""), "page", chemin) for nom, chemin in PAGES.items()
-    )
-    return (
-        '<nav class="departs" aria-label="Rubriques d’Émissair">'
-        '<div class="departs-tete">'
-        '<p class="departs-titre" role="heading" aria-level="2">Départs</p>'
-        '<p class="departs-chapeau">Chaque rubrique du projet, avec ce qu\'elle montre '
-        "en ce moment.</p>"
-        f"{_chercher('departs-chercher', 'Tout chercher')}</div>"
-        f'<div class="departs-lignes">{lignes}</div>'
-        "</nav>"
+def porte_suivante(page: str) -> str:
+    """Le bandeau qui mène à la page d'après, dans la couleur de celle-ci."""
+    if page not in SUITES:
+        return ""
+    cible, promesse = SUITES[page]
+    classe = PAGES[cible][0]
+    return lien_de_page(
+        cible,
+        f"<span>{PAGES[cible][1]}</span><b>{promesse}</b><i></i>",
+        f"suivante d-{classe}",
     )
 
 
 def enseigne(page: str) -> str:
-    """Le nom du site et le menu du telephone, `page` etant celle a l'ecran.
+    """La barre du site, `page` étant celle à l'écran.
 
-    L'accent du E est dessine (une aile en montee), donc tu aux lecteurs
-    d'ecran, qui lisent le nom ecrit dans `aria-label`.
+    L'accent du É est dessiné (une aile en montée), donc tu aux lecteurs
+    d'écran, qui lisent le nom écrit dans `aria-label`.
     """
-    ici = {page: ' aria-current="page"'}
+    # Une page rangée sous les Coulisses allume leur lien.
+    allumee = page if page in MENU else "Coulisses"
+    ici = {allumee: ' aria-current="page"'}
     liens = "".join(
-        f'<a href="{chemin}" data-hall="page" data-cible="{nom}"{ici.get(nom, "")}>{court}</a>'
-        for nom, (chemin, court) in MENU.items()
+        f'<a href="{PAGES[nom][0]}" data-hall="page" data-cible="{nom}"{ici.get(nom, "")}>'
+        f"{PAGES[nom][1]}</a>"
+        for nom in MENU
     )
     return (
-        '<div class="enseigne">'
-        '<a class="marque" href="./" data-hall="page" data-cible="Radar" aria-label="Émissair, accueil">'
-        '<span aria-hidden="true"><i></i>Emissair</span></a>'
-        '<a class="enseigne-chercher" href="#" data-hall="palette" aria-label="Rechercher">'
-        '<span class="icone" aria-hidden="true">search</span></a>'
+        f'<div class="enseigne p-{PAGES[page][0].strip("./") or "radar"}" data-page="{page}">'
+        f'<a class="marque" href="./" data-hall="page" data-cible="{ACCUEIL}" '
+        'aria-label="Émissair, accueil"><span aria-hidden="true"><i></i>Emissair</span></a>'
         f'<nav class="menu" aria-label="Pages">{liens}</nav>'
+        '<a class="chercher" href="#" data-hall="palette" aria-label="Rechercher">'
+        "<i></i><span>Rechercher</span><kbd data-touche>Ctrl K</kbd></a>"
         "</div>"
     )
 
 
-def bandeau() -> str:
-    """Le bandeau d'embarquement : cache tant que le tableau est a l'ecran."""
-    onglets = "".join(
-        f'<a href="#" data-hall="onglet" data-cible="{nom}">{nom}</a>' for nom in ONGLETS
-    )
-    pages = "".join(
-        f'<a href="{chemin}" data-hall="page" data-cible="{nom}">{nom}</a>'
-        for nom, chemin in PAGES.items()
-    )
-    return (
-        '<nav class="dock" aria-label="Aller à une rubrique" aria-hidden="true">'
-        '<a class="dock-nom" href="#" data-hall="haut">Émissair</a>'
-        '<span class="dock-sep"></span>'
-        f"{onglets}"
-        '<span class="dock-sep"></span>'
-        f"{pages}"
-        '<span class="dock-sep"></span>'
-        f"{_chercher('dock-chercher', 'Rechercher')}"
-        "</nav>"
-    )
-
-
-#: Mots que la palette reconnait en plus du nom et de l'apercu : ceux
-#: qu'un visiteur taperait sans connaitre le nom de la rubrique.
+#: Mots que la palette reconnaît en plus du nom et de la description : ceux
+#: qu'un visiteur taperait sans connaître le nom de la page.
 MOTS_CLES = {
-    "Radar": "carte avions positions filtres ads-b",
-    "Carbone": "co2 emissions empreinte climat compagnies sobriete",
-    "Journal": "recit resume journee ia",
-    "Trafic": "prevision aeroports liaisons routes jour nuit",
-    "Flotte": "avions appareils compagnies constructeurs age",
-    "Analyse": "pollution no2 air qualite",
-    "Coulisses": "pipeline qualite tests derive monitoring collecte",
+    "Radar": "accueil globe avions ads-b",
+    "Aujourd'hui": "recit resume journee ia journal ecarts inhabituel aeroports",
+    "Trafic": "prevision aeroports liaisons routes jour nuit carte filtres positions",
+    "Carbone": "co2 emissions empreinte climat compagnies sobriete flotte age pollution no2 air",
     "Copilote IA": "claude question sql chat ia",
+    "Coulisses": "pipeline qualite tests derive monitoring collecte sante",
     "Données ouvertes": "telecharger csv parquet sql open data",
     "Architecture": "schema pipeline dbt duckdb r2 infrastructure",
 }
 
-#: Ce que la palette propose quand le tableau n'est pas a l'ecran (sur les
-#: autres pages) : les rubriques, sans leur apercu du moment.
-_RUBRIQUES = [{"nom": nom, "genre": "onglet", "chemin": "#", "voir": ""} for nom in ONGLETS] + [
-    {"nom": nom, "genre": "page", "chemin": chemin, "voir": ""} for nom, chemin in PAGES.items()
+#: Ce que la palette propose : les pages, et ce qu'on y trouve.
+_RUBRIQUES = [
+    {"nom": nom, "genre": "page", "chemin": chemin, "voir": voir}
+    for nom, (chemin, _, voir) in PAGES.items()
 ]
 
-#: Le script du hall, installe une seule fois par page. Un ecouteur sur le document
-#: sert tous les liens `data-hall`, y compris ceux que Streamlit redessine, et rien
-#: ne se recharge. La palette (Ctrl K, Cmd K ou /) cherche dans les memes rubriques ;
-#: les apercus y entrent par `textContent`, jamais comme du HTML.
-_NAVIGATION_JS = client.lire("hall.js")
-
+#: Le script du hall, installé une seule fois par visite. Un écouteur sur le
+#: document sert tous les liens `data-hall`, y compris ceux que Streamlit
+#: redessine. Les textes entrent dans la palette par `textContent`, jamais
+#: comme du HTML.
 NAVIGATION_JS = (
-    _NAVIGATION_JS.replace("__RUBRIQUES__", json.dumps(_RUBRIQUES, ensure_ascii=False))
+    client.lire("hall.js")
+    .replace("__RUBRIQUES__", json.dumps(_RUBRIQUES, ensure_ascii=False))
     .replace("__MOTS__", json.dumps(MOTS_CLES, ensure_ascii=False))
     .replace("__CODE__", CODE_SOURCE)
 )

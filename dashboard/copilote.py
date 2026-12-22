@@ -452,7 +452,7 @@ def page_copilot(
 
     st.markdown(
         """
-        <div class="page-head aube">
+        <div class="page-head bleu" data-champ="Copilote IA">
           <div class="page-title" role="heading" aria-level="1">Posez une question
           sur le trafic aérien</div>
           <p class="page-lede">Claude lit la description des tables, écrit la requête SQL,

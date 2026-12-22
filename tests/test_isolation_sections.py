@@ -21,7 +21,7 @@ import duckdb
 import pytest
 
 from socle import cadre
-from vues import accueil
+from vues import composition
 
 
 @pytest.fixture
@@ -119,10 +119,8 @@ class TestIsolation:
 
 def test_toutes_les_sections_du_corps_passent_par_la_barriere():
     """Aucune section ne doit etre appelee en direct : une seule suffit a tout casser."""
-    arbre = ast.parse(Path(accueil.__file__).read_text(encoding="utf-8"))
-    corps = next(
-        n for n in arbre.body if isinstance(n, ast.FunctionDef) and n.name == "_render_body"
-    )
+    arbre = ast.parse(Path(composition.__file__).read_text(encoding="utf-8"))
+    corps = next(n for n in arbre.body if isinstance(n, ast.FunctionDef) and n.name == "_corps")
 
     directs = [
         n.func.id
@@ -132,6 +130,7 @@ def test_toutes_les_sections_du_corps_passent_par_la_barriere():
         and n.func.id.startswith("render_")
     ]
     assert directs == [], f"sections appelees hors barriere : {directs}"
+    assert "page.section(titre, section_autonome, titre, rendu)" in ast.unparse(corps)
 
 
 if __name__ == "__main__":

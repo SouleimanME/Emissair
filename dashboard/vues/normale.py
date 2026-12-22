@@ -1,4 +1,4 @@
-"""Ce qui sort de l'ordinaire : le trafic comparé à sa normale, écarts et déroutements."""
+"""Le relevé affiché comparé à ses habitudes : volume, aéroports, déroutements."""
 
 from __future__ import annotations
 
@@ -6,14 +6,12 @@ import html
 
 import duckdb
 import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
 
-from emissair import habitudes, meteo
+from emissair import habitudes
 from socle.entrepot import load
-from socle.graphes import graphique, style_fig
-from socle.texte import decimal, jour_lisible, nombre, pourcentage
-from socle.theme import jetons
+from socle.texte import nombre, pourcentage
+from vues.dessins import texte
 from vues.parcours import aeroports_commerciaux, itineraire
 
 JOURS_SEMAINE = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
@@ -102,8 +100,8 @@ def render_habitudes(positions: pd.DataFrame, en_direct: bool) -> None:
         else:
             lignes = []
             for _, a in inhabituels.iterrows():
-                code = html.escape(str(a["airport_iata_code"] or a["airport_icao_code"]))
-                ville = html.escape(str(a["airport_municipality"] or a["airport_label"] or ""))
+                code = texte(a["airport_iata_code"]) or texte(a["airport_icao_code"])
+                ville = texte(a["airport_municipality"]) or texte(a["airport_label"])
                 sens = "plus" if a["ecart"] > 0 else "moins"
                 lignes.append(
                     f'<li><b>{code}</b> <span class="lieu">{ville}</span> : '
@@ -178,197 +176,3 @@ def render_deroutements(positions: pd.DataFrame, quand: str) -> None:
         "d'habitude) et l'itinéraire publié. L'aéroport approché doit aussi se trouver sur "
         "le chemin. Une approche n'est pas un atterrissage : l'avion peut remettre les gaz."
     )
-
-
-#: Fenetre des ecarts listes : une semaine de jours complets. Un seul jour
-#: laisserait la section vide la plupart du temps, ce qui est vrai mais
-#: n'apprend rien ; une semaine montre le fonctionnement sans noyer la liste.
-ECARTS_JOURS = 7
-
-ECARTS_MAX = 6
-
-#: Ceux qu'on voit d'emblée ; les autres se déplient.
-ECARTS_EN_TETE = 3
-
-
-def _ligne_ecart(ligne) -> str:
-    """Un aeroport qui s'ecarte de sa normale : de combien, quand, et par quel temps."""
-    hausse = ligne.ecart_relatif > 0
-    if ligne.presence_moyenne == 0:
-        valeur, mot = "0", "aucun appareil"
-    else:
-        valeur = f"{'+' if hausse else '−'}{abs(ligne.ecart_relatif) * 100:.0f}\u00a0%"
-        mot = "plus chargé" if hausse else "plus calme"
-    lieu = ", ".join(str(v) for v in (ligne.airport_municipality, ligne.airport_iso_country) if v)
-    detail = (
-        f"Le {jour_lisible(ligne.jour)} : {decimal(ligne.presence_moyenne)} appareils "
-        f"par relevé dans son rayon, contre {decimal(ligne.presence_normale)} d'habitude."
-    )
-    if ligne.jours > 1:
-        detail += f" Écart retenu {ligne.jours} jours sur sept."
-    if hasattr(ligne, "phenomene"):
-        temps = meteo.explication(ligne._asdict())
-        # Un temps calme ne dit rien de l'écart : répété sur cinq lignes
-        # de suite, il noyait celle où la météo compte.
-        if temps != meteo.CALME:
-            detail += f'<span class="ecart-meteo">{html.escape(temps)}</span>'
-    return (
-        f'<li class="ecart"><div><div class="ecart-nom">{html.escape(str(ligne.airport_label))}</div>'
-        f'<div class="ecart-lieu">{html.escape(lieu)}</div></div>'
-        f'<div class="ecart-val {"haut" if hausse else "bas"}">{valeur}<small>{mot}</small></div>'
-        f'<div class="ecart-detail">{detail}</div></li>'
-    )
-
-
-def _liste_ecarts(lignes: list[str]) -> str:
-    """Les premiers ecarts en clair, les autres a deplier."""
-    tete, reste = "".join(lignes[:ECARTS_EN_TETE]), lignes[ECARTS_EN_TETE:]
-    suite = (
-        f'<details class="ecarts-suite"><summary>Voir {len(reste)} autres aéroports</summary>'
-        f'<ul class="ecart-list">{"".join(reste)}</ul></details>'
-        if len(reste) > 1
-        else ""
-    )
-    if len(reste) == 1:
-        tete += reste[0]
-    return (
-        f'<ul class="ecart-list">{tete}</ul>{suite}'
-        if lignes
-        else '<p class="brief-lede">Rien à signaler : le trafic suit son rythme habituel.</p>'
-    )
-
-
-def render_ecarts() -> None:
-    """Aeroports dont l'activite s'est nettement ecartee de leur normale.
-
-    Le modele (fct_airport_daily_deviation) porte la statistique ; cette
-    fonction ne fait que choisir quoi montrer et le dire en francais.
-    """
-    try:
-        try:
-            # Les ecarts et la meteo du jour sur place (fct_ecarts_meteo).
-            ecarts = load(
-                """
-                select *
-                from marts.fct_ecarts_meteo
-                where jour > (select max(jour) from marts.fct_airport_daily_deviation)
-                            - ?::integer
-                order by jour desc, abs(score_ecart) desc
-                """,
-                (ECARTS_JOURS,),
-            )
-        except duckdb.CatalogException:
-            # Entrepot anterieur au croisement meteo : les ecarts seuls.
-            ecarts = load(
-                """
-                select airport_id, airport_label, airport_municipality, airport_iso_country,
-                       jour, presence_moyenne, presence_normale, ecart_relatif, score_ecart
-                from marts.fct_airport_daily_deviation
-                where est_inhabituel
-                  and jour > (select max(jour) from marts.fct_airport_daily_deviation)
-                            - ?::integer
-                order by jour desc, abs(score_ecart) desc
-                """,
-                (ECARTS_JOURS,),
-            )
-        dernier = load("select max(jour) as j from marts.fct_airport_daily_deviation").iloc[0]["j"]
-    except duckdb.CatalogException:
-        # Entrepot construit avant l'ajout du modele : la section attend la
-        # prochaine reconstruction plutot que d'afficher une erreur.
-        return
-    if dernier is None or pd.isna(dernier):
-        return
-
-    # Un aeroport, une ligne : son ecart le plus recent, et le nombre de
-    # jours de la semaine ou il s'est ecarte. Une ligne par jour repetait les
-    # memes aeroports et noyait les autres.
-    jours_par_aeroport = ecarts.groupby("airport_id")["jour"].transform("count")
-    ecarts = ecarts.assign(jours=jours_par_aeroport).drop_duplicates("airport_id")
-
-    n = len(ecarts)
-    if n:
-        lede = (
-            f"Sur les sept jours complets jusqu'au {jour_lisible(dernier)}, "
-            + (
-                f"{n} aéroports se sont nettement écartés de leur normale"
-                if n > 1
-                else "un aéroport s'est nettement écarté de sa normale"
-            )
-            + " des 28 jours précédents."
-        )
-    else:
-        lede = (
-            f"Sur les sept jours complets jusqu'au {jour_lisible(dernier)}, aucun "
-            "aéroport ne s'est nettement écarté de sa normale des 28 jours précédents."
-        )
-
-    liste = _liste_ecarts([_ligne_ecart(e) for e in ecarts.head(ECARTS_MAX).itertuples()])
-
-    st.markdown(
-        '<section class="ecarts" aria-labelledby="ecarts-titre">'
-        "<div>"
-        '<p class="byline">Détection statistique, sans modèle de langage</p>'
-        '<div class="brief-title" id="ecarts-titre">Ce qui sort de l\'ordinaire</div>'
-        f'<p class="brief-lede">{lede}</p>'
-        '<details class="methode"><summary>Comment c\'est calculé</summary>'
-        '<p class="brief-note">Normale : médiane des 28 jours précédents ; écart retenu '
-        "au-delà de 3,5 écarts robustes et de 30\u00a0%. Un écart peut venir du trafic "
-        "réel ou de la couverture des récepteurs OpenSky : une présence nulle signale "
-        "le plus souvent un récepteur en panne, pas un aéroport fermé. Météo : "
-        "Open-Météo sur place, dite seulement quand un phénomène a pu gêner les vols ; une "
-        "coïncidence dans le temps, pas une preuve de cause.</p></details>"
-        f"</div><div>{liste}</div></section>",
-        unsafe_allow_html=True,
-    )
-
-    if not n:
-        return
-    choix = ecarts.head(ECARTS_MAX)
-    libelles = dict(zip(choix["airport_id"], choix["airport_label"], strict=True))
-    aeroport = st.selectbox(
-        "Voir les 60 derniers jours d'un aéroport",
-        list(libelles),
-        format_func=libelles.get,
-        key="ecarts_aeroport",
-    )
-    serie = load(
-        """
-        select jour, presence_moyenne, presence_normale, est_inhabituel
-        from marts.fct_airport_daily_deviation
-        where airport_id = ?
-        order by jour desc
-        limit 60
-        """,
-        (aeroport,),
-    ).sort_values("jour")
-    fig = go.Figure()
-    fig.add_scatter(
-        x=serie["jour"],
-        y=serie["presence_normale"],
-        name="normale (médiane 28 j)",
-        line={"color": jetons()["dim"], "width": 1.5, "dash": "dot"},
-        hovertemplate="%{y:.1f}<extra>normale</extra>",
-    )
-    fig.add_scatter(
-        x=serie["jour"],
-        y=serie["presence_moyenne"],
-        name="observé",
-        line={"color": jetons()["text"], "width": 1.6},
-        hovertemplate="%{y:.1f}<extra>observé</extra>",
-    )
-    inhabituels = serie[serie["est_inhabituel"]]
-    fig.add_scatter(
-        x=inhabituels["jour"],
-        y=inhabituels["presence_moyenne"],
-        mode="markers",
-        name="écart retenu",
-        marker={"color": jetons()["accent"], "size": 9},
-        hovertemplate="%{y:.1f}<extra>écart retenu</extra>",
-    )
-    style_fig(fig, height=300)
-    fig.update_layout(
-        legend={"orientation": "h", "y": 1.12, "x": 0},
-        yaxis_title="appareils par relevé",
-        hovermode="x unified",
-    )
-    graphique(fig, "ecart_aeroport", "Présence autour de l'aéroport face à sa normale")

@@ -4,7 +4,7 @@ Ce script ne fait que trois choses : préparer le processus, s'assurer qu'il y
 a des données à montrer, et donner la main à la page demandée.
 
 - `socle/`  : données, thème, textes, briques de mise en page ;
-- `vues/`   : ce que le visiteur voit, un module par onglet ;
+- `vues/`   : ce que le visiteur voit, un module par page ou par élément ;
 - `client/` : le JavaScript, le CSS et le HTML servis au navigateur.
 
 Le tableau de bord ne connaît que les tables `marts`. Il n'ouvre jamais un

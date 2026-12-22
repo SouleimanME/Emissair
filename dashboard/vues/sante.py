@@ -15,6 +15,7 @@ from socle.graphes import barres, graphique, style_fig
 from socle.reglages import SCHEDULE_MINUTES
 from socle.texte import decimal, dollars, duree_lisible, virgule
 from socle.theme import jetons
+from vues import dessins
 
 
 def _styles_detresse() -> dict:
@@ -152,10 +153,69 @@ INCIDENTS_MAX = 8
 
 def _categorie_passage(ligne) -> str:
     if ligne["issue"] != "réussi":
-        return "échec"
+        # Un contrôle qui arrête des données douteuses a fait son travail.
+        fautifs = (ligne["tests_echec"] or 0) + (ligne["tests_erreur"] or 0)
+        return "arrêté" if fautifs > 0 else "échec"
     if (ligne["tests_avert"] or 0) > 0:
         return "réussi, avec avertissements"
     return "réussi"
+
+
+def charger_passages() -> pd.DataFrame:
+    """Les passages des deux dernières semaines, chacun avec sa catégorie."""
+    try:
+        passages = load(
+            "select * from pipeline.passages "
+            "where debut > now() - to_days(cast(? as integer)) order by debut",
+            (SANTE_JOURS,),
+        )
+    except duckdb.CatalogException:
+        return pd.DataFrame()
+    if passages.empty:
+        return passages
+    return passages.assign(
+        categorie=passages.fillna({c: 0 for c in TESTS}).apply(_categorie_passage, axis=1)
+    )
+
+
+TESTS = ("tests_avert", "tests_echec", "tests_erreur")
+
+
+def passages_par_jour() -> pd.DataFrame:
+    """Un jour par ligne, une issue par colonne ; les jours sans passage comptent zéro."""
+    passages = charger_passages()
+    if passages.empty:
+        return pd.DataFrame()
+    jours = passages["debut"].dt.tz_convert("Europe/Paris").dt.normalize().dt.tz_localize(None)
+    table = passages.groupby([jours, "categorie"]).size().unstack(fill_value=0)
+    return table.reindex(pd.date_range(jours.min(), jours.max()), fill_value=0)
+
+
+def render_passages() -> None:
+    """Le champ des Coulisses : deux semaines de passages, un bloc chacun."""
+    par_jour = passages_par_jour()
+    with st.container(key="champ_coulisses"):
+        titre = "Le pipeline tourne chaque heure, et ses pannes restent affichées"
+        if par_jour.empty:
+            st.html(
+                dessins.champ(
+                    "Coulisses",
+                    titre,
+                    "Les premiers passages apparaîtront ici après la prochaine publication de "
+                    "l'entrepôt.",
+                )
+            )
+            return
+        n = {c: int(par_jour[c].sum()) if c in par_jour else 0 for c in ("arrêté", "échec")}
+        chapeau = (
+            "Une colonne par jour, un bloc par passage. En bleu, tout s'est bien passé. En rose, "
+            f"la collecte est tombée en panne : {n['échec']} fois en {len(par_jour)} jours."
+        )
+        if n["arrêté"]:
+            chapeau += (
+                f" En blanc, un contrôle a arrêté des données douteuses : {n['arrêté']} fois."
+            )
+        st.html(dessins.champ("Coulisses", titre, chapeau) + dessins.passages(par_jour))
 
 
 def render_pipeline_health() -> None:
@@ -167,15 +227,7 @@ def render_pipeline_health() -> None:
     une page de sante qui ne montrerait que le vert ne prouverait rien.
     """
     st.subheader("Santé du pipeline")
-    try:
-        passages = load(
-            "select * from pipeline.passages "
-            "where debut > now() - to_days(cast(? as integer)) order by debut",
-            (SANTE_JOURS,),
-        )
-    except duckdb.CatalogException:
-        passages = pd.DataFrame()
-
+    passages = charger_passages()
     if passages.empty:
         st.caption(
             "Chaque exécution de la collecte consigne désormais ce qu'elle a fait : issue, "
@@ -188,8 +240,6 @@ def render_pipeline_health() -> None:
 
 
 def _render_passages(passages: pd.DataFrame) -> None:
-    passages = passages.copy()
-    passages["categorie"] = passages.apply(_categorie_passage, axis=1)
     semaine = passages[passages["debut"] > passages["debut"].max() - pd.Timedelta(days=7)]
     reussis = int((semaine["issue"] == "réussi").sum())
     dernier = passages.iloc[-1]
@@ -227,33 +277,6 @@ def _render_passages(passages: pd.DataFrame) -> None:
     )
     d.caption("collecte, transformation et tests")
 
-    # Un passage par jour et par issue : la tendance se lit d'un coup d'oeil,
-    # et un avertissement dbt qui s'installe se voit avant de devenir un echec.
-    par_jour = (
-        passages.assign(jour=passages["debut"].dt.strftime("%Y-%m-%d"))
-        .groupby(["jour", "categorie"])
-        .size()
-        .rename("passages")
-        .reset_index()
-    )
-    couleurs = {
-        "réussi": jetons()["ok"],
-        "réussi, avec avertissements": jetons()["warn"],
-        "échec": jetons()["err"],
-    }
-    figure = px.bar(
-        par_jour,
-        x="jour",
-        y="passages",
-        color="categorie",
-        color_discrete_map=couleurs,
-        category_orders={"categorie": list(couleurs)},
-        labels={"jour": "Jour (UTC)", "passages": "Passages", "categorie": "Issue"},
-    )
-    style_fig(figure, height=260)
-    figure.update_layout(margin={"l": 8, "r": 8, "t": 18, "b": 6}, legend_title_text="")
-    graphique(figure, "passages_par_jour", "Passages de la collecte par jour et par issue")
-
     if len(restants) >= 2:
         solde = passages.dropna(subset=["credits_restants"])
         courbe = px.line(
@@ -275,7 +298,7 @@ def _render_passages(passages: pd.DataFrame) -> None:
         {
             "Passage (UTC)": incidents["debut"].dt.strftime("%d/%m %H:%M"),
             "Issue": [
-                ligne["issue"] if ligne["categorie"] == "échec" else ligne["categorie"]
+                ligne["issue"] if ligne["issue"] != "réussi" else ligne["categorie"]
                 for _, ligne in incidents.iterrows()
             ],
             # Une valeur absente vaut NaN, qui est VRAI pour `or` : on teste
@@ -382,7 +405,10 @@ def render_collection_punctuality() -> None:
     gauche, milieu, droite = st.columns(3)
     gauche.metric("Écart médian", f"{ecarts['minutes'].median():.0f} min")
     milieu.metric("9e décile", f"{ecarts['minutes'].quantile(0.90):.0f} min")
-    droite.metric("Dans les 45 min", f"{100 * (ecarts['minutes'] <= 45).mean():.0f} %")
+    droite.metric(
+        f"À l'heure (moins de {SCHEDULE_MINUTES + 5} min)",
+        f"{100 * (ecarts['minutes'] < SCHEDULE_MINUTES + 5).mean():.0f} %",
+    )
 
     # Des TRANCHES et non un histogramme. Les écarts vont de la minute à
     # plusieurs dizaines d'heures : une échelle linéaire écrase tout le corps
@@ -428,13 +454,16 @@ def render_collection_punctuality() -> None:
     style_fig(figure, height=280)
     figure.update_layout(margin={"l": 8, "r": 8, "t": 18, "b": 6})
     graphique(figure, "ponctualite", "Ponctualité de la collecte : écarts entre relevés")
+    median = ecarts["minutes"].median()
     st.caption(
-        f"Cadence déclarée : {SCHEDULE_MINUTES} min. Écart médian réellement "
-        f"observé : **{ecarts['minutes'].median():.0f} min**, soit plus du "
-        "double. GitHub exécute les tâches planifiées au mieux, et dépriorise "
-        "les dépôts publics peu actifs. Ce n'est pas une panne, c'est le prix "
-        "d'un ordonnanceur gratuit : les seuils du bandeau de fraîcheur sont "
-        "calibrés sur cette distribution et non sur la cadence théorique."
+        f"Cadence visée : {SCHEDULE_MINUTES} min ; écart médian observé : **{median:.0f} min**. "
+        + (
+            "GitHub exécute les tâches planifiées au mieux et diffère celles des dépôts peu "
+            "actifs : les seuils d'alerte sont calibrés sur ces écarts, pas sur la cadence visée."
+            if median > 1.25 * SCHEDULE_MINUTES
+            else "Une tâche horaire extérieure à GitHub déclenche la collecte : seul, "
+            "l'ordonnanceur de GitHub la différait souvent de une à trois heures."
+        )
     )
 
 

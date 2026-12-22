@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import ast
 import inspect
 
 import pytest
@@ -45,20 +44,10 @@ def test_la_molette_fait_defiler_sans_zoomer():
     assert "capture: true" in js
 
 
-def test_les_sections_du_trafic_ne_posent_pas_leur_propre_separateur():
-    """La boucle de l'onglet place un séparateur après chaque section.
+def test_aucune_section_ne_pose_de_separateur():
+    """L'espace entre les sections vient de la feuille de style.
 
-    Une section qui en ajoutait un second laissait une bande vide entre deux
-    traits, entre « Trafic relevé par relevé » et « Tendance horaire ».
+    Un trait ajoute par une section laissait une bande vide entre deux blocs.
     """
-    for nom in (
-        "render_prevision",
-        "render_snapshot_series",
-        "render_hourly_trend",
-        "render_diurnal_cycle",
-        "render_rankings",
-        "render_liaisons",
-    ):
-        module = prevision if nom == "render_prevision" else trafic
-        derniere = ast.parse(inspect.getsource(getattr(module, nom))).body[0].body[-1]
-        assert "st.divider()" not in ast.unparse(derniere), nom
+    for module in (prevision, trafic):
+        assert "st.divider()" not in inspect.getsource(module), module.__name__

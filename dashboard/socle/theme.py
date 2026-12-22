@@ -6,8 +6,6 @@ qui resterait celle du premier visiteur."""
 
 from __future__ import annotations
 
-from urllib.parse import quote
-
 import streamlit as st
 
 import client
@@ -18,62 +16,62 @@ import client
 #: modification ici doit se refléter dans le bloc `:root` de THEME_CSS et dans
 #: `.streamlit/config.toml`, et réciproquement.
 TOKENS_CARTE = {
-    "bg": "#F2F4F1",
-    "surface": "#FAFBF9",
+    "bg": "#FFFFFF",
+    "surface": "#F3F7FA",
     "raised": "#FFFFFF",
-    "text": "#16212C",
-    "muted": "#4E5A66",
-    "dim": "#66717B",
-    "line": "#D3D9D8",
-    "line_strong": "#A9B3B5",
+    "text": "#0F1C28",
+    "muted": "#4A5864",
+    "dim": "#5D6B78",
+    "line": "#D5DCE1",
+    "line_strong": "#A3AFB8",
     # Magenta des cartes VFR : la donnée et l'élément actif, rien d'autre.
-    "accent": "#A1185A",
-    "accent_soft": "rgba(161,24,90,0.12)",
+    "accent": "#B0124F",
+    "accent_soft": "rgba(176,18,79,0.10)",
     # Bleu OACI : ce qu'un modèle a rédigé, et la série secondaire.
-    "blue": "#1C5A9C",
+    "blue": "#174E91",
     # Couleurs de statut : elles portent un sens, donc elles subsistent.
     "ok": "#2E7A4E",
     "warn": "#9A6514",
     "err": "#B3261E",
     # Hors de la feuille de style : grille des graphes, fond du code.
-    "grid": "#E1E6E5",
-    "code_bg": "#E8ECE8",
+    "grid": "#E3E9ED",
+    "code_bg": "#E9EFF3",
     "plotly": "plotly_white",
     # Fond de carte, dessine par deck.gl et Plotly a partir de Natural Earth
     # (voir `fond_de_carte`). Les couleurs d'une carte OACI : mer bleu pale,
     # terre papier, trait de cote bleu, frontieres d'un mauve discret.
-    "eau": "#D5E2E8",
-    "terre": "#F8F9F5",
+    "eau": "#D3E6F2",
+    "terre": "#FAFBFB",
     "cote": "#8FA9B8",
     "frontiere": "#C4A6B8",
     "canevas": "#BCCED7",
 }
 
-#: La CARTE DE NUIT : les memes encres sous l'eclairage d'un poste de
-#: pilotage. Fond bleu ardoise profond plutot que noir (le noir pur fait
+#: La NUIT : les memes encres sous l'eclairage d'un poste de pilotage.
+#: Fond bleu profond plutot que noir (le noir pur fait
 #: vibrer le texte clair), papier devenu encre claire, et un magenta et un
 #: bleu remontes en luminosite pour garder leur sens. Chaque couleur de texte
 #: depasse 5,3:1 sur le fond le plus clair (`surface`).
 TOKENS_NUIT = {
-    "bg": "#0E1720",
-    "surface": "#15212B",
-    "raised": "#1A2833",
-    "text": "#E3E7E1",
-    "muted": "#A9B4BC",
-    "dim": "#8A96A0",
-    "line": "#283642",
-    "line_strong": "#42515D",
-    "accent": "#E46AA2",
-    "accent_soft": "rgba(228,106,162,0.16)",
-    "blue": "#7DAAE3",
+    "bg": "#0D1925",
+    "surface": "#142433",
+    "raised": "#182A3B",
+    "text": "#EEF2F4",
+    "muted": "#A9B6C0",
+    "dim": "#8E9CA8",
+    "line": "#2A3A48",
+    "line_strong": "#465866",
+    "accent": "#FF78A9",
+    "accent_soft": "rgba(255,120,169,0.16)",
+    "blue": "#8FBDF5",
     "ok": "#6CC08F",
     "warn": "#DDAA4E",
     "err": "#F2837A",
-    "grid": "#22303B",
-    "code_bg": "#1A2833",
+    "grid": "#223240",
+    "code_bg": "#182A3B",
     "plotly": "plotly_dark",
-    "eau": "#09121A",
-    "terre": "#172530",
+    "eau": "#08131D",
+    "terre": "#172838",
     "cote": "#3A5A70",
     "frontiere": "#4E4458",
     "canevas": "#1B2C39",
@@ -103,8 +101,8 @@ def mode_nuit() -> bool:
 
 #: Ordre des couleurs des graphes : les deux encres de sens d'abord, puis des
 #: teintes de carte (ocre du relief, vert des terrains, ardoise).
-PALETTE_CARTE = ["#A1185A", "#1C5A9C", "#B0761A", "#2E7A4E", "#66727C", "#D47FA6", "#7FA3CC"]
-PALETTE_NUIT = ["#E46AA2", "#7DAAE3", "#DDAA4E", "#6CC08F", "#8C98A2", "#F2A9C9", "#B9D0EE"]
+PALETTE_CARTE = ["#B0124F", "#174E91", "#B0761A", "#2E7A4E", "#66727C", "#D9799E", "#7FA3CC"]
+PALETTE_NUIT = ["#FF78A9", "#8FBDF5", "#DDAA4E", "#6CC08F", "#8C98A2", "#FFB8D0", "#C4DAF5"]
 
 
 def jetons() -> dict[str, str]:
@@ -140,14 +138,9 @@ def rgb_phases() -> dict[str, tuple[int, ...]]:
     return {phase: tuple(rgb(teinte)) for phase, teinte in couleurs_phases().items()}
 
 
-#: Le sol vu d'avion : des courbes de niveau qui se raccordent bord a bord
-#: (une somme de sinusoides periodiques, tracee par contourpy). Le dessin sert
-#: de masque, la couleur vient du theme. En ligne dans la feuille : le serveur
-#: de fichiers de Streamlit sert un SVG en texte brut.
-RELIEF = quote(client.lire("relief.svg"), safe=" '=/:")
-
-THEME_CSS = "".join(map(client.lire, ("theme.css", "hall.css", "chargement.css", "descente.css")))
-THEME_CSS += f':root{{--relief:url("data:image/svg+xml,{RELIEF}")}}'
+#: L'ordre compte : la barre et les pages s'appuient sur les jetons du thème.
+FEUILLES = ("theme.css", "hall.css", "chargement.css", "accueil.css", "rubriques.css")
+THEME_CSS = "".join(map(client.lire, FEUILLES))
 
 #: Fragments d'agent utilisateur des terminaux tenus en main.
 HANDHELD_HINTS = ("android", "iphone", "ipod", "ipad", "windows phone", "mobile")
@@ -180,7 +173,7 @@ def _variables_css(tokens: dict[str, str], selecteur: str) -> str:
     }  # fmt: skip
     lignes = [f"--{nom}:{tokens[cle]};" for nom, cle in correspondance.items()]
     if tokens is TOKENS_NUIT:
-        lignes.append("--ai-soft:rgba(125,170,227,0.10);")
+        lignes.append("--ai-soft:rgba(143,189,245,0.10);")
         # Sur un fond sombre, l'ombre se voit à peine : un filet clair au bord
         # de la fiche dit la hauteur à sa place.
         filet = "0 0 0 1px rgba(227,231,225,.09)"

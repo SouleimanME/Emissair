@@ -114,20 +114,12 @@ def test_aux_passages_suivants_le_bandeau_se_tait(ecran):
 
 
 def test_le_total_annonce_est_le_nombre_de_sections():
-    """Un bandeau qui finit a « 20 sur 23 », ou a « 24 sur 23 », mentirait."""
+    """Un bandeau qui finit a « 6 sur 7 », ou a « 8 sur 7 », mentirait."""
     import ast
     import inspect
 
-    import hall
-    from vues import accueil
+    from vues import composition
 
-    arbre = ast.parse(inspect.getsource(accueil._render_body))
-    directes = [
-        n
-        for n in ast.walk(arbre)
-        if isinstance(n, ast.Call)
-        and ast.unparse(n.func) == "page.section"
-        and isinstance(n.args[0], ast.Constant)
-    ]
-    assert len(directes) == accueil.SECTIONS_DE_TETE
-    assert len(accueil.SECTIONS) == len(hall.ONGLETS)
+    source = ast.unparse(ast.parse(inspect.getsource(composition._corps)))
+    assert "Composition(len(sections)" in source
+    assert source.count("page.section(") == 1, "une section posee hors de la liste"

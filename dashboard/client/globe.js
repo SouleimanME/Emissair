@@ -1,6 +1,6 @@
 // Les teintes : quatre pour l'altitude (la derniere : inconnue), cinq pour
 // l'indice carbone (du plus sobre au plus emetteur, puis non classe).
-const TEINTES = ['#F08DBB', '#7DAAE3', '#DDAA4E', '#8C98A2',
+const TEINTES = ['#FF78A9', '#7DAAE3', '#DDAA4E', '#8C98A2',
   '#45C989', '#A9D36B', '#F2A65A', '#EA6A3A', '#56636D'];
 const ORDRE_ALT = [3, 2, 1, 0], ORDRE_CO2 = [8, 4, 5, 6, 7];
 const teinteCarbone = (v) => (!v ? 8 : v < 96 ? 4 : v < 100 ? 5 : v < 104 ? 6 : 7);
@@ -9,6 +9,8 @@ const TRAINE = 1.4;       // longueur de la trainee, en secondes d'ecran
 const RELIEF = 0.06;      // 45 000 ft au-dessus du sol = 6 % du rayon (exagere ~30 fois)
 const ZOOM_SUIVI = 1.7;   // grossissement quand le globe suit un avion
 const ZOOM_MIN = 0.7, ZOOM_MAX = 8;
+const ZOOM_RADAR = 11;    // l'arrivee : le cercle de 500 km remplit l'ecran
+const TOUR_RADAR = 2.6;   // secondes par tour du faisceau
 // Un avion de ECHELLE metres d'envergure fait un rayon de globe de large :
 // au zoom 1, un A320 (36 m) fait 4 a 5 pixels, un A380 (80 m) le double.
 const ECHELLE = 2400;
@@ -177,7 +179,7 @@ const memoire = {
   intro: false, vue: null, t: 0, enPause: null, zoom: 1, zoomVoulu: 1,
   suivi: null, camera: false, mode: 'releve', pos: 0, lecture: true,
   carbone: false, routes: false, loupe: false, cockpit: false, regard: 0, surligne: null,
-  recherche: null, demande: null, lien: false, qualite: 0,
+  recherche: null, demande: null, lien: false, qualite: 0, tempsDemande: false,
 };
 let terres = null, terresPretes = null;
 
@@ -687,7 +689,9 @@ export default function (component) {
   // Une demande ne part que si elle change quelque chose : `memoire.demande`
   // garde la derniere. Sans elle, choisir A, puis B, puis A de nouveau avant
   // la reponse laissait Python sur B, et la fiche de A vide pour de bon.
-  const ficheDe = (i) => (i >= 0 && data.fiche && data.fiche.icao === ids[i] ? data.fiche : null);
+  // L'avion que presente l'accueil a une fiche ecrite ici, sans rien demander.
+  let ficheVitrine = null;
+  const ficheDe = (i) => [data.fiche, ficheVitrine].find((f) => i >= 0 && f && f.icao === ids[i]) || null;
   const demander = (icao) => {
     if (!setStateValue || memoire.demande === icao) return;
     memoire.demande = icao;
@@ -722,6 +726,12 @@ export default function (component) {
     // renouvelee et a tout oublie. Passe ce delai, on redemande.
     minuteurs.push(setTimeout(() => { memoire.demande = null; demander(ids[choisi]); }, 4000));
   }
+  // Les 24 heures partent une fois le globe pose, avant qu'on en ait besoin.
+  const demanderTemps = () => {
+    if (!setStateValue || data.temps || !data.temps_dispo || memoire.tempsDemande) return;
+    memoire.tempsDemande = true;
+    setStateValue('temps', true);
+  };
   if (mode === 'attente' && !data.temps && setStateValue) {
     minuteurs.push(setTimeout(() => setStateValue('temps', true), 6000));
   }
@@ -735,14 +745,14 @@ export default function (component) {
   // droite : `glissement` va de 0 (repos) a 1 (suivi).
   let cxRepos = 0, cxSuivi = 0, cyRepos = 0, cySuivi = 0, glissement = memoire.glissement || 0;
   const placer = () => {
-    cx = cxRepos + (cxSuivi - cxRepos) * glissement;
-    cy = cyRepos + (cySuivi - cyRepos) * glissement;
+    cx = cxRepos + (cxSuivi - cxRepos) * glissement + regie.dx * W;
+    cy = cyRepos + (cySuivi - cyRepos) * glissement + regie.dy * H;
   };
   const cadrer = () => {
     const r = racine.getBoundingClientRect();
     W = r.width; H = r.height;
     // Le bas du globe passe sous la fiche du releve : il se centre au-dessus.
-    const libre = H - (parseFloat(getComputedStyle(racine).getPropertyValue('--recouvre')) || 0);
+    const libre = H;
     dpr = Math.min(window.devicePixelRatio || 1, QUALITES[memoire.qualite].densite);
     toile.width = Math.round(W * dpr); toile.height = Math.round(H * dpr);
     if (W >= 760) {
@@ -757,19 +767,23 @@ export default function (component) {
     sale = true;
   };
 
-  // L'entree, une fois par visite : le globe arrive du cote nuit, grossit,
-  // et se pose au-dessus de la ville du visiteur pendant que les volets
-  // claquent et que le compte des avions proches monte.
+  // L'arrivee, une fois par visite : un ecran radar au-dessus de la ville du
+  // visiteur, dont le faisceau allume les avions, puis la camera s'eloigne
+  // jusqu'a voir la planete. Les volets comptent les avions a l'ecran. Qui
+  // vient pour autre chose (un lien, une reponse du copilote) ne l'attend pas.
   let trajet = null;
-  if (!memoire.intro && !calme) {
-    trajet = { de: { lon: normer(vise.lon + 150), lat: 14, zoom: 0.55 },
-      vers: { lon: vise.lon, lat: vise.lat, zoom: 1 }, debut: null, duree: 2800, entree: true };
+  if (!memoire.intro && !calme && !data.lien && !surligne && !window.emissairRecherche) {
+    trajet = { de: { lon: normer(ici.lon - 0.6), lat: borner(ici.lat + 0.4), zoom: ici.nom ? ZOOM_RADAR : 4 },
+      vers: { lon: vise.lon, lat: vise.lat, zoom: 1 }, debut: null, attente: null, duree: 7200, entree: true };
     vue.lon = trajet.de.lon; vue.lat = trajet.de.lat; zoom = trajet.de.zoom;
+    regie.dx = etroit() ? 0 : -0.17;
+    trajet.dx = regie.dx;
+    racine.classList.add('arrivee');
     majProche(0);
-  }
-  const premiere = !memoire.intro;
+  } else if (!regie.actif) regie.dx = regie.dy = 0;
+  let compte = !!trajet;
   memoire.intro = true;
-  if (!volets.dataset.n) poserVolets(data.n, premiere);
+  if (!volets.dataset.n && !compte) poserVolets(data.n);
 
   // Une nouvelle reponse du copilote : le globe tourne vers elle, et
   // s'approche d'autant plus qu'elle est ramassee (le centre de ses avions
@@ -790,7 +804,7 @@ export default function (component) {
     const versLat = Math.asin(Math.max(-1, Math.min(1, c[2]))) / RAD, versLon = Math.atan2(c[1], c[0]) / RAD;
     if (trajet && trajet.entree) majProche(proches);
     trajet = { de: { lon: vue.lon, lat: vue.lat, zoom }, vers: { lon: versLon, lat: borner(versLat), zoom: z },
-      debut: null, duree: calme ? 1 : 2200, entree: false };
+      debut: null, attente: null, duree: calme ? 1 : 2200, entree: false };
     memoire.zoomVoulu = z;
     memoire.camera = false;
     deplace();
@@ -936,7 +950,8 @@ export default function (component) {
     if (s) ombrer(ctx, b, s, r);
     if (points) {
       const jourP = new Path2D(), aube = new Path2D(), nuit = new Path2D();
-      const d = Math.max(1.2, r / 250), h = d / 2;
+      // De tres pres, la trame grossit a peine : elle reste un fond.
+      const d = Math.max(1.2, r / 250 < 3 ? r / 250 : 3 + (r / 250 - 3) * 0.05), h = d / 2;
       for (let i = 0; i < points.length; i += 3) {
         const X = points[i], Y = points[i + 1], Z = points[i + 2];
         if (X * b[6] + Y * b[7] + Z * b[8] <= 0.02) continue;
@@ -1012,7 +1027,7 @@ export default function (component) {
       const rho = haut[i];
       const ux = (X * b[0] + Y * b[1] + Z * b[2]) * rho;
       const uy = (X * b[3] + Y * b[4] + Z * b[5]) * rho;
-      if (X * b[6] + Y * b[7] + Z * b[8] < 0 && ux * ux + uy * uy < 1) { vu[i] = 0; continue; }
+      if ((regie.classes && !co2[i]) || (X * b[6] + Y * b[7] + Z * b[8] < 0 && ux * ux + uy * uy < 1)) { vu[i] = 0; continue; }
       vu[i] = 1;
       sx[i] = cx + ux * r;
       sy[i] = cy - uy * r;
@@ -1032,7 +1047,12 @@ export default function (component) {
       dessinerAvions(b, r, 1, 1);
       // Au-dela, les anneaux se chevauchent et cachent les avions.
       if (marques.length <= (memoire.recherche ? 80 : 300)) rendreMarques();
-    } else dessinerAvions(b, r, -1, 1);
+    } else if (regie.vitrine >= 0 && regie.vitrine === choisi) {
+      dessinerAvions(b, r, -1, 0.26);
+      estMarque[choisi] = 1;
+      dessinerAvions(b, r, 1, 1);
+      estMarque[choisi] = 0;
+    } else dessinerAvions(b, r, -1, regie.estompe);
   };
   // `groupe` : 1 les avions en avant, 0 les autres, -1 tous.
   const dessinerAvions = (b, r, groupe, attenue) => {
@@ -1053,8 +1073,14 @@ export default function (component) {
     // puis recopiees : remplir des milliers de petits polygones lisses
     // coutait 100 ms par image au navigateur, recopier une image presque rien.
     ctx.globalAlpha = 0.95 * attenue;
-    const tete = Math.max(groupe === 1 ? 3 : 1.4, r / 260);
-    const parDm = r / ECHELLE / 10;
+    const tete = Math.max(groupe === 1 ? 3 : 1.4, Math.min(4, r / 260));
+    // De pres, les avions grossissent moins vite que la carte : a l'arrivee et
+    // dans les scenes, ils ne se chevauchent pas. L'avion presente, lui, ressort.
+    let grossir = 1;
+    if (trajet && trajet.entree) grossir = Math.min(1, Math.pow(1.6 / zoom, 0.55));
+    else if (regie.actif && regie.vitrine < 0) grossir = Math.min(1, Math.pow(1.6 / zoom, 0.3));
+    else if (regie.actif && groupe === 1) grossir = 1.7;
+    const parDm = r / ECHELLE / 10 * grossir;
     const M = 40, budget = QUALITES[memoire.qualite].silhouettes;
     // Premier passage : qui merite une silhouette ? Au-dela d'un budget, ce
     // sont les plus grands avions a l'ecran ; les autres restent des points.
@@ -1157,7 +1183,7 @@ export default function (component) {
       if (X * b[6] + Y * b[7] + Z * b[8] <= 0) continue;
       const x = cx + (X * b[0] + Y * b[1] + Z * b[2]) * r;
       const y = cy - (X * b[3] + Y * b[4] + Z * b[5]) * r;
-      ctx.fillStyle = '#F08DBB';
+      ctx.fillStyle = '#FF78A9';
       ctx.strokeStyle = 'rgba(6,11,16,0.9)';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -1359,7 +1385,7 @@ export default function (component) {
         ctx.fillText({ 0: 'N', 90: 'E', 180: 'S', 270: 'O' }[n] || String(n).padStart(3, '0'), x, 34);
       }
     }
-    ctx.fillStyle = '#F08DBB';
+    ctx.fillStyle = '#FF78A9';
     ctx.beginPath(); ctx.moveTo(W / 2, 14); ctx.lineTo(W / 2 - 5, 6); ctx.lineTo(W / 2 + 5, 6); ctx.fill();
     // Les autres avions, du plus loin au plus proche.
     const vus = [];
@@ -1462,7 +1488,7 @@ export default function (component) {
       if (projeter(T.lat[bb] / 100, T.lon[bb] / 100, hauteur(al), b, r)) lots[2][classe(al)].push(ecran[0], ecran[1]);
     }
     // Un avion sur six : des points un peu plus gros pour garder la densite.
-    const tete = Math.max(2, r / 190), mi = tete / 2;
+    const tete = Math.max(2.4, r / 150), mi = tete / 2;
     ctx.lineCap = 'round';
     ctx.lineWidth = 1.1;
     ctx.globalAlpha = 0.5;
@@ -1489,7 +1515,7 @@ export default function (component) {
 
   // -- Le cercle de 500 km autour de la ville repere ------------------------
   const rendreAnneau = (b, r) => {
-    if (!anneau) return;
+    if (!anneau || (regie.actif && regie.scene !== 'temps')) return;
     ctx.save();
     ctx.beginPath();
     let ouvert = false;
@@ -1524,6 +1550,87 @@ export default function (component) {
     ctx.restore();
   };
 
+  // -- L'ecran radar : le faisceau qui tourne dans le cercle -----------------
+  // Dessine sur la sphere : le secteur suit le cercle quand le globe tourne.
+  // En grand (l'arrivee), il porte ses graduations, allume chaque avion a son
+  // passage et ecrit les indicatifs ; vu de l'espace, il n'en reste que l'eclat.
+  const rendreRadar = (b, r) => {
+    if (!anneau || calme || mode === 'temps' || regie.actif) return;
+    const [X, Y, Z] = centre;
+    if (X * b[6] + Y * b[7] + Z * b[8] <= 0.15) return;
+    const x = cx + (X * b[0] + Y * b[1] + Z * b[2]) * r, y = cy - (X * b[3] + Y * b[4] + Z * b[5]) * r;
+    const rayon = r * RHO, ampleur = Math.max(0, Math.min(1, (rayon - 60) / 160));
+    const K = anneau.length / 3 - 1;
+    const bord = (a, part) => {
+      const k = ((((a / (2 * Math.PI)) * K) % K) + K) % K, k0 = Math.floor(k), f = k - k0;
+      const p = [0, 1, 2].map((j) => {
+        const v = anneau[k0 * 3 + j] + (anneau[(k0 + 1) * 3 + j] - anneau[k0 * 3 + j]) * f;
+        return centre[j] + (v - centre[j]) * part;
+      });
+      return [cx + (p[0] * b[0] + p[1] * b[1] + p[2] * b[2]) * r, cy - (p[0] * b[3] + p[1] * b[4] + p[2] * b[5]) * r];
+    };
+    // `a` part de l'est et tourne vers le nord ; le faisceau tourne a l'inverse,
+    // dans le sens des aiguilles d'une montre.
+    const angle = -((tc / TOUR_RADAR) % 1) * 2 * Math.PI;
+    ctx.save();
+    for (let k = 0; k < 18; k++) {
+      ctx.fillStyle = 'rgba(110,230,160,' + ((0.34 - 0.12 * ampleur) * (1 - k / 18)) + ')';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(...bord(angle + k * 0.055, 1));
+      ctx.lineTo(...bord(angle + (k + 1) * 0.055 + 0.008, 1));
+      ctx.fill();
+    }
+    if (ampleur > 0) {
+      ctx.strokeStyle = 'rgba(126,230,168,' + 0.9 * ampleur + ')';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(...bord(angle, 1)); ctx.stroke();
+      ctx.strokeStyle = 'rgba(126,230,168,' + 0.24 * ampleur + ')';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (const part of [1 / 3, 2 / 3]) {
+        for (let k = 0; k <= 48; k++) {
+          const p = bord((k / 48) * 2 * Math.PI, part);
+          if (k) ctx.lineTo(...p); else ctx.moveTo(...p);
+        }
+      }
+      for (let k = 0; k < 4; k++) { ctx.moveTo(x, y); ctx.lineTo(...bord((k * Math.PI) / 2, 1)); }
+      // Les caps, tous les dix degres, sur le bord.
+      for (let k = 0; k < 36; k++) {
+        ctx.moveTo(...bord((k * Math.PI) / 18, k % 3 ? 0.985 : 0.965)); ctx.lineTo(...bord((k * Math.PI) / 18, 1));
+      }
+      ctx.stroke();
+      const dedans = [];
+      for (let i = 0; i < N; i++) {
+        if (!vu[i]) continue;
+        const dx = sx[i] - x, dy = sy[i] - y, d = dx * dx + dy * dy;
+        if (d < rayon * rayon) dedans.push([d, i, Math.atan2(-dy, dx)]);
+      }
+      dedans.sort((p, q2) => q2[0] - p[0]);
+      ctx.font = '600 12px B612, Archivo, sans-serif';
+      ctx.textBaseline = 'middle';
+      const places = [];
+      const indicatifs = Math.max(0, (ampleur - 0.45) / 0.55);
+      for (const [, i, a] of dedans) {
+        // Depuis combien de tour le faisceau est-il passe sur lui ?
+        const depuis = ((((a - angle) / (2 * Math.PI)) % 1) + 1) % 1;
+        const eclat = Math.pow(1 - depuis, 2.2) * ampleur;
+        ctx.globalAlpha = eclat;
+        ctx.strokeStyle = '#7EE6A8';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(sx[i], sy[i], 9 + 9 * depuis, 0, 2 * Math.PI); ctx.stroke();
+        if (!indicatifs || !data.ind[i] || places.length >= (W < 760 ? 7 : 16)) continue;
+        const w = ctx.measureText(data.ind[i]).width, gx = sx[i] + 13, gy = sy[i] - 13;
+        if (places.some(([px, py, pw]) => gx < px + pw && px < gx + w && Math.abs(gy - py) < 17)) continue;
+        places.push([gx, gy, w + 8]);
+        ctx.globalAlpha = indicatifs * (0.3 + 0.7 * eclat);
+        ctx.fillStyle = '#CFF5DD';
+        ctx.fillText(data.ind[i], gx, gy);
+      }
+    }
+    ctx.restore();
+  };
+
   // -- L'avion suivi : son fil d'altitude, son vol, un anneau ---------------
   const rendreSuivi = (b, r) => {
     const i = choisi;
@@ -1545,7 +1652,7 @@ export default function (component) {
         dernier = [ecran[0], ecran[1]];
       }
       ctx.stroke(trace);
-      ctx.strokeStyle = '#F08DBB';
+      ctx.strokeStyle = '#FF78A9';
       ctx.lineWidth = 2;
       ctx.stroke(trace);
     }
@@ -1553,7 +1660,7 @@ export default function (component) {
       if (dernier) {
         // Du dernier releve a la position estimee : en pointille.
         ctx.setLineDash([3, 4]);
-        ctx.strokeStyle = 'rgba(240,141,187,0.9)';
+        ctx.strokeStyle = 'rgba(255,120,169,0.9)';
         ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.moveTo(dernier[0], dernier[1]); ctx.lineTo(sx[i], sy[i]); ctx.stroke();
         ctx.setLineDash([]);
@@ -1601,6 +1708,7 @@ export default function (component) {
     if (mode === 'temps') rendreTemps(b, r);
     else rendreReleve(b, r);
     rendreLieux(b, r);
+    rendreRadar(b, r);
     rendreAnneau(b, r);
     if (mode !== 'temps' && choisi >= 0) rendreSuivi(b, r);
     rendreLoupe();
@@ -1621,7 +1729,7 @@ export default function (component) {
     if (k !== heureAffichee) {
       heureAffichee = k;
       poserVolets(temps.n[k], false);
-      suite.textContent = 'avions en vol le ' + jour(temps.heures[k]) + ' à ' + heure(temps.heures[k]) + ' UTC';
+      suite.textContent = regie.actif ? 'avions en vol' : 'avions en vol le ' + jour(temps.heures[k]) + ' à ' + heure(temps.heures[k]) + ' UTC';
       curseur.setAttribute('aria-valuetext',
         jour(temps.heures[k]) + ', ' + heure(temps.heures[k]) + ' UTC : ' + formater(temps.n[k]) + ' avions en vol');
     }
@@ -1682,8 +1790,10 @@ export default function (component) {
       borneFin.textContent = jour(temps.heures[temps.K - 1]) + ', ' + heure(temps.heures[temps.K - 1]);
       heureAffichee = null;
     } else {
-      suite.textContent = 'avions en vol au dernier relevé';
-      poserVolets(data.n, false);
+      if (!compte) {
+        suite.textContent = 'avions en vol au dernier relevé';
+        poserVolets(data.n, false);
+      }
     }
     minuteAffichee = null;
     majBouton();
@@ -1765,7 +1875,7 @@ export default function (component) {
           ' UTC, à son altitude ; en pointillé, la suite estimée.'
         : ' Pas d\'autre relevé de ce vol dans les dernières 24 heures.';
     }
-    ficheNote.textContent = note;
+    ficheNote.textContent = infos && infos.note ? infos.note : note;
   };
 
   // L'adresse de la page dit ce que le globe montre (voir liens.py).
@@ -2042,16 +2152,52 @@ export default function (component) {
     }
     const lisse = calme ? 1 : 1 - Math.exp(-dt * 3);
     if (trajet) {
-      if (trajet.debut === null) trajet.debut = ts;
-      const x = Math.min(1, (ts - trajet.debut) / trajet.duree);
-      const e = x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+      if (trajet.attente === null) trajet.attente = ts;
+      // L'arrivee attend les cotes, sans quoi on survolerait une mer vide ; pas
+      // plus d'une seconde et demie : le radar tourne deja.
+      if (trajet.debut === null && (!trajet.entree || cotes || ts - trajet.attente > 1500)) {
+        trajet.debut = ts;
+        if (trajet.entree) racine.classList.add('leve');
+      }
+      const x = trajet.debut === null ? 0 : Math.min(1, (ts - trajet.debut) / trajet.duree);
+      const e = trajet.entree ? (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2)
+        : x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
       vue.lon = normer(trajet.de.lon + ecart(trajet.de.lon, trajet.vers.lon) * e);
       vue.lat = trajet.de.lat + (trajet.vers.lat - trajet.de.lat) * e;
-      zoom = trajet.de.zoom + (trajet.vers.zoom - trajet.de.zoom) * e;
-      if (trajet.entree) majProche(Math.round(proches * e));
+      // S'eloigner a vitesse constante pour l'oeil : le zoom est geometrique.
+      zoom = trajet.de.zoom * Math.pow(trajet.vers.zoom / trajet.de.zoom, e);
+      if (trajet.entree) {
+        regie.dx = trajet.dx * (1 - e);
+        placer();
+        majProche(Math.round(proches * e));
+      } else if (regie.dx || regie.dy) {
+        regie.dx *= 1 - lisse; regie.dy *= 1 - lisse;
+        placer();
+      }
       if (x >= 1) trajet = null;
       sale = true;
+    } else if (regie.actif) {
+      // La page defile : c'est elle qui tient la camera.
+      const f = calme ? 1 : 1 - Math.exp(-dt * 4.5);
+      const v = choisi >= 0 ? { ...regie.vers, lon: lon[choisi], lat: borner(lat[choisi]) } : regie.vers;
+      const reste = Math.abs(ecart(vue.lon, v.lon)) + Math.abs(v.lat - vue.lat) + Math.abs(v.zoom - zoom) * 9 +
+        (Math.abs(v.dx - regie.dx) + Math.abs(v.dy - regie.dy) + glissement) * 90;
+      if (reste > 0.02) {
+        vue.lon = normer(vue.lon + ecart(vue.lon, v.lon) * f);
+        vue.lat += (v.lat - vue.lat) * f;
+        zoom *= Math.pow(v.zoom / zoom, f);
+        regie.dx += (v.dx - regie.dx) * f;
+        regie.dy += (v.dy - regie.dy) * f;
+        glissement -= glissement * f;
+        placer();
+        sale = true;
+      }
     } else {
+      if (Math.abs(regie.dx) + Math.abs(regie.dy) > 0.001) {
+        regie.dx -= regie.dx * lisse; regie.dy -= regie.dy * lisse;
+        placer();
+        sale = true;
+      }
       const zc = cibleZoom();
       if (Math.abs(zoom - zc) > 0.002) { zoom += (zc - zoom) * lisse; sale = true; }
       const gc = choisi >= 0 && mode !== 'temps' ? 1 : 0;
@@ -2073,7 +2219,12 @@ export default function (component) {
       }
     }
     if (mode === 'temps') {
-      if (lecture) {
+      if (regie.temps !== null) {
+        // La journee avance au rythme du defilement.
+        const avant = pos;
+        pos += (regie.temps * (temps.K - 1) - pos) * (calme ? 1 : 1 - Math.exp(-dt * 7));
+        if (Math.abs(pos - avant) > 0.0005) sale = true;
+      } else if (lecture) {
         pos += dt * HEURES_PAR_S;
         if (pos > temps.K - 1) pos = 0;
         sale = true;
@@ -2085,6 +2236,24 @@ export default function (component) {
       if ((routesVues && !cockpit) || (loupe && souris)) sale = true;
     }
     if (sale) { rendre(); majHorloge(); majPassages(); sale = false; }
+    if (compte) compterLArrivee();
+  };
+  // Pendant l'arrivee, les volets comptent les avions reellement a l'ecran.
+  const compterLArrivee = () => {
+    if (trajet && trajet.entree) {
+      let k = 0;
+      for (let i = 0; i < N; i++) if (vu[i] && sx[i] > 0 && sx[i] < W && sy[i] > 0 && sy[i] < H) k += 1;
+      poserVolets(k);
+      suite.textContent = k > 1 ? 'avions à l\u2019écran' : 'avion à l\u2019écran';
+      return;
+    }
+    compte = false;
+    racine.classList.remove('arrivee', 'leve');
+    if (mode !== 'temps') {
+      suite.textContent = 'avions en vol au dernier relevé';
+      poserVolets(data.n, false);
+    }
+    sale = true;
   };
 
   const cles = $('.cles');
@@ -2157,7 +2326,7 @@ export default function (component) {
     if (calme) { vue.lon = vise.lon; vue.lat = vise.lat; sale = true; }
     else {
       trajet = { de: { lon: vue.lon, lat: vue.lat, zoom }, vers: { lon: vise.lon, lat: vise.lat, zoom: 1 },
-        debut: null, duree: 1100, entree: false };
+        debut: null, attente: null, duree: 1100, entree: false };
     }
     recentrer.hidden = true;
     toile.focus({ preventScroll: true });
@@ -2177,11 +2346,8 @@ export default function (component) {
   $('.eloigner').addEventListener('click', eloigner);
   const fermer = () => { choisir(-1); toile.focus({ preventScroll: true }); };
   fiche.querySelector('.f-fermer').addEventListener('click', fermer);
-  // La fiche complete est sous le globe, dans la page : on y descend.
-  const voirComplete = () => {
-    const cible = document.querySelector('.st-key-fiche_globe');
-    if (cible) cible.scrollIntoView({ behavior: calme ? 'auto' : 'smooth', block: 'start' });
-  };
+  // La fiche complete s'ouvre par-dessus la page : c'est Python qui la dessine.
+  const voirComplete = () => { if (setStateValue) setStateValue('complete', Date.now()); };
   boutonComplete.addEventListener('click', voirComplete);
 
   const local = (e) => {
@@ -2347,13 +2513,99 @@ export default function (component) {
   boutonCockpit.addEventListener('click', clicCockpit);
   bandeau.querySelector('.c-effacer').addEventListener('click', effacerSurligne);
 
+  // -- Les scenes de l'accueil (voir voyage.js) -------------------------------
+  // L'avion presente : un long-courrier en croisiere, pas trop loin du
+  // visiteur, dont on connait la compagnie. Tout est deja dans le navigateur.
+  const compagnieDe = (i) => {
+    const k = societes ? societes.lots[societes.qui[i]].find((n) => societes.noms[n][1] === 'compagnie') : undefined;
+    return k === undefined ? null : societes.noms[k][0];
+  };
+  const choisirVitrine = () => {
+    const [vx, vy, vz] = vecteur(ici.lat, ici.lon);
+    let meilleur = -1, note = -Infinity;
+    for (let i = 0; i < N; i++) {
+      if (env[i] < 340 || data.alt[i] < 30000 || data.vit[i] < 380 || !data.ind[i] || !compagnieDe(i)) continue;
+      const v = vecteur(lat[i], lon[i]);
+      const km = Math.acos(Math.max(-1, Math.min(1, v[0] * vx + v[1] * vy + v[2] * vz))) * RT;
+      const n = (env[i] >= 550 ? 1800 : 0) - Math.abs(km - 1200);
+      if (n > note) { note = n; meilleur = i; }
+    }
+    return meilleur;
+  };
+  const jouer = (scene) => {
+    const enCours = mode === 'attente' ? 'releve' : mode;
+    interrompre();
+    elan.lon = elan.lat = 0;
+    // Ce que le visiteur regardait : on le lui rendra en haut de la page.
+    regie.avant = regie.avant || { suivi: memoire.suivi, camera: memoire.camera, carbone, routes: routesVues, loupe,
+      recherche: memoire.recherche, surligne: surligneVu, mode: enCours, lon: vue.lon, lat: vue.lat, zoom: memoire.zoomVoulu };
+    if (cockpit) basculerCockpit(false);
+    bulle.hidden = true;
+    souris = null;
+    memoire.recherche = memoire.suivi = null;
+    memoire.camera = false;
+    champ.value = '';
+    surligneVu = false;
+    carbone = scene === 'carbone' && aCarbone;
+    routesVues = scene === 'routes' && routes.length > 0;
+    regie.estompe = routesVues ? 0.2 : 1;
+    regie.classes = carbone;
+    if (scene === 'suivi' && (regie.vitrine < 0 || regie.vitrine >= N)) regie.vitrine = choisirVitrine();
+    else if (scene !== 'suivi') regie.vitrine = -1;
+    choisi = regie.vitrine;
+    ficheVitrine = choisi < 0 ? null : { icao: ids[choisi], compagnie: compagnieDe(choisi),
+      modele: data.typ ? data.typ[choisi] : null, note: 'Position, altitude, vitesse et cap mesurés au dernier relevé.' };
+    if (scene === 'temps') { demanderTemps(); lecture = false; }
+    mode = scene === 'temps' && temps ? 'temps' : 'releve';
+    if (mode === 'temps') pos = regie.temps * (temps.K - 1);
+    ficheAffichee = null;
+    majMarques();
+    majMode();
+    remplirFiche();
+  };
+  const libre = () => {
+    const a = regie.avant || { lon: vise.lon, lat: vise.lat, zoom: 1 };
+    regie.avant = null;
+    regie.estompe = 1;
+    regie.classes = false;
+    regie.vitrine = -1;
+    ficheVitrine = null;
+    carbone = !!a.carbone;
+    routesVues = !!a.routes;
+    loupe = !!a.loupe;
+    surligneVu = !!a.surligne && !!surligne;
+    memoire.recherche = a.recherche || null;
+    champ.value = memoire.recherche || '';
+    choisi = a.suivi ? ids.indexOf(a.suivi) : -1;
+    memoire.suivi = choisi >= 0 ? a.suivi : null;
+    memoire.camera = choisi >= 0 && !!a.camera;
+    memoire.zoomVoulu = a.zoom;
+    mode = a.mode === 'temps' && temps ? 'temps' : 'releve';
+    lecture = !calme;
+    ficheAffichee = null;
+    trajet = { de: { lon: vue.lon, lat: vue.lat, zoom }, vers: { lon: a.lon, lat: a.lat, zoom: a.zoom },
+      debut: null, attente: null, duree: calme ? 1 : 1300, entree: false };
+    majMarques();
+    majMode();
+    remplirFiche();
+    if (choisi >= 0 && !ficheDe(choisi)) { memoire.demande = null; demander(ids[choisi]); }
+  };
+  const quitterLaPage = suivreLaPage(racine, { routes, ici, jouer, libre, bouger: () => { sale = true; } });
+  // Un globe pose, ou une page ouverte autrement : le moment de les demander.
+  if (!(navigator.connection && navigator.connection.saveData)) {
+    const guetter = () => { if (compte) minuteurs.push(setTimeout(guetter, 900)); else demanderTemps(); };
+    minuteurs.push(setTimeout(guetter, 2500));
+  }
+
   const nettoyer = () => {
     if (!actif) return;
+    quitterLaPage();
     if (instances.get(parentElement) === nettoyer) instances.delete(parentElement);
     actif = false;
     cancelAnimationFrame(raf);
     minuteurs.forEach(clearTimeout);
     // Un rendu qui interrompt un claquement laisse les bons signes.
+    racine.classList.remove('arrivee', 'leve');
     racine.querySelectorAll('.volet').forEach((v) => {
       v.jeton = null;
       v.classList.remove('claque');

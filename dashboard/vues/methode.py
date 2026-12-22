@@ -50,8 +50,7 @@ LIMITES = """
 - **Ce n'est pas un recensement.** La couverture ADS-B est très inégale, et
   les volumes ne se comparent pas d'une région à l'autre.
 
-Chacune de ces limites est mesurée ailleurs dans cet onglet plutôt
-qu'affirmée.
+Chacune de ces limites est mesurée ailleurs sur cette page.
 """
 
 
@@ -62,13 +61,13 @@ def render_method() -> None:
     sont produits. Pour un projet dont l'objet EST la chaîne de données,
     c'est l'essentiel qui manque.
     """
-    st.subheader("Comment c'est construit")
-    st.markdown(ARCHITECTURE)
+    with st.expander("Comment c'est construit, ce qui est vérifié, et ses limites"):
+        st.markdown(ARCHITECTURE)
 
-    gauche, droite = st.columns(2)
-    with gauche:
-        st.markdown("**Ce qui est vérifié à chaque exécution**")
-        st.markdown(CONTROLES)
-    with droite:
-        st.markdown("**Ce que ce tableau de bord ne prétend pas être**")
-        st.markdown(LIMITES)
+        gauche, droite = st.columns(2)
+        with gauche:
+            st.markdown("**Ce qui est vérifié à chaque exécution**")
+            st.markdown(CONTROLES)
+        with droite:
+            st.markdown("**Ce que ce tableau de bord ne prétend pas être**")
+            st.markdown(LIMITES)

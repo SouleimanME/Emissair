@@ -1,4 +1,4 @@
-"""Le radar ne se redessine que quand ses donnees changent.
+"""Une page ne se redessine que quand ses donnees changent.
 
 CE QUE CES TESTS PROTEGENT. Tout le corps du radar, carte comprise, etait un
 fragment relance chaque minute (`run_every=60`), alors que l'entrepot ne
@@ -22,9 +22,9 @@ import pytest
 
 from socle import entrepot as module_entrepot
 from socle import theme
-from vues import accueil, radar
+from vues import composition, radar
 
-TABLEAU = Path(accueil.__file__).parents[1]
+TABLEAU = Path(composition.__file__).parents[1]
 
 
 def _fragments_relances_seuls() -> set[str]:
@@ -56,7 +56,13 @@ class RelanceError(Exception):
 @pytest.fixture
 def veille(monkeypatch):
     """Execute `veiller_les_donnees` isolee : faux `st`, faux entrepot, faux direct."""
-    etat = {"session": {}, "version": 1, "echec": None, "construits": [], "direct": None}
+    etat = {
+        "session": {"page_ouverte": "Trafic"},
+        "version": 1,
+        "echec": None,
+        "construits": [],
+        "direct": None,
+    }
 
     class FauxStreamlit:
         session_state = etat["session"]
@@ -88,9 +94,9 @@ def veille(monkeypatch):
         "lire_le_direct": lire_le_direct,
     }
     for nom, valeur in faux.items():
-        monkeypatch.setattr(accueil, nom, valeur)
+        monkeypatch.setattr(composition, nom, valeur)
     monkeypatch.setattr(radar, "st", FauxStreamlit)
-    etat["veiller"] = accueil.veiller_les_donnees
+    etat["veiller"] = composition.veiller_les_donnees
     return etat
 
 

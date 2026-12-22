@@ -1,4 +1,4 @@
-"""L'onglet Flotte : constructeurs, modèles et âge des appareils."""
+"""La flotte : constructeurs, modèles et âge des appareils."""
 
 from __future__ import annotations
 

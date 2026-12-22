@@ -97,14 +97,14 @@ def test_l_index_du_globe_rend_les_noms_de_chaque_avion(positions):
 
 def test_les_textes_du_navigateur_ne_deviennent_jamais_du_html():
     """Le texte saisi et les noms recus passent par `textContent`."""
-    for script in (ciel.JS, hall._NAVIGATION_JS):
+    for script in (ciel.JS, hall.NAVIGATION_JS):
         assert not re.search(
             r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(", script
         )
 
 
 def test_la_palette_remet_la_recherche_au_globe():
-    for script in (ciel.JS, hall._NAVIGATION_JS):
+    for script in (ciel.JS, hall.NAVIGATION_JS):
         assert "emissair:recherche" in script and "window.emissairRecherche" in script
     assert "removeEventListener('emissair:recherche'" in ciel.JS
 

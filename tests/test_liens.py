@@ -11,6 +11,7 @@ import ciel
 import hall
 import liens
 import pays
+from vues import pages
 
 RACINE = Path(__file__).resolve().parents[1]
 
@@ -49,9 +50,16 @@ def test_c_est_la_valeur_de_la_page_qui_est_rendue():
     assert liens.retrouver("", ["France"]) is None
 
 
-def test_tout_onglet_s_ouvre_par_son_nom_sans_majuscule():
-    for onglet in hall.ONGLETS:
-        assert liens.retrouver(onglet.lower(), hall.ONGLETS) == onglet
+def test_une_ancienne_adresse_ouvre_la_page_qui_a_remplace_l_onglet():
+    for onglet, page in hall.ANCIENS_ONGLETS.items():
+        assert pages.page_du_lien({"onglet": onglet.lower()}) == page
+    assert pages.page_du_lien({"onglet": "../../etc"}) is None
+
+
+def test_un_lien_de_filtres_ouvre_la_page_de_la_carte():
+    assert pages.page_du_lien({"compagnie": "Air France"}) == "Trafic"
+    assert pages.page_du_lien({"avion": "3944ed"}) is None, "l'avion se suit sur le globe"
+    assert pages.page_du_lien({}) is None
 
 
 def test_ce_que_l_adresse_ecrit_se_relit():
@@ -69,5 +77,5 @@ def test_le_navigateur_remplace_l_adresse_sans_l_empiler():
 
 
 def test_le_globe_annonce_et_relit_l_avion_et_la_recherche():
-    assert "emissair:lien" in ciel.JS and "emissair:lien" in hall.NAVIGATION_JS
+    assert "emissair:lien" in ciel.JS and "emissair:lien" in liens.JS
     assert "ids.includes(lien.avion)" in ciel.JS

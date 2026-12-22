@@ -479,6 +479,7 @@ def _render_phases(latest_all: pd.DataFrame, latest: pd.DataFrame) -> None:
 
 def render_radar() -> None:
     """Carte du trafic (en direct ou dernier relevé), fiche appareil, phases."""
+    st.html("<section><h2>Tous les avions, à trier sur la carte</h2></section>")
     source = choix_obligatoire(
         "Source de la carte",
         SOURCES_CARTE,
@@ -486,8 +487,6 @@ def render_radar() -> None:
         label_visibility="collapsed",
     )
     latest_all, ecartees, direct = _positions_affichees(source)
-    st.subheader("Trafic en direct" if direct is not None else "Dernier relevé")
-
     latest_all = latest_all.assign(
         compagnie_du_vol=recherche.compagnies_du_vol(latest_all["callsign"], noms_de_compagnies())
     )

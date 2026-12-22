@@ -1,15 +1,12 @@
-"""L'onglet Analyse : le trafic et la qualité de l'air, avec leur incertitude."""
+"""Le trafic et la qualité de l'air, avec leur incertitude."""
 
 from __future__ import annotations
 
-import plotly.express as px
 import streamlit as st
 
 from emissair.stats import estimate
 from socle.entrepot import load, par_version
-from socle.graphes import graphique, style_fig
-from socle.texte import virgule
-from socle.theme import palette
+from socle.texte import decimal, virgule
 
 
 @par_version
@@ -102,15 +99,13 @@ def render_uncertainty() -> None:
         f"{verdict} Sur {int(mesure['observations'])} heures-aéroport réparties "
         f"en {int(mesure['grappes'])} aéroports. **La limite à garder en tête** : "
         f"{int(mesure['grappes'])} grappes, c'est peu, et un intervalle calculé "
-        "sur si peu de groupes est lui-même incertain. Il vaut mieux que le "
-        "chiffre nu qui figurait ici auparavant, il ne vaut pas une étude."
+        "sur si peu de groupes est lui-même incertain."
     )
 
 
 def render_air_quality() -> None:
     """Deuxième source : le trafic se lit-il dans le NO2 au sol ?"""
-    st.subheader("Trafic et qualité de l'air")
-    air_quality = load(
+    liens = load(
         """
         with panel as (
             select
@@ -130,62 +125,75 @@ def render_air_quality() -> None:
         from panel
         """
     ).iloc[0]
-
-    if not air_quality["n"] or air_quality["n"] < 10:
+    if not liens["n"] or liens["n"] < 100:
         st.info(
             "Pas encore assez de données croisées trafic / qualité de l'air. "
             "La deuxième source (Open-Météo) se remplit avec le pipeline.",
         )
-    else:
-        left, right = st.columns([1, 2])
-        with left:
-            st.metric(
-                "r brut",
-                virgule(air_quality["r_naive"], 2, "+"),
-                help=(
-                    "Coefficient de corrélation de Pearson entre le nombre "
-                    "d'avions et le NO2, par heure. Sans unité, de -1 à +1 "
-                    "(0 = aucun lien). Le NO2 est mesuré en µg/m³."
-                ),
-            )
-            st.metric(
-                "r intra-aéroport",
-                virgule(air_quality["r_within"], 2, "+"),
-                help=(
-                    "Même coefficient, après retrait de la moyenne de chaque "
-                    "aéroport. La corrélation brute, positive, tombe à presque "
-                    "rien : elle venait surtout des différences entre aéroports."
-                ),
-            )
-            st.caption(
-                "r = coefficient de corrélation de Pearson (sans unité, -1 à +1). "
-                "À l'échelle horaire, le trafic aérien n'explique qu'une part "
-                "négligeable du NO2 au sol, une fois retirés aussi le cycle "
-                "jour/nuit et l'effet du jour. Analyse complète : "
-                "`docs/analyse_trafic_qualite_air.md`."
-            )
-        with right:
-            panel = load(
-                """
-                select distinct_aircraft, no2_ugm3, airport_iata_code
-                from marts.fct_airport_hourly_air_quality
-                where no2_ugm3 is not null
-                """
-            )
-            scatter = px.scatter(
-                panel,
-                x="distinct_aircraft",
-                y="no2_ugm3",
-                color="airport_iata_code",
-                color_discrete_sequence=palette(),
-                labels={
-                    "distinct_aircraft": "Avions distincts par heure",
-                    "no2_ugm3": "NO2 au sol (µg/m³)",
-                    "airport_iata_code": "Aéroport",
-                },
-            )
-            scatter.update_traces(marker={"size": 7, "opacity": 0.75})
-            style_fig(scatter, height=360)
-            graphique(scatter, "trafic_no2", "Trafic et NO2 autour des aéroports")
+        return
 
+    # Les heures de chaque aéroport, rangées des plus calmes aux plus chargées :
+    # quatre barres se comparent d'un coup d'œil, six mille points non.
+    quarts = load(
+        """
+        with rangees as (
+            select distinct_aircraft, no2_ugm3,
+                   ntile(4) over (partition by airport_id order by distinct_aircraft) as quart
+            from marts.fct_airport_hourly_air_quality
+            where no2_ugm3 is not null
+        )
+        select quart, avg(distinct_aircraft) as avions, avg(no2_ugm3) as no2
+        from rangees group by quart order by quart
+        """
+    )
+    part = 100 * liens["r_within"] ** 2
+    fort = quarts["no2"].max()
+    barres = "".join(
+        f"<li><b>{nom}, {decimal(q.avions, 0)} avions</b><strong>{decimal(q.no2)} µg/m³</strong>"
+        f'<i style="width:{100 * q.no2 / fort:.0f}%"></i></li>'
+        for nom, q in zip(QUARTS, quarts.itertuples(), strict=False)
+    )
+    st.html(
+        f"""
+        <section class="deux"><div><h2>Le trafic aérien explique
+        {"moins de 1" if part < 1 else decimal(part, 0)}\u00a0% des variations du NO₂</h2>
+        <p class="doux">Le dioxyde d'azote mesuré au sol près des aéroports, selon le nombre
+        d'avions vus dans l'heure. Les heures de chaque aéroport sont rangées des plus calmes aux
+        plus chargées.</p></div><ul class="modeles">{barres}</ul></section>
+        """
+    )
+    with st.expander("La statistique, et ce qu'elle vaut"):
+        gauche, droite = st.columns(2)
+        gauche.metric(
+            "r brut",
+            virgule(liens["r_naive"], 2, "+"),
+            help=(
+                "Coefficient de corrélation de Pearson entre le nombre "
+                "d'avions et le NO2, par heure. Sans unité, de -1 à +1 "
+                "(0 = aucun lien). Le NO2 est mesuré en µg/m³."
+            ),
+        )
+        droite.metric(
+            "r intra-aéroport",
+            virgule(liens["r_within"], 2, "+"),
+            help=(
+                "Même coefficient, après retrait de la moyenne de chaque "
+                "aéroport. La corrélation brute, positive, tombe à presque "
+                "rien : elle venait surtout des différences entre aéroports."
+            ),
+        )
+        st.caption(
+            "r : coefficient de corrélation de Pearson (sans unité, -1 à +1). Le cycle jour/nuit "
+            "et l'effet du jour ne sont pas retirés ici ; ils le sont dans l'analyse complète, "
+            "`docs/analyse_trafic_qualite_air.md`."
+        )
         render_uncertainty()
+
+
+#: Les quarts d'heures d'un aéroport, du plus calme au plus chargé.
+QUARTS = (
+    "Heures les plus calmes",
+    "Heures plutôt calmes",
+    "Heures plutôt chargées",
+    "Heures les plus chargées",
+)

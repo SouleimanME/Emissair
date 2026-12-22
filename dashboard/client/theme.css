@@ -1,31 +1,20 @@
-/* Feuille de style du tableau de bord : la CARTE AERONAUTIQUE.
+/* Le socle : couleurs, caracteres, et les elements de Streamlit.
 
-   La version precedente habillait le projet en ecran sombre, degrades cyan
-   et violet, pastilles et etincelles : le costume de n'importe quel produit
-   "IA" de l'annee, qui ne disait rien du sujet. Celle-ci emprunte au
-   vocabulaire des cartes VFR et des fiches de controle : papier clair,
-   encre bleu nuit, filets fins, magenta pour la donnee, etiquettes en
-   caracteres etroits comme les annotations d'une carte.
-
-   Quatre regles.
+   La barre du site est dans hall.css, l'accueil dans accueil.css, les pages de
+   donnees dans rubriques.css, l'attente dans chargement.css.
 
    1. TOUT passe par un jeton. Si une taille manque, on la choisit dans
       l'echelle, on n'en invente pas une.
-   2. Deux couleurs de SENS, pas de decor. Le magenta marque la donnee et
-      l'element actif ; le bleu OACI marque ce qu'un modele a REDIGE. Le
-      lecteur distingue ainsi toujours le calcule du redige.
+   2. Deux couleurs de SENS. Le magenta marque la donnee et l'element actif ;
+      le bleu marque ce qu'un modele a REDIGE. Le lecteur distingue ainsi
+      toujours le calcule du redige.
    3. Deux voix. Archivo, large, pour ce qui se TITRE et se lit ; B612, la
       fonte dessinee pour les ecrans de cockpit d'Airbus, pour ce qui se
-      RELEVE : etiquettes, unites, heures, graduations. Sa version a chasse
-      fixe sert au code.
-   4. Trois plans. Le CIEL (le globe, bord a bord), le PAPIER (la page, qui
-      passe devant lui quand on descend) et les FICHES posees dessus, seules
-      a porter une ombre. Ailleurs, les filets structurent. Le ciel, le relief
-      et le sol du pied de page vivent dans descente.css.
-   5. Un mouvement repond a un geste : defiler, ouvrir, appuyer.
+      RELEVE : unites, heures, graduations.
+   4. Un mouvement repond a un geste : defiler, ouvrir, appuyer.
 */
 
-@import url('https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&family=B612:wght@400;700&family=B612+Mono:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&family=B612:wght@400;700&family=IBM+Plex+Mono:wght@400;600&display=swap');
 
 :root{
   /* -- echelle typographique classique (12, 14, 16, 18, 24, 36, 52) ---- */
@@ -36,8 +25,8 @@
   --t-lg:   1.5rem;
   --t-xl:   2.25rem;
   --t-hero: 3.25rem;
-  --t-inter: 1.3125rem;                      /* intertitre d'une section */
-  --t-titre: clamp(1.5rem, 1.1rem + 1.3vw, 2rem);
+  --t-inter: clamp(1.375rem, 1.1rem + .9vw, 1.75rem);                      /* intertitre d'une section */
+  --t-titre: clamp(1.75rem, 1rem + 2.1vw, 2.75rem);
 
   /* -- chasse d'Archivo (axe variable wdth) ---------------------------- */
   --wide: 125%;
@@ -49,9 +38,8 @@
   --s-0: 2px;  --s-1: 4px;  --s-2: 8px;  --s-3: 12px;
   --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px;
 
-  /* -- un seul rayon, presque droit : une carte n'a pas de coins ronds -- */
-  --r: 3px;
-  --r-fiche: 10px;   /* les fiches et le tableau des departs */
+  --r: 6px;
+  --r-fiche: 10px;   /* les fiches */
 
   /* -- elevation : une ombre courte au contact, une longue pour la hauteur */
   --ombre-1: 0 1px 2px rgba(22,33,44,.07), 0 6px 16px -8px rgba(22,33,44,.18);
@@ -60,30 +48,31 @@
   /* -- mouvement : part vite, se pose doucement ------------------------- */
   --pose: cubic-bezier(.2,.7,.2,1);
 
-  /* -- le globe, et ce que la fiche du releve recouvre de son bas ------- */
-  --recouvre: 76px;
-
   /* -- papier et encre -------------------------------------------------- */
-  --bg:      #F2F4F1;
-  --surface: #FAFBF9;
+  --bg:      #FFFFFF;
+  --surface: #F3F7FA;
   --raised:  #FFFFFF;
-  --ink:     #16212C;
-  --text:    #16212C;
-  --muted:   #4E5A66;
-  --dim:     #66717B;
-  --line:        #D3D9D8;
-  --line-strong: #A9B3B5;
+  --ink:     #0F1C28;
+  --text:    #0F1C28;
+  --muted:   #4A5864;
+  --dim:     #5D6B78;
+  --line:        #D5DCE1;
+  --line-strong: #A3AFB8;
 
   /* -- sens -------------------------------------------------------------- */
-  --accent:      #A1185A;
-  --accent-soft: rgba(161,24,90,0.08);
-  --ai:          #1C5A9C;
-  --ai-soft:     rgba(28,90,156,0.07);
+  --accent:      #B0124F;
+  --accent-soft: rgba(176,18,79,0.08);
+  --ai:          #174E91;
+  --ai-soft:     rgba(23,78,145,0.07);
   --ok:   #2E7A4E;
   --warn: #9A6514;
   --err:  #B3261E;
-  --code-bg: #E8ECE8;
-  --eau: #D5E2E8;
+  --code-bg: #E9EFF3;
+  --eau: #D3E6F2;
+
+  /* -- un avion vu de dessus, nez en haut : le motif de tous les dessins - */
+  --vu:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C10.6 0 10.2 1.6 10.2 3.2V8.6L0 15v2.6l10.2-3.2v5.4L7.4 22v1.8L12 22.6l4.6 1.2V22l-2.8-2.2v-5.4L24 17.6V15L13.8 8.6V3.2C13.8 1.6 13.4 0 12 0Z'/%3E%3C/svg%3E");
+  --trainee:#FFFFFF;
 }
 
 /* ------------------------------------------------------------------ */
@@ -93,15 +82,12 @@
    pose (memes valeurs dans config.toml), et la sonde de theme le lit pour
    savoir lequel est affiche. L'imposer, c'etait faire lire a la sonde sa
    propre reponse. */
-[data-testid="stHeader"]{
-  background:color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter:blur(10px); border-bottom:1px solid var(--line);
-}
-/* Le globe deborde de la colonne : ce qui depasse ne doit pas defiler. */
+/* Les champs debordent de la colonne : ce qui depasse ne doit pas defiler. */
 [data-testid="stMain"]{ overflow-x:hidden; }
 .block-container{
-  max-width:1280px; padding-top:calc(60px + var(--s-6)); padding-bottom:var(--s-7);
+  max-width:min(1240px, 92vw); padding:var(--barre) 0 0; gap:var(--s-4);
 }
+.block-container > [data-testid="stVerticalBlock"]{ gap:var(--s-4); }
 
 /* ------------------------------------------------------------------ */
 /* Typographie                                                         */
@@ -112,13 +98,14 @@ h1,h2,h3{
   font-family:'Archivo',sans-serif !important; color:var(--ink);
   text-transform:none; letter-spacing:-0.01em;
 }
-h2{ font-size:var(--t-titre) !important; font-weight:680; font-stretch:var(--semi);
-  line-height:1.15; letter-spacing:-0.02em; margin:0 0 var(--s-3); text-wrap:balance; }
-h3{ font-size:var(--t-inter) !important; font-weight:650; font-stretch:var(--semi); line-height:1.25;
+h2{ font-size:var(--t-titre) !important; font-weight:700; font-stretch:var(--wide);
+  line-height:1.08; letter-spacing:-0.02em; margin:0 0 var(--s-3); text-wrap:balance; }
+h3{ font-size:var(--t-inter) !important; font-weight:700; font-stretch:var(--wide); line-height:1.15;
+  letter-spacing:-0.015em;
   margin:0 0 var(--s-3); text-wrap:balance; }
-code{ font-family:'B612 Mono',monospace; }
+code{ font-family:'IBM Plex Mono',monospace; }
 /* La console SQL des donnees ouvertes : du code, donc la meme fonte. */
-.st-key-ouvert_sql textarea{ font-family:'B612 Mono',monospace; font-size:var(--t-sm); }
+.st-key-ouvert_sql textarea{ font-family:'IBM Plex Mono',monospace; font-size:var(--t-sm); }
 /* Un st.html qui ne porte qu'un script ne prend pas de place dans la pile. */
 [data-testid="stElementContainer"]:has(> [data-testid="stHtml"] > script:only-child){ display:none; }
 
@@ -136,27 +123,7 @@ code{ font-family:'B612 Mono',monospace; }
 .hud-status.err .dot{ background:var(--err); }
 .hud-status.err b{ color:var(--err); }
 
-/* L'indice carbone, dit en une phrase sous les indicateurs : un filet    */
-/* vertical, pas une carte - il renvoie vers son onglet sans le copier.  */
-.carbone-band{
-  max-width:76ch; margin:var(--s-4) 0 var(--s-6);
-  padding:var(--s-2) 0 var(--s-2) var(--s-4);
-  border-left:3px solid var(--ok);
-  color:var(--muted); font-size:var(--t-sm); line-height:1.55;
-}
-.carbone-band b{ color:var(--ink); font-weight:600; }
-
-/* ------------------------------------------------------------------ */
-/* La fiche du releve, posee au bord du globe comme une fiche de        */
-/* progression de vol au bord de l'ecran radar : l'etat de la collecte,  */
-/* puis les indicateurs en cases separees d'un filet.                    */
-/* ------------------------------------------------------------------ */
-.st-key-releve{
-  position:relative; z-index:2; gap:var(--s-3);
-  margin-top:calc(-1 * var(--recouvre)); margin-bottom:var(--s-5);
-  padding:var(--s-4) var(--s-5) var(--s-3);
-  background:var(--raised); border-radius:var(--r-fiche); box-shadow:var(--ombre-2);
-}
+/* -- Les indicateurs, en cases separees d'un filet --------------------- */
 .kpi-band{
   display:grid; grid-template-columns:minmax(260px,1.2fr) 3fr;
   border-top:1px solid var(--line);
@@ -237,10 +204,6 @@ code{ font-family:'B612 Mono',monospace; }
 .sante-ia{ border-left:2px solid var(--ai); padding:var(--s-1) 0 var(--s-1) var(--s-3); margin:var(--s-3) 0 var(--s-1); }
 .sante-ia p{ margin:0 0 var(--s-1); line-height:1.5; max-width:72ch; }
 
-.ecart-meteo{ display:block; margin-top:var(--s-1); padding-left:var(--s-3);
-  border-left:2px solid var(--warn); color:var(--text); }
-
-.journal{ max-width:68ch; margin:var(--s-4) 0 var(--s-6); }
 .journal-date{ color:var(--ai); font-size:var(--t-sm); font-weight:600; margin:0 0 var(--s-2); }
 .journal-titre{ font-stretch:var(--semi); font-weight:650; font-size:var(--t-xl);
   line-height:1.15; letter-spacing:-0.02em; color:var(--ink); margin:0 0 var(--s-3); }
@@ -386,38 +349,11 @@ table.liaisons td{ padding:var(--s-1) var(--s-2) var(--s-1) 0; border:0;
 }
 [data-testid="stElementToolbar"]{ display:none; }
 
-/* Onglets : un souligne magenta sous l'onglet actif, rien d'autre. */
-[data-testid="stTabs"] [role="tablist"]{
-  gap:var(--s-5); border-bottom:1px solid var(--line); margin-bottom:var(--s-5);
-}
-[data-testid="stTabs"] [role="tab"]{
-  font-stretch:var(--semi); font-weight:600; font-size:var(--t-base);
-  color:var(--muted); padding:var(--s-2) 0; background:none;
-}
-[data-testid="stTabs"] [role="tab"] p{ font-size:var(--t-base); }
-[data-testid="stTabs"] [role="tab"]:hover{ color:var(--ink); }
-[data-testid="stTabs"] [role="tab"][aria-selected="true"]{ color:var(--ink); }
-[data-testid="stTabs"] [data-baseweb="tab-highlight"]{ background:var(--accent); height:3px; }
-[data-testid="stTabs"] [data-baseweb="tab-border"]{ background:transparent; }
-/* Un onglet qu'on ouvre arrive, au lieu de surgir. Le panneau cache par
-   `display` rejoue son entree chaque fois qu'on y revient. */
-[data-testid="stTabPanel"] > *{ animation:panneau-arrive .34s var(--pose); }
 @keyframes panneau-arrive{ from{ opacity:0; transform:translateY(10px); } }
-/* Un onglet se remplit a l'ouverture : sa place reservee, la page ne remonte
-   pas sous les yeux du lecteur le temps qu'il arrive. */
-[data-testid="stTabPanel"]{ min-height:90vh; }
-
 [data-testid="stExpander"] details{
   border:1px solid var(--line); border-radius:var(--r); background:var(--surface);
 }
 [data-testid="stExpander"] summary p{ font-weight:600; font-size:var(--t-sm); color:var(--ink); }
-
-/* Navigation en tete : souligne magenta sur la page courante. */
-[data-testid="stTopNavLink"], [data-testid="stNavLink"]{ border-radius:var(--r); }
-[data-testid="stTopNavLink"][aria-current="page"],
-[data-testid="stNavLink"][aria-current="page"]{
-  background:none; box-shadow:inset 0 -2px 0 var(--accent); border-radius:0;
-}
 
 /* Signes de la plateforme : ils annoncent le framework avant le projet. */
 [data-testid="stDecoration"], [data-testid="stAppDeployButton"]{ display:none; }
@@ -429,16 +365,6 @@ table.liaisons td{ padding:var(--s-1) var(--s-2) var(--s-1) 0; border:0;
 /* ------------------------------------------------------------------ */
 /* Pages Copilote et Architecture                                      */
 /* ------------------------------------------------------------------ */
-.page-head{
-  display:grid; grid-template-columns:minmax(0,6fr) minmax(0,5fr); gap:var(--s-3) var(--s-7);
-  align-items:end; margin:var(--s-5) 0 var(--s-6); padding-bottom:var(--s-5);
-  border-bottom:2px solid var(--ink);
-}
-.page-title{
-  font-stretch:var(--wide); font-weight:700; font-size:clamp(2.125rem, 1.2rem + 2.9vw, 3.5rem);
-  line-height:1.02; letter-spacing:-0.035em; color:var(--ink); margin:0; text-wrap:balance;
-}
-.page-lede{ color:var(--muted); font-size:var(--t-base); line-height:1.6; margin:0; max-width:60ch; }
 .page-note{
   border-left:3px solid var(--line-strong); background:var(--surface);
   padding:var(--s-3) var(--s-4); margin:0 0 var(--s-6); max-width:76ch;
@@ -532,81 +458,17 @@ p.turn-meta{ color:var(--dim); font-family:var(--instrument); font-size:.75rem !
   letter-spacing:-0.02em; color:var(--ink); border-top:1px solid var(--ink); padding-top:var(--s-3); margin:var(--s-6) 0 var(--s-4); }
 
 /* ------------------------------------------------------------------ */
-/* Ecarts a la normale (calcul statistique, encre de donnee)           */
+/* Details a deplier                                                   */
 /* ------------------------------------------------------------------ */
-.ecarts{
-  display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:var(--s-6);
-  margin:0 0 var(--s-6); padding-top:var(--s-4); border-top:1px solid var(--ink);
-}
-.ecarts .byline{ color:var(--muted); }
-.ecart-list{ list-style:none; margin:0; padding:0; }
-.ecart{
-  display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:var(--s-4);
-  border-top:1px solid var(--line); margin:0 !important; padding:var(--s-3) 0;
-}
-.ecart:first-child{ border-top:none; padding-top:0; }
-.ecart-nom{ color:var(--ink); font-weight:600; font-stretch:var(--semi); }
-.ecart-lieu{ color:var(--dim); font-family:var(--instrument); font-size:var(--t-xs); margin:2px 0 var(--s-1); }
-.ecart-detail{ grid-column:1 / -1; color:var(--muted); font-size:var(--t-sm); line-height:1.45; }
-.ecart-val{ font-stretch:var(--semi); font-weight:650; font-size:var(--t-lg);
-  font-variant-numeric:tabular-nums; text-align:right; line-height:1.1; }
-.ecart-val.haut{ color:var(--accent); }
-.ecart-val.bas{ color:var(--ink); }
-.ecart-val small{ display:block; font-family:var(--instrument); font-size:.6875rem; font-weight:400;
-  letter-spacing:0; color:var(--dim); margin-top:var(--s-1); }
-.ecarts-suite{ border-top:1px solid var(--line); }
-.ecarts-suite summary, .methode summary{ cursor:pointer; padding:var(--s-3) 0; color:var(--ai);
-  font-size:var(--t-sm); font-weight:600; }
-.ecarts-suite summary:hover, .methode summary:hover{ color:var(--accent); }
-.ecarts-suite summary:focus-visible, .methode summary:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
-.ecarts-suite[open] .ecart-list, .methode[open] .brief-note{ animation:panneau-arrive .34s var(--pose); }
-
-/* ------------------------------------------------------------------ */
-/* Pied de page                                                        */
-/* ------------------------------------------------------------------ */
-.pied{ display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);
-  gap:var(--s-5) var(--s-6); margin-top:var(--s-7); padding-top:var(--s-4);
-  border-top:2px solid var(--ink); }
-.pied p{ color:var(--muted); font-size:var(--t-sm); line-height:1.6; margin:0; max-width:60ch; }
-.pied .pied-titre{ color:var(--ink); font-weight:650; font-stretch:var(--semi); margin-bottom:var(--s-1); }
-
-/* ------------------------------------------------------------------ */
-/* La profondeur, au defilement                                        */
-/* ------------------------------------------------------------------ */
-/* Le globe va d'un bord a l'autre. La page est centree dans sa colonne :
-   le retrait negatif rattrape exactement ses deux marges. */
-.st-key-ciel{ width:100vw !important; max-width:none !important;
-  margin-left:calc(50% - 50vw); margin-top:calc(-1 * var(--s-6)); overflow:clip; }
-@media (prefers-reduced-motion: no-preference){
-  @supports (animation-timeline: view()){
-    /* Il descend quatre fois moins vite que la page : le papier passe devant. */
-    .st-key-ciel{ view-timeline:--ciel block; }
-    .st-key-ciel > *{ animation:ciel-recule linear both; animation-timeline:--ciel;
-      animation-range:exit 0% exit 100%; }
-    @keyframes ciel-recule{ to{ transform:translateY(25%); opacity:.45; } }
-
-    /* Le filet d'encre qui ouvre une section se trace quand elle arrive,
-       comme une route reportee a la regle sur la carte. */
-    .brief, .ecarts, .panel, .section-title{ position:relative; border-top-color:transparent; }
-    :is(.brief, .ecarts, .panel, .section-title)::before{
-      content:""; position:absolute; left:0; right:0; top:-1px; height:1px; background:var(--ink);
-      transform-origin:0 50%; animation:filet-se-trace linear both;
-      animation-timeline:view(); animation-range:entry 0% cover 34%;
-    }
-    @keyframes filet-se-trace{ from{ transform:scaleX(0); } }
-  }
-}
+.methode summary{ cursor:pointer; padding:var(--s-3) 0; color:var(--ai); font-size:var(--t-sm); font-weight:600; }
+.methode summary:hover{ color:var(--accent); }
+.methode summary:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+.methode[open] .brief-note{ animation:panneau-arrive .34s var(--pose); }
 
 /* ------------------------------------------------------------------ */
 /* Petits ecrans                                                       */
 /* ------------------------------------------------------------------ */
 @media (max-width: 640px){
-  .block-container{ padding-top:calc(60px + var(--s-4)); padding-left:var(--s-3); padding-right:var(--s-3); }
-  :root{ --recouvre:24px; }
-  .page-head{ grid-template-columns:1fr; margin-top:var(--s-2); padding-bottom:var(--s-4); }
-  .pied{ grid-template-columns:1fr; gap:var(--s-4); }
-  .st-key-ciel{ margin-top:calc(-1 * var(--s-4)); }
-  .st-key-releve{ padding:var(--s-3) var(--s-4); }
   [data-testid="stHorizontalBlock"]:has([class*="st-key-suggestion_"]){ gap:0; }
   /* Deux rangees de pastilles, puis trois champs : sans les vides que
      Streamlit garde entre des colonnes devenues lignes. */
@@ -620,12 +482,10 @@ p.turn-meta{ color:var(--dim); font-family:var(--instrument); font-size:.75rem !
   .kpi-band .card-grid > .card:first-child{ padding-left:0; }
   .card-value{ font-size:1.75rem; }
   .card-value-sm{ font-size:var(--t-md); }
-  .brief, .ecarts{ grid-template-columns:1fr; gap:var(--s-4); }
+  .brief{ grid-template-columns:1fr; gap:var(--s-4); }
   .brief-points{ grid-template-columns:1fr; }
   .brief-point:nth-child(2){ border-top:1px solid var(--line); padding-top:var(--s-3); }
   [data-testid="stDataFrame"]{ overflow-x:auto; }
-  [data-testid="stTabs"] [role="tablist"]{ overflow-x:auto; flex-wrap:nowrap; gap:var(--s-4); }
-  [data-testid="stTabs"] [role="tab"]{ white-space:nowrap; }
   .step{ grid-template-columns:2ch minmax(0,1fr) auto; }
   .step-detail{ display:none; }
 }
@@ -644,8 +504,3 @@ p.turn-meta{ color:var(--dim); font-family:var(--instrument); font-size:.75rem !
 .st-key-filtres [data-testid="stButtonGroup"] [role="radiogroup"],
 .st-key-filtres [data-testid="stButtonGroup"] [role="group"]{
   flex-wrap:wrap; overflow:visible; -webkit-mask-image:none; mask-image:none; }
-
-/* Un saut vers les onglets ou le titre s'arrete sous l'en-tete fixe. */
-[data-testid="stTabs"], .st-key-ciel, .st-key-fiche_globe{ scroll-margin-top:84px; }
-/* Le bandeau ne doit jamais masquer le bas de la page. */
-.block-container{ padding-bottom:calc(var(--s-7) + 56px); }

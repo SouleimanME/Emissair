@@ -1,0 +1,91 @@
+/* ------------------------------------------------------------------ */
+/* L'ACCUEIL : le globe tient l'ecran, la page defile devant lui        */
+/* ------------------------------------------------------------------ */
+/* Ce que montre le globe a chaque etape est dans voyage.js et globe.css ; ici,
+   les textes qui passent devant, puis le bilan et les portes. */
+.st-key-voyage{ position:relative; gap:0 !important; width:100vw !important; max-width:none !important;
+  margin:calc(-1 * var(--barre)) 0 0 calc(50% - 50vw); background:#0C141C; color:#fff; }
+.st-key-voyage > *{ width:100% !important; max-width:none !important; }
+/* Entre le voyage et le globe, Streamlit pose ses propres boites : c'est la
+   premiere qui colle a l'ecran. */
+.st-key-voyage > :first-child{ position:sticky !important; top:0; height:100svh; flex:none; }
+.st-key-ciel{ height:100svh; overflow:clip; }
+[data-testid="stVerticalBlock"]:has(> * .st-key-voyage){ gap:0 !important; }
+.stElementContainer:has(.etapes){ position:relative; margin-top:-100svh; pointer-events:none; }
+.etapes{ position:relative; padding-inline:max(16px, calc((100vw - 1240px) / 2), 4vw); }
+.etape{ min-height:175svh; }
+.etape.vide{ min-height:85svh; }
+.etape[data-s="temps"]{ min-height:330svh; }
+.etape:last-child{ min-height:170svh; }
+.dit{ position:sticky; top:0; min-height:100svh; display:grid; align-content:center; justify-items:start; gap:18px;
+  max-width:min(39%, 520px); opacity:0; transition:opacity .5s; }
+.etape.ici .dit{ opacity:1; }
+.etape.ici .bouton{ pointer-events:auto; }
+.etape[data-s="temps"] .dit{ align-content:start; padding-top:17svh; }
+.dit h2{ color:#fff; font-size:clamp(2rem, 4.1vw, 3.75rem) !important; margin:0; padding:0; }
+.dit p{ margin:0; font-size:clamp(1.0625rem, 1.35vw, 1.25rem); line-height:1.5; color:#D5DEE5; }
+.bouton{ display:inline-flex; align-items:center; min-height:48px; padding:0 20px; border-radius:6px; background:#fff;
+  color:#0B1724 !important; font-weight:650; font-size:1rem; text-decoration:none !important; }
+.bouton:hover{ background:#FFD3E2; }
+.bouton:focus-visible, .porte:focus-visible{ outline:3px solid var(--rose); outline-offset:3px; }
+.codes{ list-style:none; margin:0 !important; padding:0 !important; display:grid; gap:8px; }
+.codes li{ display:flex; align-items:center; gap:10px; margin:0; color:#fff; font-size:1.0625rem; font-weight:600; }
+.codes li::before{ content:''; width:22px; height:22px; background:var(--c); -webkit-mask:var(--vu) center/contain no-repeat;
+  mask:var(--vu) center/contain no-repeat; }
+.codes .sobre{ --c:#45C989; } .codes .emetteur{ --c:#EA6A3A; }
+
+/* -- Le projet en une phrase -------------------------------------------- */
+.bilan, .portes{ width:100vw; margin-left:calc(50% - 50vw); }
+.bilan{ background:var(--nuit); padding:clamp(72px, 11vw, 170px) max(16px, calc((100vw - 1240px) / 2), 4vw); }
+.bilan p{ max-width:none; margin:0; font-stretch:125%; font-weight:500; font-size:clamp(1.5625rem, 3.9vw, 3.75rem);
+  line-height:1.22; letter-spacing:-.025em; color:#A9BAC8; text-wrap:pretty; }
+.bilan b{ color:#fff; font-weight:700; white-space:nowrap; }
+.st-key-fraicheur{ width:100vw !important; margin-left:calc(50% - 50vw); max-width:none !important; background:var(--nuit);
+  padding:0 max(16px, calc((100vw - 1240px) / 2), 4vw); }
+.st-key-fraicheur:empty{ display:none; }
+.st-key-fraicheur .hud-status{ color:#C9D5DE; padding-bottom:40px; }
+.st-key-fraicheur .hud-status b{ color:#fff; }
+
+/* -- Les portes : un champ de couleur par page, son chiffre du moment --- */
+.portes{ display:grid; grid-template-columns:repeat(12, minmax(0,1fr)); }
+.porte{ position:relative; overflow:clip; display:grid; grid-template-rows:auto auto 1fr; align-content:start; gap:10px;
+  min-height:clamp(330px, 34vw, 520px); padding:clamp(24px, 3.2vw, 48px); color:#fff !important;
+  text-decoration:none !important; font-family:'Archivo',sans-serif; }
+.porte:focus-visible{ outline-offset:-8px; outline-color:currentColor; }
+.porte .theme{ font-size:1.0625rem; }
+.porte b{ font-stretch:125%; font-weight:700; font-size:clamp(1.5625rem, 2.7vw, 2.625rem); line-height:1.08;
+  letter-spacing:-.02em; text-wrap:balance; max-width:17em; }
+.porte .frappe{ display:block; }
+.d-jour{ grid-column:span 7; background:var(--magenta); }
+.d-trafic{ grid-column:span 5; background:linear-gradient(#40598C, #A9606A 72%, #F6BE8E); }
+.d-carbone{ grid-column:span 5; background:var(--azur); color:var(--ink) !important; }
+.d-copilote{ grid-column:span 7; background:var(--bleu); }
+.d-copilote b{ font-size:clamp(1.75rem, 4vw, 3.875rem); }
+.d-coulisses{ grid-column:1 / -1; background:var(--nuit); min-height:0; }
+
+.mini-avions{ align-self:end; display:flex; flex-wrap:wrap; gap:clamp(8px, 1.4vw, 20px); margin-top:26px; }
+.mini-avions i{ width:clamp(34px, 5.4vw, 78px); aspect-ratio:1; background:#fff; -webkit-mask:var(--vu) center/contain no-repeat;
+  mask:var(--vu) center/contain no-repeat; transition:transform .5s var(--pose); }
+.mini-avions .plus{ background:#5E0528; }
+.porte:hover .mini-avions i{ transform:translateX(12px); }
+.mini-courbe{ position:absolute; inset:auto 0 0; width:100%; height:42%; transform-origin:bottom; transition:transform .5s var(--pose); }
+.porte:hover :is(.mini-courbe, .mini-passages){ transform:scaleY(1.06); }
+.mini-trainees{ align-self:end; display:grid; gap:34px; margin:26px 0 14px; }
+.mini-trainees > span{ display:flex; align-items:center; width:var(--l); transition:transform .5s var(--pose); }
+.porte:hover .mini-trainees > span{ transform:translateX(14px); }
+.mini-trainees .trace{ flex:1; height:12px; border-radius:6px; background:linear-gradient(90deg, transparent, var(--trainee)); }
+.mini-trainees .av{ width:32px; height:32px; background:currentColor; rotate:90deg; -webkit-mask:var(--vu) center/contain no-repeat;
+  mask:var(--vu) center/contain no-repeat; }
+.mini-passages{ display:flex; align-items:end; gap:.35vw; height:clamp(90px, 11vw, 150px); margin-top:26px;
+  transform-origin:bottom; transition:transform .5s var(--pose); }
+.mini-passages i{ flex:1; height:var(--h); background:linear-gradient(#FF4F8E var(--casse), #8CC4F2 var(--casse)); }
+
+@media (max-width:767px){
+  .etape{ min-height:185svh; } .etape.vide{ min-height:70svh; } .etape[data-s="temps"]{ min-height:300svh; }
+  .dit{ max-width:none; align-content:end; padding-bottom:36px; gap:12px; }
+  .etape[data-s="temps"] .dit{ padding-top:84px; }
+  .dit h2{ font-size:1.875rem !important; }
+  .dit :is(h2, p, li){ text-shadow:0 1px 10px #080E14; }
+  .portes{ grid-template-columns:minmax(0,1fr); }
+  .porte{ grid-column:1 / -1; min-height:270px; }
+}

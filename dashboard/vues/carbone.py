@@ -2,23 +2,17 @@
 
 from __future__ import annotations
 
-import html
-
 import duckdb
 import pandas as pd
-import plotly.express as px
-import plotly.graph_objects as go
 import streamlit as st
 
-import recherche
 from socle.cadre import choix_obligatoire
 from socle.entrepot import load
-from socle.graphes import graphique, style_fig
-from socle.texte import decimal, nombre
-from socle.theme import jetons
-from vues.filtres import active_filters
+from socle.texte import decimal, jour_lisible
+from vues import dessins
+from vues.dessins import entier, texte
 
-#: Categories de comparaison de l'indice carbone, dans l'ordre de l'onglet.
+#: Categories de comparaison de l'indice carbone, dans l'ordre de la page.
 CATEGORIES_CARBONE = {
     "monocouloir": "Monocouloirs",
     "gros_porteur": "Gros porteurs",
@@ -27,7 +21,7 @@ CATEGORIES_CARBONE = {
 }
 
 #: Compagnies montrees de chaque cote du classement, quand il est replie.
-EXTREMITES_CARBONE = 10
+EXTREMITES_CARBONE = 8
 
 
 def extremes_carbone(indice: pd.DataFrame) -> tuple[str, pd.DataFrame] | None:
@@ -61,49 +55,78 @@ def charger_indice_carbone() -> pd.DataFrame | None:
         return None  # l'indice arrive avec la prochaine mise a jour de l'entrepot
 
 
-def phrase_carbone(indice: pd.DataFrame) -> str | None:
-    """La phrase de l'en-tete : la plus sobre et la moins sobre d'une categorie.
+def titre_carbone(ici: pd.DataFrame) -> str:
+    """Le titre de la page : la plus sobre et la moins sobre d'une catégorie.
 
-    Monocouloirs de preference : c'est la categorie la plus fournie et la plus
-    comparable d'une compagnie a l'autre. Rend None s'il n'y a pas au moins
-    deux compagnies classees. Les noms viennent d'OpenFlights : echappes.
+    Les noms viennent d'OpenFlights : échappés.
     """
-    extremes = extremes_carbone(indice)
-    if extremes is None:
-        return None
-    categorie, ici = extremes
     sobre, gourmande = ici.iloc[0], ici.iloc[-1]
-    estimes = decimal(int(indice["vols"].sum()), 0)
-    libelle = CATEGORIES_CARBONE.get(categorie, categorie).lower()
+    moins, plus = (round(abs(c["indice_efficacite"] - 100)) for c in (sobre, gourmande))
     return (
-        f"<b>Indice carbone.</b> Sur {estimes} vols estimés, parmi les "
-        f"{len(ici)} compagnies classées en {libelle}, "
-        f"<b>{html.escape(str(sobre['airline_name']))}</b> émet le moins de CO₂ "
-        f"par siège-kilomètre (indice {sobre['indice_efficacite']:.0f}) et "
-        f"<b>{html.escape(str(gourmande['airline_name']))}</b> le plus "
-        f"({gourmande['indice_efficacite']:.0f}). 100, c'est la moyenne de la "
-        "catégorie à distance égale. Méthode et classement complet dans "
-        "l'onglet Carbone."
+        f"{texte(sobre['airline_name'], 'La plus sobre')} émet {moins}\u00a0% de moins que la "
+        f"moyenne, {texte(gourmande['airline_name'], 'la moins sobre')} {plus}\u00a0% de plus"
     )
 
 
-def render_carbone_entete() -> None:
-    """L'indice carbone en une phrase, sous les indicateurs du radar."""
-    indice = charger_indice_carbone()
-    if indice is None:
-        return
-    phrase = phrase_carbone(indice)
-    if phrase:
-        st.markdown(f'<div class="carbone-band">{phrase}</div>', unsafe_allow_html=True)
+#: Part d'avions de nouvelle génération : trois familles de flottes.
+FLOTTES = (
+    ("Flotte ancienne", "moins d'un avion récent sur cinq", 0.0, 0.2),
+    ("Flotte mixte", "entre les deux", 0.2, 0.6),
+    ("Flotte récente", "plus de trois avions récents sur cinq", 0.6, 1.01),
+)
+
+
+def groupes_de_flottes(ici: pd.DataFrame) -> list[tuple[str, str, float]]:
+    """L'écart moyen de chaque famille, pondéré par les vols ; deux compagnies au moins."""
+    groupes = []
+    for nom, note, bas, haut in FLOTTES:
+        part = ici["part_nouvelle_generation"].fillna(0)
+        groupe = ici[(part >= bas) & (part < haut)]
+        if len(groupe) < 2:
+            continue
+        ecart = (groupe["indice_efficacite"] * groupe["vols"]).sum() / groupe["vols"].sum() - 100
+        groupes.append((nom, f"{note}, {len(groupe)} compagnies", float(ecart)))
+    return groupes
 
 
 def render_carbone() -> None:
-    """Indice carbone des compagnies : qui fait mieux que sa catégorie, à distance égale."""
-    st.subheader("Indice carbone des compagnies")
+    """Qui émet le moins, à catégorie d'avion et distance égales."""
+    with st.container(key="champ_carbone"):
+        ici = _classement()
+    if ici is None:
+        return
+
+    # POURQUOI UNE COMPAGNIE FAIT MIEUX. A distance et categorie egales, ce qui
+    # reste est surtout l'age des moteurs : un A320neo brule environ 14 % de
+    # moins qu'un A320 sur la meme etape, d'apres la table EMEP/EEA.
+    groupes = groupes_de_flottes(ici)
+    if len(groupes) > 1:
+        st.html(
+            '<section class="deux"><div><h2>Des avions récents, c\'est moins de CO₂</h2>'
+            '<p class="doux">Les compagnies de la catégorie, rangées par âge de leur flotte et '
+            "comparées à la moyenne, à distance égale.</p></div>"
+            f"{dessins.flottes(groupes)}</section>"
+        )
+    debut, fin = ici["debut"].min(), ici["fin"].max()
+    st.html(
+        f"""
+        <section class="deux"><div><h2>Ce que l'indice ne dit pas</h2></div>
+        <div class="recit"><p>Il mesure la sobriété des avions, pas un bilan complet : ni le
+        remplissage, ni la densité des cabines ne sont connus.</p><p>L'estimation porte sur
+        {entier(ici["vols"].sum())} vols vus de bout en bout, du {jour_lisible(debut)} au
+        {jour_lisible(fin)}, soit {decimal(ici["co2_tonnes"].sum() / 1e6)} millions de tonnes de CO₂. Il faut 300 vols dans la catégorie pour être classé.</p></div></section>
+        """
+    )
+    _detail(ici)
+
+
+def _classement() -> pd.DataFrame | None:
+    """Le champ de la page : le titre, les réglages, les traînées."""
     try:
         indice = load(
             """
-            select airline_icao, airline_name, aircraft_category, vols,
+            select airline_icao, replace(airline_name, 'Sas ', 'SAS ') as airline_name,
+                   aircraft_category, vols,
                    distance_moyenne_km, co2_tonnes, g_co2_siege_km,
                    indice_efficacite, part_nouvelle_generation, type_principal,
                    couverture, debut, fin
@@ -112,129 +135,67 @@ def render_carbone() -> None:
             """
         )
     except duckdb.CatalogException:
-        st.caption("L'indice carbone arrive avec la prochaine mise à jour de l'entrepôt.")
-        return
+        indice = pd.DataFrame()
     if indice.empty:
-        st.info(
-            "Pas encore assez de vols complets pour classer une compagnie "
-            "(300 par catégorie d'avion au moins)."
+        st.html(
+            dessins.champ(
+                "Carbone",
+                "Qui émet le moins de CO₂, à distance égale",
+                "Pas encore assez de vols complets pour classer une compagnie : il en faut 300 "
+                "par catégorie d'avion.",
+            )
         )
-        return
+        return None
 
-    st.markdown(
-        "Le CO₂ de chaque vol complet est estimé d'après son type d'avion et sa "
-        "distance, puis rapporté à la moyenne des avions de la même catégorie "
-        "sur des vols de même longueur. **100, c'est la moyenne ; 90, 10 % de "
-        "CO₂ en moins par siège-kilomètre.** L'indice mesure la sobriété de la "
-        "flotte, pas un bilan carbone : il ne voit ni le remplissage, ni la "
-        "densité des cabines."
-    )
-
+    # Le titre dit la catégorie choisie dessous : sa place d'abord, son texte ensuite.
+    ouverture = st.container()
+    reglage, situer = st.columns([3, 2], vertical_alignment="bottom")
     presentes = [c for c in CATEGORIES_CARBONE if c in set(indice["aircraft_category"])]
-    categorie = choix_obligatoire(
-        "Catégorie d'avion",
-        {c: CATEGORIES_CARBONE[c] for c in presentes},
-        key="categorie_carbone",
-    )
+    with reglage:
+        categorie = choix_obligatoire(
+            "Catégorie d'avion",
+            {c: CATEGORIES_CARBONE[c] for c in presentes},
+            key="categorie_carbone",
+        )
     ici = indice[indice["aircraft_category"] == categorie].sort_values("indice_efficacite")
+    ouverture.html(
+        dessins.champ(
+            "Carbone",
+            titre_carbone(ici),
+            "CO₂ par siège et par kilomètre, à catégorie d'avion et distance égales. Vers la "
+            "gauche, moins que la moyenne ; vers la droite, plus.",
+        )
+    )
+    noms = sorted(ici["airline_name"].dropna().unique(), key=str.casefold)
+    if st.session_state.get("compagnie_situee") not in noms:
+        st.session_state["compagnie_situee"] = None
+    with situer:
+        choisie = st.selectbox(
+            "Situer une compagnie",
+            noms,
+            index=None,
+            placeholder="Son nom",
+            key="compagnie_situee",
+        )
 
-    debut, fin = indice["debut"].min(), indice["fin"].max()
-    col_vols, col_cie, col_co2, col_periode = st.columns(4)
-    col_vols.metric("Vols estimés", nombre(int(ici["vols"].sum())))
-    col_cie.metric("Compagnies classées", len(ici))
-    col_co2.metric("CO₂ estimé", f"{decimal(ici['co2_tonnes'].sum() / 1000)} kt")
-    col_periode.metric("Période", f"{debut:%d/%m} – {fin:%d/%m}")
-
-    # Replie, le classement montre ses deux bouts ; l'interrupteur n'apparait
-    # que s'il y a un milieu a cacher.
+    # Replié, le classement montre ses deux bouts, et la compagnie située.
     repliable = len(ici) > 2 * EXTREMITES_CARBONE
-    tout = not repliable or st.toggle("Afficher toutes les compagnies", key="carbone_tout")
-    montrees = (
-        ici if tout else pd.concat([ici.head(EXTREMITES_CARBONE), ici.tail(EXTREMITES_CARBONE)])
-    )
-    # Du meilleur (en haut) au moins bon : Plotly dessine la premiere barre en bas.
-    montrees = montrees.iloc[::-1]
-    selection = active_filters().get("airline_name")
-    # Une selection absente du classement (un constructeur) n'estompe rien.
-    if not any(recherche.correspond(n, selection) for n in montrees["airline_name"]):
-        selection = None
-    barres = go.Figure(
-        go.Bar(
-            x=montrees["indice_efficacite"] - 100,
-            base=100,
-            y=montrees["airline_name"],
-            orientation="h",
-            marker={
-                "color": [
-                    jetons()["ok"] if v < 100 else jetons()["warn"]
-                    for v in montrees["indice_efficacite"]
-                ],
-                "opacity": [
-                    1.0 if selection is None or recherche.correspond(n, selection) else 0.35
-                    for n in montrees["airline_name"]
-                ],
-            },
-            text=[f"{v:.0f}" for v in montrees["indice_efficacite"]],
-            textposition="outside",
-            cliponaxis=False,
-            customdata=montrees[
-                ["g_co2_siege_km", "vols", "type_principal", "part_nouvelle_generation"]
-            ],
-            hovertemplate=(
-                "<b>%{y}</b><br>indice %{text}<br>%{customdata[0]:.0f} g CO₂ / siège-km"
-                "<br>%{customdata[1]:,} vols, surtout en %{customdata[2]}"
-                "<br>nouvelle génération : %{customdata[3]:.0%}<extra></extra>"
-            ),
-        )
-    )
-    barres.add_vline(x=100, line_width=1, line_color=jetons()["line_strong"])
-    style_fig(barres, height=max(260, 24 * len(montrees) + 70))
-    barres.update_layout(
-        xaxis={"title": "Indice (100 = moyenne de la catégorie à distance égale)"},
-        yaxis={"title": "", "type": "category"},
-        showlegend=False,
-    )
-    graphique(
-        barres,
-        "indice_carbone",
-        f"Indice carbone des compagnies : {CATEGORIES_CARBONE[categorie].lower()}",
-    )
-    if not tout:
-        st.caption(
-            f"Les {EXTREMITES_CARBONE} meilleures et les {EXTREMITES_CARBONE} moins bonnes "
-            f"sur {len(ici)} compagnies classées."
-        )
+    tout = not repliable or st.session_state.get("carbone_tout", False)
+    rang = pd.Series(range(len(ici)), index=ici.index)
+    montrees = ici[
+        tout
+        | (rang < EXTREMITES_CARBONE)
+        | (rang >= len(ici) - EXTREMITES_CARBONE)
+        | (ici["airline_name"] == choisie)
+    ]
+    st.html(dessins.trainees(montrees, choisie))
+    if repliable:
+        st.toggle(f"Afficher les {len(ici)} compagnies", key="carbone_tout")
+    return ici
 
-    # POURQUOI UNE COMPAGNIE FAIT MIEUX. A distance et categorie egales, ce
-    # qui reste est surtout l'age des moteurs : un A320neo brule environ 14 %
-    # de moins qu'un A320 sur la meme etape, d'apres la table EMEP/EEA. Sans
-    # avion de nouvelle generation dans la categorie (les turbopropulseurs),
-    # le nuage n'aurait qu'une colonne : il n'est pas trace.
-    if ici["part_nouvelle_generation"].max() > 0.05:
-        st.markdown(
-            "**Ce qui sépare les compagnies**, à catégorie et distance égales : "
-            "surtout l'âge de leurs avions. Chaque point est une compagnie, sa "
-            "taille le nombre de vols estimés."
-        )
-        nuage = px.scatter(
-            ici,
-            x="part_nouvelle_generation",
-            y="indice_efficacite",
-            size="vols",
-            hover_name="airline_name",
-            color_discrete_sequence=[jetons()["blue"]],
-            labels={
-                "part_nouvelle_generation": "Part des sièges-km en avions de nouvelle génération",
-                "indice_efficacite": "Indice",
-                "vols": "Vols",
-            },
-        )
-        nuage.add_hline(y=100, line_width=1, line_color=jetons()["line_strong"])
-        nuage.update_xaxes(tickformat=".0%")
-        style_fig(nuage, height=340)
-        graphique(nuage, "carbone_generation", "Indice carbone et renouvellement de la flotte")
 
-    with st.expander("Détail par compagnie"):
+def _detail(ici: pd.DataFrame) -> None:
+    with st.expander("Détail par compagnie, et méthode"):
         st.dataframe(
             ici[
                 [
@@ -270,13 +231,13 @@ def render_carbone() -> None:
             },
         )
 
-    st.caption(
-        "Méthode : carburant du cycle atterrissage-décollage et de la croisière "
-        "interpolée à la distance orthodromique, d'après le guide EMEP/EEA 2023 "
-        "(chapitre 1.A.3.a, annexe 1 ; valeurs © EUROCONTROL), 3,15 kg de CO₂ "
-        "par kg de kérosène. Sièges : configuration typique de chaque type, la "
-        "même pour toutes les compagnies. Seuls les vols complets (départ et "
-        "arrivée observés) de compagnies de passagers sont comptés ; jets "
-        "d'affaires et cargos sont exclus. Une compagnie est classée à partir "
-        "de 300 vols dans la catégorie."
-    )
+        st.caption(
+            "Méthode : carburant du cycle atterrissage-décollage et de la croisière "
+            "interpolée à la distance orthodromique, d'après le guide EMEP/EEA 2023 "
+            "(chapitre 1.A.3.a, annexe 1 ; valeurs © EUROCONTROL), 3,15 kg de CO₂ "
+            "par kg de kérosène. Sièges : configuration typique de chaque type, la "
+            "même pour toutes les compagnies. Seuls les vols complets (départ et "
+            "arrivée observés) de compagnies de passagers sont comptés ; jets "
+            "d'affaires et cargos sont exclus. Une compagnie est classée à partir "
+            "de 300 vols dans la catégorie."
+        )

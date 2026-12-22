@@ -9,41 +9,64 @@ export default function () {
   const doc = document;
   const calme = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const doux = () => (calme() ? 'auto' : 'smooth');
-  const onglets = () => {
-    const bloc = doc.querySelector('[data-testid="stTabs"]');
-    return bloc ? [...bloc.querySelectorAll('[role="tab"]')] : [];
-  };
-  // Sur telephone, Streamlit replie son menu dans la barre laterale : ses liens
-  // y restent utilisables, et changent de page sans recharger le site.
-  const navigation = (nom) =>
-    [...doc.querySelectorAll('[data-testid="stTopNavLink"], [data-testid="stSidebarNavLink"]')]
-      .find((l) => l.textContent.includes(nom));
-  let annonce = null, enAttente = null;
-  const marquer = () => {
-    const actif = onglets().find((t) => t.getAttribute('aria-selected') === 'true');
-    const nom = actif ? actif.textContent.trim() : null;
-    // L'adresse de la page dit l'onglet ouvert (voir liens.py).
-    if (nom && nom !== annonce) {
-      annonce = nom;
-      window.emissairLien = Object.assign(window.emissairLien || {}, { onglet: nom });
-      doc.dispatchEvent(new CustomEvent('emissair:lien'));
-    }
-    doc.querySelectorAll('.dock a[data-hall="onglet"]').forEach((a) => {
-      if (a.dataset.cible !== nom) { a.removeAttribute('aria-current'); return; }
-      if (a.getAttribute('aria-current') === 'true') return;
-      a.setAttribute('aria-current', 'true');
-      // Bandeau trop etroit : la rubrique courante passe en tete, au lieu de
-      // rester coupee au bord ou cachee sous le bouton de recherche.
-      const dock = a.closest('.dock');
-      if (dock.scrollWidth > dock.clientWidth) dock.scrollLeft = Math.max(0, a.offsetLeft - 12);
-    });
-  };
+  // Les liens de Streamlit, poses invisibles par Python : cliquer dessus change
+  // de page sans recharger le site.
+  const passerelle = (nom) =>
+    [...doc.querySelectorAll('.st-key-passerelle a')].find((l) => l.textContent.trim() === nom);
+  const ZONES = '[data-testid="stMain"], [data-testid="stAppScrollToBottomContainer"]';
 
-  // -- Aller a une rubrique : un onglet, une page, le haut, un lien -------
-  const aller = (genre, cible, chemin, allure = doux()) => {
+  // -- Le passage d'une page a l'autre --------------------------------------
+  // La porte cliquee s'agrandit jusqu'a remplir l'ecran, puis s'efface sur la
+  // nouvelle page. Un lien de la barre descend comme un rideau.
+  let rideau = null, enRoute = null;
+  const lever = () => {
+    const r = rideau;
+    rideau = null;
+    enRoute = null;
+    if (!r) return;
+    r.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease-out', fill: 'forwards' })
+      .finished.then(() => r.remove(), () => r.remove());
+  };
+  const tirer = (depuis, cible) => {
+    if (rideau) rideau.remove();
+    rideau = null;
+    if (calme() || !Element.prototype.animate) return;
+    const porte = depuis && depuis.closest('.porte, .suivante');
+    const barre = doc.querySelector('.enseigne');
+    rideau = doc.createElement('div');
+    rideau.className = 'rideau';
+    rideau.setAttribute('aria-hidden', 'true');
+    let depart = 'inset(0 0 100% 0)';
+    if (porte) {
+      const b = porte.getBoundingClientRect();
+      depart = 'inset(' + Math.max(0, b.top) + 'px ' + Math.max(0, window.innerWidth - b.right) + 'px ' +
+        Math.max(0, window.innerHeight - b.bottom) + 'px ' + Math.max(0, b.left) + 'px)';
+      rideau.style.background = getComputedStyle(porte).background;
+    } else rideau.dataset.vers = cible;
+    doc.body.append(rideau);
+    rideau.animate([{ clipPath: depart }, { clipPath: 'inset(0 0 0 0)' }],
+      { duration: porte ? 480 : 360, easing: 'cubic-bezier(.3,.7,.1,1)', fill: 'forwards' });
+    if (barre) barre.classList.add('passe');
+    enRoute = { cible, debut: performance.now() };
+  };
+  // La nouvelle page est la quand sa barre et son champ le sont.
+  const arrivee = () => {
+    if (!enRoute) return;
+    const age = performance.now() - enRoute.debut;
+    const barre = doc.querySelector('.enseigne');
+    const la = barre && barre.dataset.page === enRoute.cible &&
+      (doc.querySelector('[data-champ="' + CSS.escape(enRoute.cible) + '"]') ||
+        (enRoute.cible === 'Radar' && doc.querySelector('.st-key-ciel')));
+    if ((la && age > 420) || age > 2500) lever();
+  };
+  setInterval(arrivee, 60);
+
+  // -- Aller a une page, au globe, a un lien --------------------------------
+  const aller = (genre, cible, chemin, depuis) => {
     if (genre === 'haut') {
-      const haut = doc.querySelector('.st-key-ciel') || doc.querySelector('.block-container');
-      if (haut) haut.scrollIntoView({ behavior: doux(), block: 'start' });
+      const zone = doc.querySelector('[data-testid="stMain"]');
+      if (doc.querySelector('.st-key-ciel') && zone) zone.scrollTo({ top: 0, behavior: doux() });
+      else aller('page', 'Radar', './');
       return;
     }
     if (genre === 'avions') {
@@ -51,51 +74,35 @@ export default function () {
       // la demande en arrivant. Le texte reste dans le navigateur.
       window.emissairRecherche = String(chemin).slice(0, 60);
       doc.dispatchEvent(new CustomEvent('emissair:recherche'));
-      if (doc.querySelector('.st-key-ciel')) aller('haut');
-      else { const radar = navigation('Radar'); if (radar) radar.click(); }
+      aller('haut');
       return;
     }
     if (genre === 'lien') {
       window.open(chemin, '_blank', 'noopener,noreferrer');
       return;
     }
-    if (genre === 'page') {
-      const lien = navigation(cible);
-      if (lien) lien.click();
-      else window.location.assign(chemin);
+    const barre = doc.querySelector('.enseigne');
+    if (barre && barre.dataset.page === cible) {
+      const zone = doc.querySelector(ZONES);
+      if (zone) zone.scrollTo({ top: 0, behavior: doux() });
       return;
     }
-    const onglet = onglets().find((t) => t.textContent.trim() === cible);
-    if (!onglet) {
-      // Hors de la page Radar, les onglets n'existent pas : on y revient, et
-      // l'onglet s'ouvrira quand ils seront la (voir `accrocher`).
-      enAttente = cible;
-      const radar = navigation('Radar');
-      if (radar) radar.click();
-      return;
-    }
-    onglet.click();
-    marquer();
-    const bloc = onglet.closest('[data-testid="stTabs"]');
-    requestAnimationFrame(() => bloc.scrollIntoView({ behavior: allure, block: 'start' }));
+    const lien = passerelle(cible);
+    if (!lien) { window.location.assign(chemin); return; }
+    tirer(depuis, cible);
+    lien.click();
   };
-
-  doc.addEventListener('emissair:onglet', (e) => {
-    // Arrivee par un lien : on y est tout de suite, sans faire defiler la page.
-    aller('onglet', String(e.detail), '#', 'auto');
-  });
 
   // -- Palette --------------------------------------------------------------
   const RUBRIQUES = __RUBRIQUES__;
   const MOTS = __MOTS__;
   const ACTIONS = [
-    { nom: 'Revenir au globe', genre: 'haut', voir: 'Le premier écran : les avions du dernier relevé' },
     { nom: 'Copier le lien de cette vue', genre: 'copier',
-      voir: 'L\'avion suivi, la recherche, l\'onglet et les filtres en cours' },
+      voir: 'L\'avion suivi, la recherche et les filtres en cours' },
     { nom: 'Code source', genre: 'lien', chemin: '__CODE__',
       voir: 'Le dépôt GitHub du projet, dans un nouvel onglet' },
   ];
-  const GENRES = { onglet: 'Onglet', page: 'Page', haut: 'Action', copier: 'Action', lien: 'Lien externe', avions: 'Globe' };
+  const GENRES = { page: 'Page', copier: 'Action', lien: 'Lien externe', avions: 'Globe' };
   // NFKD : les accents tombent, et le 2 en indice de CO₂ redevient un 2.
   const plat = (s) => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const rang = (e, q) => {
@@ -108,14 +115,7 @@ export default function () {
     for (const c of nom) if (c === q[j]) j += 1;
     return j === q.length ? 4 : -1;
   };
-  const entrees = () => {
-    const lues = [...doc.querySelectorAll('.departs a.depart')].map((a) => {
-      const voir = a.querySelector('.voir');
-      return { nom: a.dataset.cible, genre: a.dataset.hall, chemin: a.getAttribute('href'),
-        voir: voir ? voir.textContent : '' };
-    });
-    return [...(lues.length ? lues : RUBRIQUES), ...ACTIONS];
-  };
+  const entrees = () => [...RUBRIQUES, ...ACTIONS];
 
   let palette = null, champ = null, liste = null, avant = null;
   let toutes = [], visibles = [], choix = 0;
@@ -144,7 +144,7 @@ export default function () {
     if (!visibles.length) {
       const li = doc.createElement('li');
       li.className = 'p-vide';
-      li.textContent = 'Aucune rubrique ne correspond à « ' + champ.value.trim() + ' ».';
+      li.textContent = 'Aucune page ne correspond à « ' + champ.value.trim() + ' ».';
       liste.append(li);
       surligner();
       return;
@@ -200,7 +200,7 @@ export default function () {
     palette.hidden = true;
     palette.setAttribute('role', 'dialog');
     palette.setAttribute('aria-modal', 'true');
-    palette.setAttribute('aria-label', 'Aller à une rubrique');
+    palette.setAttribute('aria-label', 'Aller à une page');
     const boite = doc.createElement('div');
     boite.className = 'palette-boite';
     champ = doc.createElement('input');
@@ -208,16 +208,16 @@ export default function () {
     champ.autocomplete = 'off';
     champ.spellcheck = false;
     champ.maxLength = 60;
-    champ.placeholder = 'Air France, Dassault, carbone, journal…';
+    champ.placeholder = 'Une page, Air France, Dassault, AFR470';
     champ.setAttribute('role', 'combobox');
     champ.setAttribute('aria-expanded', 'true');
     champ.setAttribute('aria-controls', 'palette-liste');
     champ.setAttribute('aria-autocomplete', 'list');
-    champ.setAttribute('aria-label', 'Rechercher une rubrique, une page ou une compagnie');
+    champ.setAttribute('aria-label', 'Rechercher une page ou une compagnie');
     liste = doc.createElement('ul');
     liste.id = 'palette-liste';
     liste.setAttribute('role', 'listbox');
-    liste.setAttribute('aria-label', 'Rubriques');
+    liste.setAttribute('aria-label', 'Pages');
     const pied = doc.createElement('p');
     pied.className = 'palette-pied';
     pied.textContent = 'Flèches pour choisir, Entrée pour ouvrir, Échap pour fermer.';
@@ -271,59 +271,18 @@ export default function () {
     e.preventDefault();
     e.stopPropagation();
     if (a.dataset.hall === 'palette') { ouvrir(); return; }
-    aller(a.dataset.hall, a.dataset.cible, a.getAttribute('href'));
+    aller(a.dataset.hall, a.dataset.cible, a.getAttribute('href'), a);
   };
   doc.addEventListener('click', clic, true);
 
-  // Les destinations claquent lettre a lettre la premiere fois que le
-  // tableau entre a l'ecran, comme un tableau Solari qui se met a jour.
-  const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  const claquer = (tableau) => {
-    if (tableau.dataset.claque || calme()) return;
-    tableau.dataset.claque = '1';
-    tableau.querySelectorAll('.dest').forEach((dest, rangDest) => {
-      const vrai = dest.textContent;
-      const debut = performance.now() + rangDest * 60;
-      const duree = 380 + vrai.length * 28;
-      const tour = () => {
-        const t = performance.now() - debut;
-        if (t >= duree) { dest.textContent = vrai; return; }
-        const poses = Math.max(0, Math.floor((t / duree) * vrai.length));
-        dest.textContent = [...vrai].map((c, j) =>
-          j < poses || c === ' ' ? c : ALPHABET[Math.floor(Math.random() * 26)]).join('');
-        setTimeout(tour, 45);
-      };
-      setTimeout(tour, Math.max(0, debut - performance.now()));
-    });
-  };
-  const aLEcran = new IntersectionObserver((entreesVues) => {
-    entreesVues.forEach((e) => { if (e.isIntersecting) claquer(e.target); });
-  }, { threshold: 0.25 });
-
-  // Le bandeau apparait une fois le tableau passe, disparait au-dessus. La
-  // position se lit a chaque defilement : un observateur d'intersection ne
-  // voit rien quand une remontee rapide saute le tableau d'un coup.
-  let suivi = null;
-  const montrer = () => {
-    const dock = doc.querySelector('.dock');
-    if (!dock) return;
-    const tableau = doc.querySelector('.departs');
-    const passe = !!tableau && tableau.getBoundingClientRect().bottom < 0;
-    dock.classList.toggle('visible', passe);
-    dock.toggleAttribute('inert', !passe);
-    dock.setAttribute('aria-hidden', passe ? 'false' : 'true');
-  };
-  // L'en-tete prend la couleur de la nuit tant qu'il survole un ciel sombre :
-  // le globe, ou l'en-tete d'une page qui n'est pas en plein jour.
-  const ciel = () => {
-    const sombre = doc.querySelector('.st-key-ciel, .page-head:not(.midi)');
-    const sous = !!sombre && sombre.getBoundingClientRect().bottom > 60;
-    doc.documentElement.toggleAttribute('data-sous-ciel', sous);
+  // Sur l'accueil, la barre est transparente tant qu'elle survole le globe.
+  const surLeCiel = () => {
+    const voyage = doc.querySelector('.st-key-voyage');
+    doc.documentElement.toggleAttribute('data-sous-ciel', !!voyage && voyage.getBoundingClientRect().bottom > 80);
   };
   // Telephone : le menu s'efface quand on descend, revient quand on remonte.
   // Un seuil de dix pixels : le doigt qui tremble ne le fait pas clignoter.
   // Avec une conversation en cours, Streamlit change de zone de defilement.
-  const ZONES = '[data-testid="stMain"], [data-testid="stAppScrollToBottomContainer"]';
   let hauteur = 0;
   const suivreLeSens = (zone) => {
     const y = zone.scrollTop;
@@ -339,33 +298,49 @@ export default function () {
     requestAnimationFrame(() => {
       attente = false;
       if (zone.matches && zone.matches(ZONES)) suivreLeSens(zone);
-      montrer();
-      ciel();
+      surLeCiel();
     });
   }, { capture: true, passive: true });
+
+  // La question du copilote s'ecrit quand sa porte arrive a l'ecran, une fois.
+  const ecrire = (mots) => {
+    const entier = mots.dataset.t || '';
+    mots.style.minHeight = mots.offsetHeight + 'px';
+    let i = 0;
+    const lettre = () => {
+      if (!mots.isConnected) return;
+      mots.textContent = entier.slice(0, ++i);
+      if (i < entier.length) setTimeout(lettre, 38);
+    };
+    lettre();
+  };
+  const aEcrire = new IntersectionObserver((vues) => {
+    vues.forEach((v) => { if (v.isIntersecting) { aEcrire.unobserve(v.target); ecrire(v.target); } });
+  }, { threshold: 0.6 });
+
   // Sur Mac, le raccourci affiche s'ecrit avec la touche Commande.
   const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
+  let ouverte = null;
   const accrocher = () => {
-    const tableau = doc.querySelector('.departs');
-    if (tableau !== suivi) {
-      if (suivi) aLEcran.unobserve(suivi);
-      suivi = tableau;
-      if (tableau) aLEcran.observe(tableau);
+    const barre = doc.querySelector('.enseigne');
+    if (barre && barre.dataset.page !== ouverte) {
+      // Une nouvelle page commence en haut, son lien visible dans la barre.
+      if (ouverte !== null) doc.querySelectorAll(ZONES).forEach((z) => { z.scrollTop = 0; });
+      ouverte = barre.dataset.page;
+      doc.documentElement.removeAttribute('data-descend');
+      const ici = barre.querySelector('.menu a[aria-current]');
+      if (ici) ici.parentElement.scrollLeft = ici.offsetLeft - 16;
     }
     if (mac) {
       doc.querySelectorAll('kbd[data-touche]').forEach((k) => {
         if (k.textContent !== '⌘ K') k.textContent = '⌘ K';
       });
     }
-    if (enAttente && onglets().length) {
-      const cible = enAttente;
-      enAttente = null;
-      aller('onglet', cible, '#');
+    if (!calme()) {
+      doc.querySelectorAll('.frappe:not([data-vue])').forEach((m) => { m.dataset.vue = '1'; aEcrire.observe(m); });
     }
-    montrer();
-    ciel();
-    marquer();
+    surLeCiel();
   };
   accrocher();
-  setInterval(accrocher, 700);
+  setInterval(accrocher, 300);
 }

@@ -160,8 +160,8 @@ jobs:
 
       - name: Chaque page s'affiche sur l'entrepot construit
         # Les tests unitaires du tableau de bord remplacent les vues par des
-        # doublures. Celui-ci ouvre les sept onglets et les trois autres pages
-        # sur l'entrepot que dbt vient de construire, et refuse toute
+        # doublures. Celui-ci ouvre l'accueil puis chaque page du site sur
+        # l'entrepot que dbt vient de construire, et refuse toute
         # exception, meme confinee dans un avertissement de section.
         env:
           SKYTRACE_PAGES_SUR_ENTREPOT: "1"

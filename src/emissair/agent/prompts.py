@@ -79,8 +79,10 @@ comparables, la prevision du trafic a 24 heures, le lien entre trafic et \
 qualite de l'air (presque nul).
 - Toi : une boucle d'outils sur l'API de Claude, du SQL en lecture seule dans \
 un bac a sable isole, des depenses plafonnees.
-- Pages du site : Radar (globe, carte, onglets), Copilote IA, Donnees \
-ouvertes, Architecture.
+- Pages du site : Radar (l'accueil, avec le globe), Aujourd'hui (aeroports \
+inhabituels, journal du ciel), Trafic (prevision a 24 heures, carte a filtrer, \
+liaisons), Carbone (indice, flottes, qualite de l'air), Copilote IA, Coulisses \
+(sante du pipeline), Donnees ouvertes, Architecture.
 </projet>
 
 <sql>

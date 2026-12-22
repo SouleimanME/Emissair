@@ -1,4 +1,4 @@
-"""L'onglet Trafic : relevés, tendance, cycle du jour, classements et liaisons."""
+"""La page Trafic : la journée moyenne, les phases de vol, les classements et les liaisons."""
 
 from __future__ import annotations
 
@@ -14,8 +14,9 @@ from emissair import vols
 from socle.entrepot import load
 from socle.graphes import barres, graphique, style_fig
 from socle.reglages import SCHEDULE_MINUTES
-from socle.texte import nombre, virgule
+from socle.texte import nombre
 from socle.theme import jetons
+from vues import dessins
 from vues.filtres import active_filters
 
 
@@ -73,44 +74,6 @@ def render_snapshot_series() -> None:
         st.caption(
             f"{len(per_snapshot)} relevés. Chaque point est une exécution du "
             "pipeline : la granularité réelle de la collecte."
-        )
-
-
-def render_hourly_trend() -> None:
-    """Agrégat horaire : le creux nocturne et le pic du matin."""
-    # -- Série horaire -----------------------------------------------------
-    st.subheader("Tendance horaire")
-
-    hourly = load(
-        """
-        select traffic_hour, sum(position_count) as positions
-        from marts.fct_traffic_hourly
-        group by traffic_hour
-        order by traffic_hour
-        """
-    )
-
-    if len(hourly) < 2:
-        st.info(
-            "L'agrégat horaire demande au moins deux heures de collecte. "
-            "En attendant, la courbe relevé par relevé ci-dessus fait le travail.",
-        )
-    else:
-        trend = px.area(
-            hourly,
-            x="traffic_hour",
-            y="positions",
-            labels={"traffic_hour": "Heure (UTC)", "positions": "Positions collectées"},
-        )
-        trend.update_traces(
-            line={"color": jetons()["accent"], "width": 2.2},
-            fillcolor=jetons()["accent_soft"],
-        )
-        style_fig(trend, height=300)
-        graphique(trend, "tendance_horaire", "Tendance horaire du trafic")
-        st.caption(
-            "Agrégat issu de `fct_traffic_hourly`. C'est ici que le creux "
-            "nocturne et le pic du matin deviennent visibles."
         )
 
 
@@ -269,62 +232,59 @@ def render_liaisons() -> None:
     )
 
 
-def render_diurnal_cycle() -> None:
-    """Cycle jour/nuit du trafic, en heure solaire locale.
+#: Jours de la journée moyenne : assez pour lisser, sans mélanger les saisons.
+JOURNEE_JOURS = 30
 
-    La tendance horaire est en UTC, ce qui melange tous les fuseaux : le
-    matin japonais y tombe au même endroit que la nuit americaine, et le
-    cycle s'annule. En ramenant chaque position à l'heure SOLAIRE de sa
-    longitude - quinze degrés par heure - le rythme reapparait.
 
-    C'est une approximation : l'heure solaire ignore les fuseaux
-    administratifs et l'heure d'été. Pour lire un cycle jour/nuit, c'est
-    justement ce qu'il faut, puisque le soleil ne connaît pas les decrets.
-    """
-    st.subheader("Cycle jour / nuit")
-
-    cycle = load(
-        """
-        select
-            cast(floor(((extract(hour from snapshot_at) + longitude / 15.0) + 24) % 24) as int)
-                     as heure_locale,
-            count(*) as positions
-        from marts.fct_aircraft_positions
-        where not is_position_stale
-        group by 1
-        order by 1
-        """
-    )
-    if len(cycle) < 12:
-        st.caption("Pas encore assez d'heures couvertes pour dessiner le cycle.")
-        return
-
-    courbe = px.area(
-        cycle,
-        x="heure_locale",
-        y="positions",
-        labels={"heure_locale": "Heure solaire locale", "positions": "Positions"},
-    )
-    courbe.update_traces(
-        line={"color": jetons()["accent"], "width": 2.4},
-        fillcolor=jetons()["accent_soft"],
-    )
-    style_fig(courbe, height=300)
-    courbe.update_xaxes(dtick=3, ticksuffix=" h")
-    graphique(courbe, "cycle_diurne", "Cycle jour / nuit du trafic")
-
-    pic = cycle.loc[cycle["positions"].idxmax()]
-    creux = cycle.loc[cycle["positions"].idxmin()]
-    st.caption(
-        f"Le trafic culmine vers **{int(pic['heure_locale'])} h** locale et "
-        f"tombe au plus bas vers **{int(creux['heure_locale'])} h**, dans un "
-        + (
-            f"rapport de **{virgule(pic['positions'] / creux['positions'])} pour 1**. "
-            if creux["positions"]
-            else "le creux ne portant aucune position mesurable. "
+def render_journee() -> None:
+    """Une journée moyenne, à l'heure de Paris, sous le ciel de Paris."""
+    try:
+        observe = load(
+            "select heure, en_vol from prevision.observe "
+            "where heure > (select max(heure) from prevision.observe) - to_days(?)",
+            (JOURNEE_JOURS,),
         )
-        + "L'heure est déduite de la longitude (quinze degrés par heure), pas "
-        "du fuseau administratif. Comme la couverture ADS-B est très "
-        "majoritairement européenne et nord-américaine, ce cycle est d'abord "
-        "celui de ces deux régions."
+    except duckdb.CatalogException:
+        return
+    if observe.empty:
+        return
+    ici = observe["heure"].dt.tz_convert(dessins.PARIS)
+    par_heure = observe.groupby(ici.dt.hour)["en_vol"].mean().reindex(range(24))
+    if par_heure.isna().any():
+        return
+    creux, pic = int(par_heure.idxmin()), int(par_heure.idxmax())
+    st.html(
+        f"""
+        <section><h2>Le moins d'avions à {creux} h, le plus à {pic} h</h2>
+        <p class="doux">Une journée moyenne sur les {JOURNEE_JOURS} derniers jours, à l'heure de
+        Paris. L'Amérique du Nord pèse le plus lourd dans ces relevés : quand il est midi à New
+        York, il est 18 h à Paris.</p>
+        {dessins.journee_moyenne(par_heure.tolist(), ici.max())}</section>
+        """
     )
+
+
+def render_profil() -> None:
+    """Où en sont les avions de leur vol, au dernier relevé."""
+    phases = load(
+        """
+        select flight_phase as phase, count(*) as n from marts.fct_aircraft_positions
+        where snapshot_at = (select max(snapshot_at) from marts.fct_aircraft_positions)
+          and not is_position_stale
+        group by 1
+        """
+    ).set_index("phase")["n"]
+    n = {p: int(phases.get(p, 0)) for p in ("montee", "croisiere", "descente", "sol")}
+    en_vol = n["montee"] + n["croisiere"] + n["descente"]
+    if not en_vol:
+        return
+    part = round(10 * n["croisiere"] / en_vol)
+    st.html(
+        f"<section><h2>{NOMBRES[part]} avions sur dix sont en croisière</h2>"
+        '<p class="doux">Au dernier relevé. Plus le trait est épais, plus il y a d\'avions à ce '
+        "moment de leur vol.</p>"
+        f"{dessins.profil(n['montee'], n['croisiere'], n['descente'], n['sol'])}</section>"
+    )
+
+
+NOMBRES = ("Zéro", "Un", "Deux", "Trois", "Quatre", "Cinq", "Six", "Sept", "Huit", "Neuf", "Dix")

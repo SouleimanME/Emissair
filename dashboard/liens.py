@@ -1,8 +1,9 @@
 """Les liens partageables : l'adresse de la page dit ce qu'elle montre.
 
 « ?avion=3944ed » suit un avion sur le globe, « ?cherche=Air France » met une
-compagnie en avant, « ?onglet=carbone » ouvre une rubrique ; « compagnie »,
-« pays », « constructeur » et « phase » posent les filtres de la carte.
+compagnie en avant ; « compagnie »,
+« pays », « constructeur » et « phase » posent les filtres de la carte. Une
+ancienne adresse « ?onglet=carbone » ouvre la page qui a remplace l'onglet.
 
 LE PARTAGE DES ROLES. A l'arrivee, Python lit l'adresse et la valide. Ensuite,
 le navigateur seul la tient a jour (`replaceState`) : ni rejeu de la page, ni
@@ -80,7 +81,7 @@ def decrire(
     }
 
 
-#: Composant sans rendu. Le globe (`ciel.JS`) et le hall deposent dans
-#: `window.emissairLien` l'avion suivi, la recherche et l'onglet ouvert, puis
-#: emettent `emissair:lien` ; Python donne les filtres. Ici, on ecrit.
+#: Composant sans rendu. Le globe (`ciel.JS`) depose dans
+#: `window.emissairLien` l'avion suivi et la recherche, puis emettent
+#: `emissair:lien` ; Python donne les filtres. Ici, on ecrit.
 JS = client.lire("liens.js").replace("__CLES__", json.dumps(CLES))

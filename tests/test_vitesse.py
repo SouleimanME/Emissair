@@ -17,9 +17,8 @@ import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
-import hall
 from socle import entrepot, theme
-from vues import accueil, fond, radar
+from vues import composition, fond, radar
 
 DEPOT = Path(__file__).resolve().parents[1]
 
@@ -134,59 +133,50 @@ def test_l_infobulle_et_le_clic_lisent_des_champs_transmis():
 
 
 # ---------------------------------------------------------------------------
-# Les onglets : seul celui qu'on regarde est calcule
+# Les pages : on retrouve chacune comme on l'a laissee
 # ---------------------------------------------------------------------------
-def _page_onglets() -> None:
+@pytest.fixture
+def page_seule(monkeypatch):
+    """`composition._corps` sans entrepot, ni adresse, ni pied de page."""
+    for nom, reponse in {
+        "schema_drift": [],
+        "version_des_donnees": 1,
+        "dernier_releve": pd.Timestamp("2026-12-22", tz="UTC"),
+        "tenir_le_lien": None,
+        "finir_la_page": None,
+    }.items():
+        monkeypatch.setattr(composition, nom, lambda reponse=reponse: reponse)
+    return AppTest.from_function(_une_page)
+
+
+def _une_page() -> None:
     import streamlit as st
 
-    from socle.chargement import Composition
-    from vues import accueil
+    from vues import composition
 
-    accueil._retenir_l_onglet()
-    with Composition(1, visible=False) as page:
-        st.fragment(accueil.render_onglets)(page)
+    def reglage():
+        st.segmented_control("Categorie", ["a", "b"], key="categorie_carbone")
 
-
-@pytest.fixture
-def rendus(monkeypatch):
-    """Les sections rendues, chacune remplacee par un temoin."""
-    faits: list[str] = []
-    temoins = tuple(
-        tuple((titre, lambda titre=titre: faits.append(titre)) for titre, _ in sections)
-        for sections in accueil.SECTIONS
-    )
-    monkeypatch.setattr(accueil, "SECTIONS", temoins)
-    return faits
+    composition._corps((("Reglage", reglage),) if st.session_state["ici"] else ())
 
 
-def test_seul_l_onglet_ouvert_est_calcule(rendus):
-    page = AppTest.from_function(_page_onglets).run()
+def test_un_reglage_survit_au_passage_par_une_autre_page(page_seule):
+    page = page_seule
+    page.session_state["ici"] = True
+    page.run()
+    page.button_group[0].set_value("b").run()
+    page.session_state["ici"] = False
+    page.run()
+    page.session_state["ici"] = True
+    page.run()
     assert not page.exception
-    assert rendus == ["Radar"]
-    rendus.clear()
-    page.session_state[accueil.CLE_ONGLET] = "Trafic"
-    page.run()
-    assert rendus == [titre for titre, _ in accueil.SECTIONS[hall.ONGLETS.index("Trafic")]]
+    assert page.session_state["categorie_carbone"] == "b"
 
 
-def test_un_lien_ouvre_directement_son_onglet(rendus):
-    page = AppTest.from_function(_page_onglets)
-    page.session_state["lien"] = {"onglet": "carbone", "pays": "France"}
-    page.run()
-    assert rendus == ["Indice carbone"]
-
-
-def test_au_retour_d_une_autre_page_on_retrouve_son_onglet(rendus):
-    page = AppTest.from_function(_page_onglets)
-    page.session_state["lien"] = {"onglet": "carbone"}
-    page.session_state["onglet_quitte"] = "Journal"
-    page.run()
-    assert rendus == ["Journal du ciel"]
-
-
-def test_quitter_la_carte_ne_ferme_pas_la_fiche_ouverte(rendus):
-    page = AppTest.from_function(_page_onglets)
-    page.session_state[accueil.CLE_ONGLET] = "Trafic"
+def test_quitter_la_carte_ne_ferme_pas_la_fiche_ouverte(page_seule):
+    page = page_seule
+    page.session_state["ici"] = False
+    page.session_state["page_ouverte"] = "Carbone"
     page.session_state["avion_choisi"] = "3944ed"
     page.session_state["_clic_carte"] = ("carte_x", "3944ed")
     page.run()
@@ -196,13 +186,13 @@ def test_quitter_la_carte_ne_ferme_pas_la_fiche_ouverte(rendus):
 
 def test_hors_de_la_carte_le_direct_ne_relance_rien(monkeypatch):
     """Le direct affiche n'avance plus : comparer relancerait la page chaque minute."""
-    etat = {"version_affichee": 1, accueil.CLE_ONGLET: "Trafic", "direct_affiche": None}
-    monkeypatch.setattr(accueil, "st", SimpleNamespace(session_state=etat))
-    monkeypatch.setattr(accueil, "gardien", lambda: SimpleNamespace(passer=lambda: None))
-    monkeypatch.setattr(accueil, "assurer_entrepot", lambda: None)
-    monkeypatch.setattr(accueil, "version_des_donnees", lambda: 1)
-    monkeypatch.setattr(accueil, "lire_le_direct", lambda: pytest.fail("direct interroge"))
-    accueil.veiller_les_donnees()
+    etat = {"version_affichee": 1, "page_ouverte": "Carbone", "direct_affiche": None}
+    monkeypatch.setattr(composition, "st", SimpleNamespace(session_state=etat))
+    monkeypatch.setattr(composition, "gardien", lambda: SimpleNamespace(passer=lambda: None))
+    monkeypatch.setattr(composition, "assurer_entrepot", lambda: None)
+    monkeypatch.setattr(composition, "version_des_donnees", lambda: 1)
+    monkeypatch.setattr(composition, "lire_le_direct", lambda: pytest.fail("direct interroge"))
+    composition.veiller_les_donnees()
 
 
 # ---------------------------------------------------------------------------

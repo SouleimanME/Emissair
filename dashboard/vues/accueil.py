@@ -1,520 +1,281 @@
-"""La page Radar : ce qu'elle montre, dans quel ordre, et quand elle se redessine."""
+"""L'accueil : le globe tient l'écran, et la page défile devant lui.
+
+Une arrivée au-dessus de la ville du visiteur, puis quatre étapes qui font
+jouer le globe : la journée, les liaisons, le carbone, un avion suivi
+(`client/voyage.js` place la caméra). Dessous, cinq portes vers les autres
+pages. Chaque chiffre vient de l'entrepôt, chaque phrase s'y accorde.
+"""
 
 from __future__ import annotations
 
+import math
 from datetime import UTC, datetime
 
 import duckdb
 import pandas as pd
 import streamlit as st
 
-import copilote
+import couches
 import hall
-import liens
-from socle.cadre import hero_card, section_autonome, stat_card, status_chip
-from socle.chargement import Composition
-from socle.entrepot import assurer_entrepot, gardien, load, version_des_donnees
-from socle.reconstruction import schema_drift
-from socle.reglages import SETTINGS, logger
-from socle.texte import anciennete, moment_lisible, nombre
-from vues.air import render_air_quality
-from vues.carbone import (
-    charger_indice_carbone,
-    extremes_carbone,
-    render_carbone,
-    render_carbone_entete,
-)
-from vues.filtres import LIBELLES_FILTRES, active_filters
-from vues.flotte import render_fleet
+from socle.cadre import section, status_chip
+from socle.entrepot import load
+from socle.reglages import logger
+from socle.texte import anciennete, decimal, moment_lisible
+from vues import dessins
+from vues.carbone import CATEGORIES_CARBONE, charger_indice_carbone, extremes_carbone
+from vues.composition import dernier_releve
+from vues.dessins import PARIS, entier, texte
+from vues.du_jour import charger_ecarts
 from vues.globe import render_ciel
-from vues.journal import render_journal
-from vues.methode import render_method
-from vues.modele import render_collection_footprint, render_model_drift
-from vues.normale import render_ecarts
-from vues.prevision import render_prevision
-from vues.radar import carte_en_direct, lire_le_direct, render_radar
-from vues.sante import (
-    render_collection_punctuality,
-    render_coverage,
-    render_pipeline_health,
-    render_signal_section,
-)
-from vues.trafic import (
-    render_diurnal_cycle,
-    render_hourly_trend,
-    render_liaisons,
-    render_rankings,
-    render_snapshot_series,
-)
+from vues.prevision import derniere_prevision
+from vues.sante import passages_par_jour
 
 #: Seuils de fraîcheur, calibrés sur le comportement observé et non sur la
-#: cadence nominale : GitHub diffère fréquemment les crons (écarts mesurés
-#: ici entre 50 min et 3 h). Alerter dès la cadence nominale reviendrait à
-#: alerter en permanence, donc à ne plus rien signaler du tout. Les seuils
-#: suivent le doublement de la cadence.
+#: cadence nominale : GitHub diffère fréquemment les tâches planifiées (écarts
+#: mesurés entre 50 min et 3 h). Alerter dès la cadence nominale reviendrait à
+#: alerter en permanence, donc à ne plus rien signaler.
 NOMINAL_MAX_MINUTES = 150
-
 DEGRADED_MAX_MINUTES = 420
 
-#: Cadence a laquelle le radar guette un nouvel entrepot (`veiller_les_donnees`).
-#: La collecte est horaire ; une minute suffit pour qu'un releve tout juste
-#: publie apparaisse sans que le lecteur ait a recharger. Guetter ne coute
-#: qu'un `stat` : la page n'est redessinee que si les donnees ont change.
-#:
-#: Il y avait ici un panneau lateral (interrupteur, neuf intervalles de 15 s a
-#: 24 h, bouton de rechargement) : des reglages de developpeur, exposes au
-#: visiteur, qui encombraient l'ecran sans rien lui apprendre.
-RAFRAICHISSEMENT_S = 60
+#: Produit scalaire sous lequel deux liaisons sont sur des continents éloignés
+#: (60 degrés d'arc). Le même que dans `client/voyage.js`.
+LOIN = 0.5
 
 
-def render_departs(en_vol: int, aeroports: int) -> None:
-    """Le tableau des departs, puis le bandeau d'embarquement qui le relaie."""
-    sobre = gourmande = None
-    indice = charger_indice_carbone()
-    extremes = extremes_carbone(indice) if indice is not None else None
-    if extremes is not None:
-        ici = extremes[1]
-        sobre, gourmande = str(ici.iloc[0]["airline_name"]), str(ici.iloc[-1]["airline_name"])
-    textes = hall.apercus(en_vol, aeroports, sobre, gourmande)
-    st.markdown(hall.tableau_departs(textes), unsafe_allow_html=True)
-    st.markdown(hall.bandeau(), unsafe_allow_html=True)
-
-
-#: Les sections de chaque onglet, dans l'ordre de `hall.ONGLETS`. Plusieurs
-#: sections dans un onglet sont séparées par un filet.
-SECTIONS = (
-    (("Radar", render_radar),),
-    (("Indice carbone", render_carbone),),
-    (("Journal du ciel", render_journal),),
-    (
-        ("Prévision à 24 heures", render_prevision),
-        ("Série des relevés", render_snapshot_series),
-        ("Tendance horaire", render_hourly_trend),
-        ("Cycle diurne", render_diurnal_cycle),
-        ("Classements", render_rankings),
-        ("Liaisons", render_liaisons),
-    ),
-    (("Flotte", render_fleet),),
-    (("Qualité de l'air", render_air_quality),),
-    (
-        ("Santé du pipeline", render_pipeline_health),
-        ("Signal et détresses", render_signal_section),
-        ("Ponctualité de la collecte", render_collection_punctuality),
-        ("Couverture du réseau", render_coverage),
-        ("Empreinte de collecte", render_collection_footprint),
-        ("Dérive du modèle", render_model_drift),
-        ("Méthode", render_method),
-    ),
-)
-#: Celles qui entourent les onglets (voir `_render_body`).
-SECTIONS_DE_TETE = 5
-
-#: L'onglet ouvert, tel que Streamlit le retient pour ce visiteur.
-CLE_ONGLET = "onglet_ouvert"
-#: Les choix faits dans un onglet. Streamlit oublie un réglage dès qu'il n'est
-#: plus à l'écran : on les retient, pour retrouver l'onglet comme on l'a laissé.
-REGLAGES_DES_ONGLETS = (
-    "source_carte",
-    "categorie_carbone",
-    "carbone_tout",
-    "journal_edition",
-    "flotte_aeroport",
-)
-
-
-def render() -> None:
-    """Corps du tableau de bord.
-
-    Isolé dans un fragment (voir `page_radar`) : changer un filtre ne rejoue
-    que cette fonction, sans recalculer l'en-tête.
-
-    Il ne se rejoue PLUS tout seul. Il était relancé chaque minute
-    (`run_every`) alors que l'entrepôt ne change qu'une fois par heure :
-    chaque relance grisait la page plusieurs secondes pour redessiner les
-    mêmes chiffres. C'est `veiller_les_donnees` qui guette désormais un
-    nouvel entrepôt, et relance la page entière quand il y en a un.
-    """
-    # Deuxième filet. Si la reconstruction a échoué, l'entrepôt peut être à
-    # moitié à jour : les colonnes lues par le code n'existent pas encore, et
-    # la requête lèverait une BinderException brute au visiteur. Un message
-    # qui dit ce qui se passe vaut mieux qu'une trace d'exception.
-    manquantes = schema_drift()
-    if manquantes:
-        st.warning(
-            "L'entrepôt est en retard sur le code : "
-            f"{', '.join(manquantes)} manque(nt). Une reconstruction complète "
-            "est nécessaire ; elle se déclenche au prochain cycle."
-        )
-        st.session_state["version_affichee"] = None
-        return
-
-    # Version affichée, notée AVANT de lire l'entrepôt : si un nouveau arrive
-    # pendant le rendu, la veille verra la différence et relancera la page.
-    # En cas d'échec, elle est effacée pour que la veille retente à la minute.
-    st.session_state["version_affichee"] = version_des_donnees()
+def sans_faillir(calcul, defaut=None):
+    """Un texte de l'accueil ne doit jamais emporter le globe avec lui."""
     try:
-        # Le bandeau d'avancement ne sert qu'à la première composition de la
-        # visite : ensuite les caches répondent, et l'en-tête suffit.
-        premiere = not st.session_state.get("page_composee")
-        _retenir_l_onglet()
-        if _le_direct_est_a_l_ecran():
-            # OpenSky répond en une seconde ou deux : la lecture part avec la
-            # page, et elle est souvent là quand vient le tour de la carte.
-            lire_le_direct()
-        total = SECTIONS_DE_TETE + len(SECTIONS[hall.ONGLETS.index(onglet_ouvert())])
-        with Composition(total, visible=premiere) as page:
-            _render_body(page)
-        st.session_state["page_composee"] = True
-    except duckdb.IOException:
-        st.session_state["version_affichee"] = None
-        st.info("Mise à jour de l'entrepôt en cours, affichage dans un instant.")
-    except duckdb.BinderException as exc:
-        st.session_state["version_affichee"] = None
-        # Colonne absente malgré la vérification : le schéma a bougé entre les
-        # deux. On le dit, on ne montre pas la trace.
-        logger.warning("Schéma inattendu dans l'entrepôt : %s", exc)
-        st.warning("Les données sont en cours de mise à niveau, affichage dans quelques minutes.")
+        return calcul()
+    except duckdb.CatalogException:
+        return defaut  # la table arrive avec la prochaine mise à jour
+    except Exception:  # noqa: BLE001 - la page se lit sans ce chiffre
+        logger.exception("Chiffre de l'accueil indisponible")
+        return defaut
 
 
-def _render_fraicheur(last_seen: pd.Timestamp, age_minutes: float) -> None:
-    """L'état de la collecte, en une ligne."""
-    # Seuils calibrés sur le comportement RÉEL du cron GitHub Actions, pas sur
-    # sa cadence théorique : mesure faite sur ce dépôt, les écarts entre deux
-    # collectes vont de 50 min à plus de 3 h (GitHub exécute les crons "au
-    # mieux"). Des seuils calqués sur la cadence nominale afficheraient une
-    # alerte en permanence, ce qui reviendrait à n'alerter sur rien.
-    quand = moment_lisible(last_seen)
-    if age_minutes <= NOMINAL_MAX_MINUTES:
-        status_chip(
-            "ok",
-            f"<b>Collecte à jour.</b> Dernier relevé il y a {anciennete(age_minutes)}, le {quand}.",
-        )
-    elif age_minutes <= DEGRADED_MAX_MINUTES:
-        status_chip(
-            "warn",
-            f"<b>Collecte en retard.</b> Dernier relevé il y a {anciennete(age_minutes)}, "
-            f"le {quand}. GitHub Actions diffère souvent les tâches planifiées.",
-        )
-    else:
-        status_chip(
-            "err",
-            f"<b>Collecte interrompue depuis {anciennete(age_minutes)}.</b> Les chiffres "
-            f"de cette page datent du dernier relevé reçu, le {quand}. Vérifier le "
-            "workflow « Collecte planifiée » dans GitHub Actions.",
-        )
+# ---------------------------------------------------------------------------
+# Le voyage
+# ---------------------------------------------------------------------------
+def _vecteur(point: list[float]) -> tuple[float, float, float]:
+    lat, lon = map(math.radians, point)
+    return math.cos(lat) * math.cos(lon), math.cos(lat) * math.sin(lon), math.sin(lat)
 
 
-def _render_indicateurs(
-    overview: pd.Series, en_vol: list[int], airports_active: int, historique: str
-) -> None:
-    """Une bande de cases sur un filet.
+def _court(ville: str) -> str:
+    return texte(ville).split(" (")[0]
 
-    L'évolution du nombre d'appareils en vol, seule valeur qui respire, puis
-    quatre cumuls qui ne peuvent que monter. `en_vol` va du relevé le plus
-    ancien au dernier.
-    """
-    dernier, variation = en_vol[-1] if en_vol else 0, None
-    if len(en_vol) >= 2:
-        precedent = en_vol[-2]
-        # Un releve precedent vide donnerait une division par zero, et un
-        # pourcentage de variation n'aurait de toute facon aucun sens.
-        if precedent:
-            variation = 100 * (dernier - precedent) / precedent
 
-    cartes = (
-        hero_card(
-            "En vol, sur les derniers relevés",
-            nombre(dernier),
-            courbe=en_vol,
-            delta=variation,
-            note=f"Variation par rapport au relevé précédent. Courbe sur {len(en_vol)} relevés.",
-        )
-        + '<div class="card-grid">'
+def phrase_liaisons(routes: list[dict]) -> str:
+    """La liaison la plus suivie, puis la première qui en est loin."""
+    if not routes:
+        return "Les vols vus de bout en bout, d'un aéroport à l'autre, sur les sept derniers jours."
+    tete = routes[0]
+    depart = _vecteur(tete["a"])
+    loin = next(
+        (
+            r
+            for r in routes
+            if sum(x * y for x, y in zip(_vecteur(r["a"]), depart, strict=True)) < LOIN
+        ),
+        None,
+    )
+    phrase = (
+        f"{_court(tete['de'])} et {_court(tete['vers'])} arrivent en tête : {entier(tete['vols'])} "
+        "vols vus de bout en bout en sept jours."
+    )
+    if loin:
+        phrase += f" Plus loin, {_court(loin['de'])} et {_court(loin['vers'])}, avec {entier(loin['vols'])}."
+    return phrase
+
+
+def _etapes(routes: list[dict]) -> str:
+    etapes = (
+        (
+            "temps",
+            "Le trafic suit le soleil",
+            "<p>Vingt-quatre heures passent sous vos yeux. Le ciel se vide quand l'Amérique dort, "
+            "et se remplit dès qu'elle se lève.</p>",
+        ),
+        ("routes", "Les lignes les plus suivies", f"<p>{phrase_liaisons(routes)}</p>"),
+        (
+            "carbone",
+            "Tous n'émettent pas autant",
+            "<p>Chaque avion prend la couleur de sa compagnie, comparée aux autres à distance et "
+            'catégorie égales.</p><ul class="codes"><li class="sobre">moins de CO₂ que la moyenne'
+            '</li><li class="emetteur">plus de CO₂ que la moyenne</li></ul>'
+            + hall.lien_de_page("Carbone", "Voir le classement", "bouton"),
+        ),
+        (
+            "suivi",
+            "À vous de choisir un avion",
+            "<p>Touchez-le, et sa fiche s'ouvre : compagnie, altitude, vitesse, et même la vue "
+            'depuis son cockpit.</p><a class="bouton" href="#" data-hall="haut">'
+            "Prendre les commandes du globe</a>",
+        ),
+    )
+    return (
+        '<div class="etapes"><div class="etape vide" data-s="libre"></div>'
         + "".join(
-            [
-                stat_card(
-                    "Positions collectées",
-                    nombre(int(overview["positions"])),
-                    f"en {historique} de relevés",
-                ),
-                stat_card(
-                    "Aéronefs distincts",
-                    nombre(int(overview["aeronefs"])),
-                    "chaque appareil compté une fois",
-                ),
-                stat_card(
-                    "Relevés",
-                    nombre(int(overview["snapshots"])),
-                    "collectes abouties",
-                ),
-                stat_card(
-                    "Aéroports actifs",
-                    nombre(int(airports_active)),
-                    "au moins un passage",
-                ),
-            ]
+            f'<section class="etape" data-s="{scene}"><div class="dit"><h2>{titre}</h2>{corps}</div></section>'
+            for scene, titre, corps in etapes
         )
         + "</div>"
     )
 
-    st.markdown(f'<div class="kpi-band">{cartes}</div>', unsafe_allow_html=True)
 
-
-def _render_body(page: Composition) -> None:
-    # -- Fraîcheur ---------------------------------------------------------
-    # Les cumuls viennent des tables agregees, qui couvrent tout l'historique.
-    # La table detaillee, elle, peut n'en garder que les derniers jours (la
-    # demo en ligne telecharge un entrepot de service reduit) : compter ses
-    # lignes afficherait une semaine sous le libelle "depuis le debut".
-    overview = load(
+def render_voyage() -> None:
+    """Le globe, et les étapes qui défilent devant lui."""
+    en_vol = load(
         """
-        select
-            (select sum(position_count) from marts.fct_traffic_hourly)   as positions,
-            (select count(*) from marts.dim_aircraft)                    as aeronefs,
-            (select sum(releves) from (
-                select max(snapshot_count) as releves
-                from marts.fct_traffic_hourly group by traffic_hour
-            ))                                                           as snapshots,
-            (select min(traffic_hour) from marts.fct_traffic_hourly)     as debut,
-            (select max(snapshot_at) from marts.fct_aircraft_positions)  as fin
+        select count(*) as n from marts.fct_aircraft_positions
+        where snapshot_at = (select max(snapshot_at) from marts.fct_aircraft_positions)
+          and not is_position_stale and not is_on_ground
         """
-    ).iloc[0]
+    )
+    routes = sans_faillir(lambda: couches.charge_routes(load(couches.REQUETE_ROUTES)), [])
+    with st.container(key="voyage"):
+        # Suivre un avion ne recalcule que le globe.
+        st.fragment(section)("Le globe", render_ciel, int(en_vol["n"].iloc[0]), dernier_releve())
+        st.html(_etapes(routes))
 
-    airports_active = load(
-        "select count(distinct airport_id) as n from marts.fct_airport_activity"
-    ).iloc[0]["n"]
 
-    # Entrepot vide : le cas du tout premier demarrage, et celui d'une
-    # reconstruction qui a echoue. `max()` rend alors NULL, et tout calcul
-    # d'age en aval leve - depuis l'en-tete, donc avant meme les onglets.
-    last_seen = overview["fin"]
-    if last_seen is None or pd.isna(last_seen):
-        st.warning(
-            "L'entrepôt ne contient aucun relevé. La collecte n'a pas encore "
-            "abouti, ou la reconstruction depuis le lac a échoué."
-        )
+# ---------------------------------------------------------------------------
+# Le bilan et les portes
+# ---------------------------------------------------------------------------
+def _alerte_de_fraicheur(releve: pd.Timestamp) -> None:
+    """Ne dit rien tant que la collecte est à l'heure."""
+    age = (datetime.now(UTC) - releve.to_pydatetime()).total_seconds() / 60
+    if age <= NOMINAL_MAX_MINUTES:
         return
-
-    age_minutes = (datetime.now(UTC) - last_seen.to_pydatetime()).total_seconds() / 60
-    span_hours = (overview["fin"] - overview["debut"]).total_seconds() / 3600
-
-    # "En vol" au sens strict : en l'air ET position fraiche. C'est la
-    # definition du jeu d'evaluation et de la lecture redigee par Claude ; le
-    # titre de la page ne peut pas en annoncer une autre.
-    vol = load(
-        """
-        select snapshot_at, count(*) filter (where not is_on_ground) as aeronefs
-        from marts.fct_aircraft_positions
-        where not is_position_stale
-        group by 1
-        order by snapshot_at desc
-        limit 24
-        """
-    ).sort_values("snapshot_at")
-    en_vol = int(vol["aeronefs"].iloc[-1]) if len(vol) else 0
-
-    # Le premier ecran : le globe du dernier releve, rejoue a l'estime sous
-    # le vrai soleil, et le titre de la page en volets. Voir dashboard/ciel.py.
-    # Autonome : suivre un avion ne recalcule que le globe.
-    page.section("Le globe", section_autonome, "Le globe", render_ciel, en_vol, last_seen)
-
-    # Une fiche posée au bord du globe : elle dépasse sur le premier écran, et
-    # dit ainsi que la page continue.
-    with st.container(key="releve"):
-        _render_fraicheur(last_seen, age_minutes)
-        _render_indicateurs(
-            overview,
-            vol["aeronefs"].tolist(),
-            int(airports_active),
-            anciennete(span_hours * 60),
+    quand = moment_lisible(releve)
+    if age <= DEGRADED_MAX_MINUTES:
+        status_chip(
+            "warn",
+            f"<b>Collecte en retard.</b> Dernier relevé il y a {anciennete(age)}, le {quand}. "
+            "GitHub Actions diffère souvent les tâches planifiées.",
+        )
+    else:
+        status_chip(
+            "err",
+            f"<b>Collecte interrompue depuis {anciennete(age)}.</b> Les chiffres de ce site "
+            f"datent du dernier relevé reçu, le {quand}.",
         )
 
-    # -- Indice carbone ----------------------------------------------------
-    # L'analyse la plus originale du projet, dite en une phrase ici ; son
-    # onglet suit directement le radar.
-    page.section("Indice carbone", render_carbone_entete)
 
-    # -- Departs -----------------------------------------------------------
-    # Le sommaire des dix rubriques, avant tout le reste : ce qui se cache
-    # sous les onglets et dans les autres pages se voit des le premier ecran.
-    page.section("Départs", render_departs, en_vol, int(airports_active))
-
-    # -- Briefing IA -------------------------------------------------------
-    # Une redaction par releve, partagee par toutes les sessions : la cle de
-    # cache est l'horodatage du dernier releve, pas l'heure de la page. Le
-    # premier visiteur du releve attend la redaction plusieurs secondes : elle
-    # garde sa place ici, mais ne s'ecrit qu'une fois le reste affiche.
-    lecture = st.container()
-
-    # -- Ecarts a la normale -----------------------------------------------
-    # Le briefing dit ce qui est grand ; cette section dit ce qui est
-    # inhabituel. Calcul SQL pur (fct_airport_daily_deviation), sans modele.
-    page.section("Écarts à la normale", render_ecarts)
-
-    # -- Onglets -----------------------------------------------------------
-    st.fragment(render_onglets)(page)
-
-    with lecture:
-        page.section("Lecture du relevé", render_briefing_card, f"{last_seen:%d/%m %H:%M}")
-
-    # -- Pied de page ------------------------------------------------------
-    st.markdown(_pied_de_page(last_seen), unsafe_allow_html=True)
+def en_millions(n: float) -> str:
+    return f"{entier(n / 1e6)} millions" if n >= 2e6 else entier(n)
 
 
-def _pied_de_page(last_seen: pd.Timestamp) -> str:
-    """D'où viennent les données, de quand elles datent, où lire le code."""
+def controles_du_dernier_passage() -> int | None:
+    dernier = load(
+        "select tests_ok + tests_avert as n from pipeline.passages "
+        "where tests_ok is not null and issue = 'réussi' order by debut desc limit 1"
+    )
+    return int(dernier["n"].iloc[0]) if len(dernier) else None
+
+
+def render_bilan() -> None:
+    """Le projet en une phrase, en grand."""
+    # Les cumuls viennent des tables agrégées, qui couvrent tout l'historique :
+    # la table détaillée n'en garde que les derniers jours sur la démo.
+    positions = load("select sum(position_count) as n from marts.fct_traffic_hourly")["n"].iloc[0]
+    controles = sans_faillir(controles_du_dernier_passage)
+    verifie = f"<b>{controles}</b> contrôles à chaque passage, " if controles else ""
+    st.html(
+        f'<div class="bilan"><p><b>{en_millions(float(positions or 0))}</b> de positions collectées, '
+        f"{verifie}un ciel remis à jour <b>toutes les heures</b>.</p></div>"
+    )
+    with st.container(key="fraicheur"):
+        _alerte_de_fraicheur(dernier_releve())
+
+
+def _porte_du_jour() -> tuple[str, str]:
+    lus = charger_ecarts()
+    if lus is None or lus[0].empty:
+        return "Le ciel suit son rythme habituel cette semaine", ""
+    e = lus[0].iloc[0]
+    ville = dessins.ville(e, "Un aéroport")
+    vus, normale = float(e["presence_moyenne"]), float(e["presence_normale"])
+    combien = dessins.fois(vus, normale)
+    if combien == "aucun avion":
+        titre = f"{ville} n'a vu aucun avion"
+    elif "fois plus" in combien:
+        titre = f"{ville} a vu {combien} d'avions que d'habitude"
+    else:
+        sens = "en plus" if vus > normale else "en moins"
+        titre = f"{ville} a vu {combien.split(chr(160))[0]}\u00a0% d'avions {sens}"
+    return titre, dessins.mini_avions(vus, normale)
+
+
+def quand_a_paris(instant: pd.Timestamp, maintenant: datetime) -> str:
+    """« Demain à 22 h » : le jour se dit par rapport à celui du visiteur parisien."""
+    ici, la = instant.tz_convert(PARIS), maintenant.astimezone(PARIS)
+    ecart = (ici.date() - la.date()).days
+    jour = {0: "Aujourd'hui", 1: "Demain"}.get(ecart, f"Le {ici.day}/{ici.month}")
+    return f"{jour} à {ici.hour} h"
+
+
+def _porte_du_trafic() -> tuple[str, str]:
+    lue = derniere_prevision()
+    if lue is None:
+        return "La journée du ciel, heure par heure", ""
+    points, observe = lue.points, lue.observe
+    dernier = points.iloc[-1]
+    titre = (
+        f"{quand_a_paris(dernier['heure'], datetime.now(UTC))}, "
+        f"{entier(dernier['prevision'])} avions seront en vol"
+    )
+    return titre, dessins.mini_courbe(
+        observe["en_vol"].tail(24).tolist(), points["prevision"].tolist()
+    )
+
+
+def _porte_du_carbone() -> tuple[str, str]:
+    indice = charger_indice_carbone()
+    extremes = extremes_carbone(indice) if indice is not None else None
+    if extremes is None:
+        return "Qui émet le moins de CO₂, à distance égale", dessins.mini_trainees()
+    categorie, ici = extremes
+    rapport = 100 * (ici.iloc[-1]["indice_efficacite"] / ici.iloc[0]["indice_efficacite"] - 1)
+    avions = CATEGORIES_CARBONE.get(categorie, categorie).lower()
     return (
-        '<footer class="pied">'
-        '<div><p class="pied-titre">Sources</p><p>OpenSky Network (Schäfer et al., IPSN 2014), '
-        "adsb.lol (ODbL), OurAirports, Open-Météo, OpenFlights, EMEP/EEA (© EUROCONTROL).</p></div>"
-        '<div><p class="pied-titre">Fraîcheur</p>'
-        f"<p>Dernier relevé le {moment_lisible(last_seen)}.<br>"
-        f"Page composée à {datetime.now(UTC):%H:%M:%S} UTC.</p></div>"
-        '<div><p class="pied-titre">Projet</p>'
-        f'<p><a href="{hall.CODE_SOURCE}" target="_blank" rel="noopener noreferrer">Code source</a><br>'
-        '<a href="architecture" data-hall="page" data-cible="Architecture">Comment c\'est construit</a>'
-        "</p></div></footer>"
+        f"À distance égale, entre {avions}, une compagnie peut émettre {decimal(rapport, 0)}\u00a0% "
+        "de CO₂ de plus qu'une autre",
+        dessins.mini_trainees(),
     )
 
 
-def onglet_ouvert() -> str:
-    """Le nom de l'onglet que ce visiteur regarde."""
-    nom = st.session_state.get(CLE_ONGLET)
-    return nom if nom in hall.ONGLETS else hall.ONGLETS[0]
+def _porte_des_coulisses() -> tuple[str, str]:
+    return "Ce qui a marché, ce qui est tombé en panne", dessins.mini_passages(passages_par_jour())
 
 
-def _le_direct_est_a_l_ecran() -> bool:
-    return onglet_ouvert() == hall.ONGLETS[0] and carte_en_direct()
-
-
-def _retenir_l_onglet() -> None:
-    """Choisit l'onglet à dessiner quand Streamlit n'en connaît aucun.
-
-    Celui que demandait l'adresse à l'arrivée ; celui qu'on avait laissé, au
-    retour d'une autre page.
-    """
-    if CLE_ONGLET not in st.session_state:
-        st.session_state[CLE_ONGLET] = (
-            st.session_state.get("onglet_quitte") or _onglet_du_lien() or hall.ONGLETS[0]
+def render_portes() -> None:
+    """Cinq portes, chacune avec ce qu'on trouvera derrière."""
+    # Une question longue à écrire : la porte du copilote la tape sous nos yeux.
+    question = "Quelles compagnies ont le plus d'avions en vol ?"
+    portes = (
+        ("Aujourd'hui", "jour", "Les aéroports du jour", _porte_du_jour),
+        ("Trafic", "trafic", "La prévision à 24 heures", _porte_du_trafic),
+        ("Carbone", "carbone", "L'indice carbone", _porte_du_carbone),
+        (
+            "Copilote IA",
+            "copilote",
+            "Le copilote répond en français",
+            lambda: (f'<span class="frappe" data-t="{question}">{question}</span>', ""),
+        ),
+        ("Coulisses", "coulisses", "Les coulisses du pipeline", _porte_des_coulisses),
+    )
+    liens = []
+    for page, classe, theme, calcul in portes:
+        titre, dessin = sans_faillir(calcul, (hall.PAGES[page][2], ""))
+        liens.append(
+            hall.lien_de_page(
+                page,
+                f'<span class="theme">{theme}</span><b>{titre}</b>{dessin}',
+                f"porte d-{classe}",
+            )
         )
+    st.html(f'<nav class="portes" aria-label="Explorer le site">{"".join(liens)}</nav>')
 
 
-def _onglet_du_lien() -> str | None:
-    lien = st.session_state.get("lien") or {}
-    onglet = liens.retrouver(lien.get("onglet"), hall.ONGLETS)
-    if onglet is None and any(cle in lien for cle in liens.FILTRES):
-        return hall.ONGLETS[0]  # les filtres se voient sur la carte
-    return onglet
-
-
-def render_onglets(page: Composition) -> None:
-    """Les rubriques. Seul l'onglet ouvert est calculé.
-
-    Les sept l'étaient à chaque passage : les trois quarts du temps de la page,
-    et vingt graphiques envoyés au navigateur, pour six panneaux cachés. Dans
-    son fragment, changer d'onglet ou de filtre ne rejoue que ce bloc.
-    """
-    for cle in REGLAGES_DES_ONGLETS:
-        if cle in st.session_state:
-            st.session_state[cle] = st.session_state[cle]
-    panneaux = st.tabs(list(hall.ONGLETS), key=CLE_ONGLET, on_change="rerun")
-    for panneau, sections in zip(panneaux, SECTIONS, strict=True):
-        if not panneau.open:
-            continue
-        with panneau:
-            for titre, rendu in sections:
-                page.section(titre, rendu)
-                if len(sections) > 1:
-                    st.divider()
-    st.session_state["onglet_quitte"] = onglet_ouvert()
-    if onglet_ouvert() != hall.ONGLETS[0]:
-        # La carte n'est plus là : à son retour, sa sélection vide ne doit pas
-        # passer pour un clic dans le vide, qui fermerait la fiche ouverte.
-        st.session_state.pop("_clic_carte", None)
-    # Après le radar, qui vient de poser les filtres.
-    _tenir_le_lien()
-
-
-def render_briefing_card(snapshot_key: str) -> None:
-    copilote.render_briefing(SETTINGS.resolved_duckdb_path, snapshot_key)
-
-
-def veiller_les_donnees() -> None:
-    """Chaque minute : ne relance la page que si ce qu'elle montre a vieilli.
-
-    Ce fragment n'affiche rien. La page entière n'est relancée que dans deux
-    cas : un nouvel entrepôt est en place (une fois par heure, au rythme de la
-    collecte), ou la carte est en direct et une lecture plus récente que celle
-    affichée est prête (toutes les `live.intervalle_s` secondes). Sinon le
-    rejeu ne coûte qu'un `stat` de fichier.
-    """
-    gardien().passer()
-    # Passage exécuté au sein du rendu complet de la page : celle-ci vient
-    # d'être dessinée, rien à comparer. Relancer d'ici, quand le corps a
-    # échoué, relancerait la page en boucle.
-    if st.session_state.pop("rendu_complet", False):
-        return
-    try:
-        # Ne bloque pas : sur R2, le telechargement part en tache de fond, et
-        # c'est le passage suivant qui verra la nouvelle version.
-        assurer_entrepot()
-    except Exception as exc:  # noqa: BLE001 - l'affichage en place reste juste,
-        # simplement moins frais ; le créneau suivant retentera.
-        logger.warning("Rafraîchissement de l'entrepôt impossible : %s", exc)
-        return
-    if version_des_donnees() != st.session_state.get("version_affichee"):
-        st.rerun()
-    if _le_direct_est_a_l_ecran():
-        # Lance aussi, sans l'attendre, la lecture de la tranche qui commence.
-        direct = lire_le_direct()
-        if (
-            direct is not None
-            and direct.positions is not None
-            and direct.lu_le != st.session_state.get("direct_affiche")
-        ):
-            st.rerun()
-
-
-def _ouvrir_le_lien() -> None:
-    """Lit l'adresse, une seule fois par visite (voir `liens`)."""
-    if "lien" in st.session_state:
-        return
-    lien = liens.lire(st.query_params)
-    st.session_state["lien"] = lien
-    if "avion" in lien:
-        st.session_state["ciel_suivi"] = lien["avion"]
-
-
-def _tenir_le_lien() -> None:
-    """L'adresse suit ce que la page montre : elle se copie et se partage."""
-    lien = st.session_state.get("lien") or {}
-    filtres = liens.decrire(active_filters(), LIBELLES_FILTRES)
-    if not st.session_state.get("lien_filtres_poses"):
-        # La carte n'a pas encore été ouverte : l'adresse garde sa demande.
-        filtres = {cle: lien[cle] for cle in liens.FILTRES if cle in lien} | filtres
-    pose = bool(st.session_state.get("lien_avion_pose"))
-    _composant_lien()(
-        key="lien_partageable",
-        data={
-            "onglet": _onglet_du_lien(),
-            "premier": hall.ONGLETS[0],
-            "filtres": filtres,
-            # Un avion en vol, c'est le globe qui l'annonce ; pas un avion pose.
-            "avion": lien.get("avion") if pose else None,
-            "pose": pose,
-        },
-    )
-
-
-def page_radar() -> None:
-    _ouvrir_le_lien()
-    # Les filtres sont DANS le fragment, au-dessus de la carte : en changer
-    # ne rejoue que ce bloc, et tout ce qu'ils restreignent s'y trouve.
-    st.fragment(render)()
-    # Après le corps, qui vient de noter la version qu'il affiche.
-    st.session_state["rendu_complet"] = True
-    st.fragment(run_every=RAFRAICHISSEMENT_S)(veiller_les_donnees)()
-
-
-def _composant_lien():
-    return st.components.v2.component("lien_partageable", js=liens.JS)
+SECTIONS = (("Le globe", render_voyage), ("Le bilan", render_bilan), ("Les portes", render_portes))

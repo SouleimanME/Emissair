@@ -3,121 +3,123 @@
 from __future__ import annotations
 
 import json
+from typing import NamedTuple
 
 import duckdb
 import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
 
 from socle.entrepot import load
-from socle.graphes import graphique, style_fig
-from socle.texte import decimal, pourcent
-from socle.theme import jetons, mode_nuit
+from socle.texte import decimal, jour_lisible, pourcent
+from vues import dessins
+from vues.dessins import entier
 
 #: Heures observees tracees avant la prevision : deux jours situent la courbe.
 PREVISION_CONTEXTE_H = 48
 
 
-def render_prevision() -> None:
-    """Les 24 prochaines heures du trafic mondial, et ce que vaut la prevision.
+class Prevision(NamedTuple):
+    """La dernière prévision publiée, et la série observée qui la précède."""
 
-    Rien n'est calcule ici : la collecte prevoit, archive, et l'entrepot de
-    service porte la derniere prevision, son backtest, les previsions passees
-    et la serie observee (voir src/emissair/prevision.py). La page ne fait
-    que confronter les unes a l'autre.
-    """
-    st.subheader("Les 24 prochaines heures")
+    doc: dict
+    points: pd.DataFrame
+    observe: pd.DataFrame
+
+
+def derniere_prevision() -> Prevision | None:
+    """Rien n'est calculé ici : la collecte prévoit, archive, et l'entrepôt de
+    service porte le résultat (voir src/emissair/prevision.py)."""
     try:
         derniere = load("select document from prevision.derniere")
     except duckdb.CatalogException:
-        derniere = pd.DataFrame()
+        return None
     if derniere.empty:
-        st.caption(
-            "La collecte prévoit le trafic à chaque passage ; la première prévision "
-            "apparaîtra ici après la prochaine publication de l'entrepôt."
-        )
-        return
-
+        return None
     doc = json.loads(derniere["document"].iloc[0])
     points = pd.DataFrame(doc["points"])
     points["heure"] = pd.to_datetime(points["heure"], utc=True)
     origine = pd.Timestamp(doc["origine"])
-    modeles = doc["evaluation"]["modeles"]
-    retenu = doc["modele"]
     observe = load(
         "select heure, en_vol from prevision.observe where heure > ? order by heure",
         (origine - pd.Timedelta(hours=PREVISION_CONTEXTE_H),),
     )
+    return None if observe.empty or points.empty else Prevision(doc, points, observe)
 
-    a, b, c = st.columns(3)
-    dernier_point = points.iloc[-1]
-    a.metric(
-        f"Dans {int(dernier_point['horizon'])} h, à {dernier_point['heure']:%H} h UTC",
-        f"{decimal(dernier_point['prevision'], 0)} avions",
-    )
-    a.caption(
-        f"plage 8 heures sur 10 : {decimal(dernier_point['bas'], 0)} à {decimal(dernier_point['haut'], 0)}"
-    )
-    # Le pic, sauf s'il tombe a la derniere heure : il repeterait la carte
-    # voisine. Le creux de la nuit dit alors davantage.
-    pic = points.loc[points["prevision"].idxmax()]
-    titre_extreme = "Pic attendu"
-    if int(pic["horizon"]) == len(points):
-        pic, titre_extreme = points.loc[points["prevision"].idxmin()], "Creux attendu"
-    b.metric(titre_extreme, decimal(pic["prevision"], 0))
-    b.caption(f"vers {pic['heure']:%H} h UTC, le {pic['heure']:%d/%m}")
-    c.metric(
-        "Erreur en backtest",
-        pourcent(modeles[retenu]["erreur_moyenne"]),
-        help="Erreur relative moyenne sur les quatre dernières semaines, chacune prédite "
-        "sans rien voir d'elle-même.",
-    )
-    c.caption(f"modèle retenu : {LIBELLES_PREVISION.get(retenu, retenu)}")
 
-    fig = go.Figure()
-    fig.add_scatter(
-        x=pd.concat([points["heure"], points["heure"][::-1]]),
-        y=pd.concat([points["haut"], points["bas"][::-1]]),
-        fill="toself",
-        # Le bleu du modele, attenue : la plage appartient a la prevision.
-        fillcolor="rgba(120,170,230,0.16)" if mode_nuit() else "rgba(28,90,156,0.14)",
-        line={"width": 0},
-        hoverinfo="skip",
-        name="plage : 8 heures sur 10",
-    )
-    fig.add_scatter(
-        x=points["heure"],
-        y=points["normale"],
-        name="normale des 4 semaines",
-        line={"color": jetons()["dim"], "width": 1.3, "dash": "dot"},
-        hovertemplate="%{y:,.0f}<extra>normale</extra>",
-    )
-    fig.add_scatter(
-        x=observe["heure"],
-        y=observe["en_vol"],
-        name="observé",
-        line={"color": jetons()["text"], "width": 1.8},
-        hovertemplate="%{y:,.0f}<extra>observé</extra>",
-    )
-    fig.add_scatter(
-        x=points["heure"],
-        y=points["prevision"],
-        name="prévision",
-        line={"color": jetons()["blue"], "width": 2.2},
-        hovertemplate="%{y:,.0f}<extra>prévision</extra>",
-    )
-    style_fig(fig, height=320)
-    fig.update_layout(
-        legend={"orientation": "h", "y": 1.14, "x": 0},
-        yaxis_title="avions en vol",
-        hovermode="x unified",
-        separators=", ",
-    )
-    graphique(fig, "prevision_24h", "Trafic mondial : observé, puis prévu pour 24 heures")
+def _a_l_heure(instant: pd.Timestamp) -> str:
+    ici = instant.tz_convert(dessins.PARIS)
+    return f"le {jour_lisible(ici)} à {ici.hour} h, heure de Paris"
 
-    # Le bilan du backtest, modele par modele et semaine par semaine : le
-    # boosting n'est publie que s'il bat la reference naive, et la page le
-    # montre meme quand il perd une semaine.
+
+def render_prevision() -> None:
+    """Le ciel de demain : la courbe prévue, sous la lumière de Paris."""
+    lue = derniere_prevision()
+    with st.container(key="champ_trafic"):
+        if lue is None:
+            st.html(
+                dessins.champ(
+                    "Trafic",
+                    "La journée du ciel, heure par heure",
+                    "La collecte prévoit le trafic à chaque passage ; la première prévision "
+                    "apparaîtra ici après la prochaine publication de l'entrepôt.",
+                )
+            )
+            return
+        points = lue.points
+        dernier = points.iloc[-1]
+        pic, creux = (points.loc[points["prevision"].agg(f)] for f in ("idxmax", "idxmin"))
+        chiffres = (
+            (
+                f"{entier(dernier['bas'])} à {entier(dernier['haut'])}",
+                "plage attendue, 8 fois sur 10",
+            ),
+            (entier(pic["prevision"]), f"au plus haut, {_a_l_heure(pic['heure'])}"),
+            (entier(creux["prevision"]), f"au plus bas, {_a_l_heure(creux['heure'])}"),
+        )
+        st.html(
+            f"""
+            <div class="ouverture tete-trafic" data-champ="Trafic">
+              <div role="heading" aria-level="1" class="grand">Avions en vol demain à la même heure</div>
+              <b class="enorme">{entier(dernier["prevision"])}</b>
+              <p>La courbe prévoit les {len(points)} prochaines heures. Derrière elle, le ciel est
+              celui de Paris, heure par heure.</p>
+            </div>
+            {dessins.ciel_prevu(lue.observe, points)}
+            <ul class="chiffres">{"".join(f"<li><b>{v}</b>{m}</li>" for v, m in chiffres)}</ul>
+            """
+        )
+
+
+def render_fiabilite() -> None:
+    """Ce que valait la prévision les jours passés, même quand elle perd."""
+    lue = derniere_prevision()
+    if lue is None:
+        return
+    doc, retenu = lue.doc, lue.doc["modele"]
+    modeles = sorted(doc["evaluation"]["modeles"].items(), key=lambda kv: kv[1]["erreur_moyenne"])
+    fort = max(m["erreur_moyenne"] for _, m in modeles) or 1
+    barres = "".join(
+        f"<li{' class=gagne' if nom == retenu else ''}><b>{LIBELLES_PREVISION.get(nom, nom)}"
+        f"{', publié' if nom == retenu else ''}</b><strong>{pourcent(m['erreur_moyenne'])}</strong>"
+        f'<i style="width:{100 * m["erreur_moyenne"] / fort:.0f}%"></i></li>'
+        for nom, m in modeles
+    )
+    erreur = 100 * doc["evaluation"]["modeles"][retenu]["erreur_moyenne"]
+    st.html(
+        f"""
+        <section class="deux"><div><h2>Sur cent avions, la prévision se trompe de
+        {decimal(erreur, 0)}</h2><p class="doux">Mesuré sur quatre semaines, chacune prédite sans
+        rien voir d'elle-même. Plus la barre est courte, mieux c'est.</p></div>
+        <ul class="modeles">{barres}</ul></section>
+        """
+    )
+    with st.expander("Le détail, semaine par semaine et en conditions réelles"):
+        _detail(doc, modeles, retenu)
+
+
+def _detail(doc: dict, modeles: list, retenu: str) -> None:
+    # Le boosting n'est publié que s'il bat la référence naïve, et la page le
+    # montre même quand il perd une semaine.
     semaines = [f"sem. du {pd.Timestamp(p['debut']):%d/%m}" for p in doc["evaluation"]["plis"]]
     bilan = pd.DataFrame(
         [
@@ -127,7 +129,7 @@ def render_prevision() -> None:
                 **{s: pourcent(v) for s, v in zip(semaines, m["erreur_par_pli"], strict=False)},
                 "Publié": "oui" if nom == retenu else "",
             }
-            for nom, m in sorted(modeles.items(), key=lambda kv: kv[1]["erreur_moyenne"])
+            for nom, m in modeles
         ]
     )
     st.dataframe(bilan, hide_index=True, width="stretch")
@@ -147,7 +149,7 @@ def render_prevision() -> None:
     )
     texte = (
         "Prévision émise à chaque collecte, à partir de la dernière heure observée "
-        f"({origine:%d/%m à %H} h UTC). Erreur relative : écart entre prévu et observé, "
+        f"({pd.Timestamp(doc['origine']):%d/%m à %H} h UTC). Erreur relative : écart entre prévu et observé, "
         "rapporté à l'observé. La plage vient des erreurs du backtest à la même échéance : "
         "l'observé doit y tomber environ 8 heures sur 10."
     )
@@ -164,7 +166,7 @@ def render_prevision() -> None:
 
 
 LIBELLES_PREVISION = {
-    "veille": "même heure la veille",
-    "saisonniere": "normale des 4 semaines",
-    "boosting": "gradient boosting",
+    "veille": "Même heure la veille",
+    "saisonniere": "Normale des 4 semaines",
+    "boosting": "Gradient boosting",
 }

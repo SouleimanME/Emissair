@@ -353,4 +353,5 @@ HTML = client.lire("globe.html")
 
 CSS = client.lire("globe.css")
 
-JS = client.lire("globe.js")
+#: `voyage.js` relie le globe au defilement de l'accueil ; un seul module.
+JS = client.lire("voyage.js") + client.lire("globe.js")
