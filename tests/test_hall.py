@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import re
 
+import ciel
 import hall
-from vues import pages
+from vues import accueil, composition, pages, rubriques
 
 
 def test_chaque_page_annoncee_sait_se_dessiner():
@@ -34,9 +35,57 @@ def test_l_enseigne_mene_a_chaque_page_du_menu_et_marque_celle_a_l_ecran():
         assert 'data-hall="palette"' in enseigne
 
 
+def test_chaque_mot_du_menu_dit_ce_qu_il_contient():
+    enseigne = hall.enseigne(hall.ACCUEIL)
+    for nom in hall.MENU:
+        assert f'data-voir="{hall.PAGES[nom][2]}"' in enseigne
+
+
+def test_le_sommaire_mene_a_chaque_partie_de_la_page(monkeypatch):
+    for nom, sections in {
+        "Aujourd'hui": rubriques.AUJOURDHUI,
+        "Trafic": rubriques.TRAFIC,
+        "Carbone": rubriques.CARBONE,
+        "Coulisses": rubriques.COULISSES,
+    }.items():
+        monkeypatch.setitem(composition.st.session_state, "page_ouverte", nom)
+        sommaire = composition.sommaire(sections)
+        assert f'class="sommaire p-{hall.PAGES[nom][0]}"' in sommaire
+        for i, section in enumerate(sections):
+            assert f'data-cible="{i}">{section.court}</a>' in sommaire
+    assert composition.sommaire(accueil.SECTIONS) == "", "l'accueil a ses reperes"
+
+
+def test_chaque_scene_a_son_repere_son_texte_et_son_cadre():
+    reperes, textes = accueil._reperes(), accueil._textes([])
+    for scene, nom in accueil.SCENES:
+        assert f'data-s="{scene}"><span>{nom}</span>' in reperes
+        if scene != "libre":
+            assert f'class="dit" data-s="{scene}"' in textes
+            assert re.search(rf"^  {scene}: \(", ciel.JS, re.M), "scene inconnue de voyage.js"
+    assert 'data-cible="fin"' in reperes, "on doit pouvoir passer le voyage"
+
+
+def test_l_accueil_donne_acces_aux_pages_meme_sans_donnees(monkeypatch):
+    def panne():
+        raise OSError("entrepot absent")
+
+    for nom in (
+        "charger_ecarts",
+        "derniere_prevision",
+        "charger_indice_carbone",
+        "passages_par_jour",
+    ):
+        monkeypatch.setattr(accueil, nom, panne)
+    acces = accueil._acces()
+    for nom in hall.MENU:
+        if nom != hall.ACCUEIL:
+            assert f'data-cible="{nom}"' in acces
+
+
 def test_une_page_hors_du_menu_allume_les_coulisses():
     for page in hall.EN_PIED:
-        assert 'data-cible="Coulisses" aria-current="page"' in hall.enseigne(page)
+        assert re.search(r'data-cible="Coulisses" [^>]*aria-current="page"', hall.enseigne(page))
 
 
 def test_chaque_page_mene_a_une_autre_sauf_l_accueil_et_le_copilote():

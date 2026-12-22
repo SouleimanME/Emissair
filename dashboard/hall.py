@@ -30,7 +30,7 @@ PAGES = {
         "Les aéroports qui sortent de l'ordinaire, et le journal du ciel",
     ),
     "Trafic": ("trafic", "Trafic", "La prévision à 24 heures, la carte à filtrer, les liaisons"),
-    "Carbone": ("carbone", "Carbone", "Qui émet le moins de CO₂, à distance égale"),
+    "Carbone": ("carbone", "Carbone", "Qui émet le moins de CO₂, les flottes, la qualité de l'air"),
     "Copilote IA": (
         "copilote",
         "Copilote",
@@ -106,7 +106,8 @@ def enseigne(page: str) -> str:
     allumee = page if page in MENU else "Coulisses"
     ici = {allumee: ' aria-current="page"'}
     liens = "".join(
-        f'<a href="{PAGES[nom][0]}" data-hall="page" data-cible="{nom}"{ici.get(nom, "")}>'
+        f'<a href="{PAGES[nom][0]}" data-hall="page" data-cible="{nom}" '
+        f'data-voir="{PAGES[nom][2]}"{ici.get(nom, "")}>'
         f"{PAGES[nom][1]}</a>"
         for nom in MENU
     )

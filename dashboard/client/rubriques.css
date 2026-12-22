@@ -13,6 +13,24 @@
 .st-key-champ_carbone, .page-head.ciel{ --champ:var(--azur); color:var(--ink); }
 .page-head.bleu{ --champ:var(--bleu); }
 
+/* -- Le sommaire : un second etage de la barre, dans la meme couleur ------ */
+.stElementContainer:has(> .stHtml > .sommaire){ position:absolute; width:0; height:0; }
+.sommaire{ position:fixed; inset:var(--barre) 0 auto; z-index:999989; height:var(--sommaire); display:flex; gap:4px;
+  padding:0 max(16px, calc((100vw - 1240px) / 2), 4vw); background:var(--nuit); color:#fff; font-family:'Archivo',sans-serif;
+  overflow-x:auto; scrollbar-width:none; }
+.sommaire::-webkit-scrollbar{ display:none; }
+.sommaire.p-aujourdhui{ background:var(--magenta); } .sommaire.p-carbone{ background:var(--azur); color:var(--ink); }
+.sommaire::after{ content:''; position:fixed; inset:calc(var(--barre) + var(--sommaire) - 1px) 0 auto; height:1px;
+  background:currentColor; opacity:.22; }
+.sommaire a{ display:flex; align-items:center; flex:none; padding:0 12px; color:inherit !important; text-decoration:none !important;
+  font-size:.9375rem; opacity:.82; }
+.sommaire a[hidden]{ display:none; }
+.sommaire a:first-child{ margin-left:-12px; }
+.sommaire a:hover{ opacity:1; text-decoration:underline !important; text-underline-offset:5px; }
+.sommaire a[aria-current]{ opacity:1; font-weight:700; }
+.sommaire a:focus-visible{ outline:3px solid var(--rose); outline-offset:-4px; border-radius:6px; }
+@media (min-width:768px){ .st-key-partie_0 .ouverture{ padding-top:calc(clamp(24px, 3.6vw, 52px) + var(--sommaire)); } }
+
 .ouverture, .page-head{ display:grid; gap:18px; padding-block:clamp(36px, 5vw, 72px) clamp(24px, 3vw, 40px); }
 .page-head{ margin-bottom:clamp(24px, 4vw, 48px); }
 .grand, .page-title{ font-stretch:125%; font-weight:700; font-size:clamp(2.0625rem, 4.6vw, 3.875rem); line-height:1.05;
@@ -52,7 +70,7 @@
 .bascule{ position:absolute; bottom:40px; margin:0; display:flex; translate:-50% 0; width:200px; }
 .bascule::before{ content:''; position:absolute; left:50%; bottom:-40px; height:clamp(150px, 24svh, 240px); border-left:1px dashed #fff; }
 .bascule span{ flex:1; padding:0 10px; color:#fff; font:.8125rem var(--instrument); } .bascule span:first-child{ text-align:right; }
-.midis{ position:absolute; inset:auto 0 12px; margin:0; } .midis span{ position:absolute; bottom:0; translate:-50% 0;
+.midis{ position:absolute; inset:auto 0 12px; margin:0; } .midis span{ position:absolute; bottom:0; z-index:1; padding:0 6px; border-radius:4px; background:#0B1724; translate:-50% 0;
   color:#fff; font:.8125rem var(--instrument); white-space:nowrap; }
 .chiffres{ list-style:none; margin:0 !important; padding:26px 0 0 !important; display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:24px; }
 .chiffres li{ margin:0; color:var(--sur-nuit); font:.875rem/1.45 var(--instrument); }
@@ -155,7 +173,7 @@ html[data-emissair="dark"]{ --trainee:#8FBDF5; }
 .suivante{ position:relative; display:grid; grid-template-columns:1fr auto; align-items:center; gap:4px 32px; width:100vw;
   margin:clamp(40px, 6vw, 88px) 0 0 calc(50% - 50vw); padding:clamp(32px, 4.6vw, 68px) max(16px, calc((100vw - 1240px) / 2), 4vw);
   color:#fff !important; text-decoration:none !important; }
-.suivante.d-donnees{ background:var(--azur); color:var(--ink) !important; } .suivante.d-architecture{ background:var(--bleu); }
+.suivante:is(.d-carbone, .d-donnees){ background:var(--azur); color:var(--ink) !important; } .suivante.d-architecture{ background:var(--bleu); }
 .suivante span{ grid-column:1; font-size:1.0625rem; }
 .suivante b{ grid-column:1; font-stretch:125%; font-size:clamp(1.625rem, 3.6vw, 3.25rem); line-height:1.08; letter-spacing:-.02em; text-wrap:balance; }
 .suivante i{ grid-area:1 / 2 / span 2 / 3; width:clamp(48px, 7vw, 104px); aspect-ratio:1; rotate:90deg; background:currentColor;
@@ -174,6 +192,10 @@ html[data-emissair="dark"]{ --trainee:#8FBDF5; }
 @media (max-width:767px){
   /* La place du menu, sous la barre. */
   .ouverture, .page-head{ padding-top:70px; }
+  /* Le sommaire prend la place du menu des qu'on descend. */
+  .sommaire{ opacity:0; visibility:hidden; transition:opacity .2s, visibility .2s; }
+  html[data-descend] .sommaire{ opacity:1; visibility:visible; }
+
   .axe i{ width:calc(var(--l) * .24); }
   .flottes .moins strong{ right:calc(50% + var(--l) * .24 + 8px); } .flottes .plus strong{ left:calc(50% + var(--l) * .24 + 8px); }
   .journal{ grid-template-columns:minmax(0,1fr); }

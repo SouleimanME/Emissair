@@ -4,7 +4,7 @@
 /* La barre prend la couleur du champ de la page ouverte : ils ne font qu'un.
    Streamlit garde la sienne, vide et transparente, pour son menu (le theme). */
 :root{
-  --barre:64px;
+  --barre:64px; --sommaire:44px;
   --nuit:#0B1724; --rose:#FF78A9; --magenta:#B0124F; --bleu:#174E91; --azur:#BFDFF4;
   --sur-nuit:#C9D5DE;
   --loupe:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='2'%3E%3Ccircle cx='8.5' cy='8.5' r='6'/%3E%3Cpath d='M13 13l5 5'/%3E%3C/svg%3E");
@@ -41,6 +41,15 @@ html[data-sous-ciel] .enseigne.p-radar{ background:linear-gradient(rgba(8,14,20,
 .menu a{ display:flex; align-items:center; padding:0 12px; font-size:1rem; font-weight:500; opacity:.84;
   border-block:3px solid transparent; white-space:nowrap; }
 .menu a:hover{ opacity:1; }
+/* Ce qu'on trouve derriere chaque mot du menu, au survol ou au clavier. */
+@media (hover:hover) and (min-width:768px){
+  .menu a{ position:relative; }
+  .menu a::after{ content:attr(data-voir); position:absolute; top:calc(100% + 6px); left:0; z-index:1; width:max-content; max-width:260px;
+    padding:10px 14px; border-radius:6px; background:#fff; color:#0B1724; box-shadow:0 12px 32px rgba(0,0,0,.32); font-size:.875rem;
+    font-weight:500; line-height:1.4; white-space:normal; opacity:0; visibility:hidden; transform:translateY(-4px); pointer-events:none;
+    transition:opacity .16s, transform .16s, visibility 0s .16s; }
+  .menu a:is(:hover, :focus-visible)::after{ opacity:1; visibility:visible; transform:none; transition:opacity .16s .12s, transform .16s .12s; }
+}
 .menu a[aria-current]{ opacity:1; font-weight:700; border-bottom-color:currentColor; }
 .chercher{ display:flex; align-items:center; gap:10px; min-height:44px; padding:0 14px; border-radius:6px;
   border:1px solid color-mix(in srgb, currentColor 38%, transparent); font-size:.9375rem; }

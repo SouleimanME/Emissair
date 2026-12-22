@@ -157,7 +157,9 @@ def _une_page() -> None:
     def reglage():
         st.segmented_control("Categorie", ["a", "b"], key="categorie_carbone")
 
-    composition._corps((("Reglage", reglage),) if st.session_state["ici"] else ())
+    composition._corps(
+        (composition.Section("Reglage", reglage),) if st.session_state["ici"] else ()
+    )
 
 
 def test_un_reglage_survit_au_passage_par_une_autre_page(page_seule):

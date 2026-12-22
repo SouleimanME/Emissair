@@ -23,7 +23,7 @@ from socle.reglages import logger
 from socle.texte import anciennete, decimal, moment_lisible
 from vues import dessins
 from vues.carbone import CATEGORIES_CARBONE, charger_indice_carbone, extremes_carbone
-from vues.composition import dernier_releve
+from vues.composition import Section, dernier_releve
 from vues.dessins import PARIS, entier, texte
 from vues.du_jour import charger_ecarts
 from vues.globe import render_ciel
@@ -88,13 +88,29 @@ def phrase_liaisons(routes: list[dict]) -> str:
     return phrase
 
 
-def _etapes(routes: list[dict]) -> str:
-    etapes = (
+#: Les scènes, dans l'ordre du défilement, et leur nom sur les repères.
+SCENES = (
+    ("libre", "Radar"),
+    ("temps", "24 heures"),
+    ("routes", "Lignes"),
+    ("carbone", "Carbone"),
+    ("suivi", "Avions"),
+)
+
+
+def _lien_de_scene(scene: str, contenu: str, reste: str = "") -> str:
+    return f'<a href="#" data-hall="scene" data-cible="{scene}"{reste}>{contenu}</a>'
+
+
+def _textes(routes: list[dict]) -> str:
+    """Ce que dit chaque scène. Un seul texte à la fois : le voyage choisit lequel."""
+    textes = (
         (
             "temps",
             "Le trafic suit le soleil",
             "<p>Vingt-quatre heures passent sous vos yeux. Le ciel se vide quand l'Amérique dort, "
-            "et se remplit dès qu'elle se lève.</p>",
+            "et se remplit dès qu'elle se lève.</p>"
+            + _lien_de_scene("temps", "Rejouer la journée", ' class="bouton"'),
         ),
         ("routes", "Les lignes les plus suivies", f"<p>{phrase_liaisons(routes)}</p>"),
         (
@@ -113,14 +129,70 @@ def _etapes(routes: list[dict]) -> str:
             "Prendre les commandes du globe</a>",
         ),
     )
-    return (
-        '<div class="etapes"><div class="etape vide" data-s="libre"></div>'
-        + "".join(
-            f'<section class="etape" data-s="{scene}"><div class="dit"><h2>{titre}</h2>{corps}</div></section>'
-            for scene, titre, corps in etapes
-        )
-        + "</div>"
+    return "".join(
+        f'<section class="dit" data-s="{scene}"><h2>{titre}</h2>{corps}</section>'
+        for scene, titre, corps in textes
     )
+
+
+def _reperes() -> str:
+    """Les scènes d'un coup d'œil : on voit où l'on est, on va où l'on veut."""
+    liens = "".join(
+        _lien_de_scene(scene, f"<span>{nom}</span>", f' data-s="{scene}"') for scene, nom in SCENES
+    )
+    passer = _lien_de_scene("fin", "<span>Passer</span>", ' class="passer"')
+    return f'<nav class="reperes" aria-label="Les scènes du globe">{liens}{passer}</nav>'
+
+
+def _acces() -> str:
+    """Les pages dès le premier écran, chacune avec son chiffre du jour."""
+    calculs = {
+        "Aujourd'hui": _chiffre_du_jour,
+        "Trafic": _chiffre_du_trafic,
+        "Carbone": _chiffre_du_carbone,
+        "Copilote IA": lambda: "Une question ? Il répond",
+        "Coulisses": _chiffre_des_coulisses,
+    }
+    liens = "".join(
+        hall.lien_de_page(
+            page,
+            f"<b>{hall.PAGES[page][1]}</b><span>{sans_faillir(calcul) or 'Ouvrir la page'}</span>",
+        )
+        for page, calcul in calculs.items()
+    )
+    return f'<nav class="acces" aria-label="Les pages du site">{liens}</nav>'
+
+
+def _chiffre_du_jour() -> str | None:
+    lus = charger_ecarts()
+    n = 0 if lus is None else len(lus[0])
+    return f"{n} aéroport{'s' * (n > 1)} inhabituel{'s' * (n > 1)}" if n else None
+
+
+def _chiffre_du_trafic() -> str | None:
+    lue = derniere_prevision()
+    if lue is None:
+        return None
+    dernier = lue.points.iloc[-1]
+    quand = quand_a_paris(dernier["heure"], datetime.now(UTC))
+    return f"{entier(dernier['prevision'])} avions {quand[0].lower()}{quand[1:]}"
+
+
+def _chiffre_du_carbone() -> str | None:
+    indice = charger_indice_carbone()
+    extremes = extremes_carbone(indice) if indice is not None else None
+    return None if extremes is None else f"{len(extremes[1])} compagnies classées"
+
+
+def _chiffre_des_coulisses() -> str | None:
+    par_jour = passages_par_jour()
+    if par_jour.empty:
+        return None
+    semaine = par_jour.tail(7)
+    # Un passage réussi avec des avertissements reste réussi.
+    bons = [colonne for colonne in semaine if colonne.startswith("réussi")]
+    reussis, tous = int(semaine[bons].to_numpy().sum()), int(semaine.to_numpy().sum())
+    return f"{reussis} passages réussis sur {tous}"
 
 
 def render_voyage() -> None:
@@ -136,7 +208,11 @@ def render_voyage() -> None:
     with st.container(key="voyage"):
         # Suivre un avion ne recalcule que le globe.
         st.fragment(section)("Le globe", render_ciel, int(en_vol["n"].iloc[0]), dernier_releve())
-        st.html(_etapes(routes))
+        etapes = "".join(f'<div class="etape" data-s="{scene}"></div>' for scene, _ in SCENES)
+        st.html(
+            f'<div class="etapes"><div class="ecran">{_acces()}{_textes(routes)}{_reperes()}</div>'
+            f'<div class="pas" aria-hidden="true">{etapes}</div></div>'
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -278,4 +354,8 @@ def render_portes() -> None:
     st.html(f'<nav class="portes" aria-label="Explorer le site">{"".join(liens)}</nav>')
 
 
-SECTIONS = (("Le globe", render_voyage), ("Le bilan", render_bilan), ("Les portes", render_portes))
+SECTIONS = (
+    Section("Le globe", render_voyage),
+    Section("Le bilan", render_bilan),
+    Section("Les portes", render_portes),
+)

@@ -63,6 +63,18 @@ export default function () {
 
   // -- Aller a une page, au globe, a un lien --------------------------------
   const aller = (genre, cible, chemin, depuis) => {
+    if (genre === 'scene') {
+      // Une scene de l'accueil : le voyage sait ou elle est (voyage.js).
+      doc.dispatchEvent(new CustomEvent('emissair:scene', { detail: cible }));
+      return;
+    }
+    if (genre === 'partie') {
+      const zone = doc.querySelector('[data-testid="stMain"]'), partie = doc.querySelector('.st-key-partie_' + CSS.escape(cible));
+      if (!zone || !partie) return;
+      const haut = cible === '0' ? 0 : zone.scrollTop + partie.getBoundingClientRect().top - sousLaBarre() - 12;
+      zone.scrollTo({ top: haut, behavior: doux() });
+      return;
+    }
     if (genre === 'haut') {
       const zone = doc.querySelector('[data-testid="stMain"]');
       if (doc.querySelector('.st-key-ciel') && zone) zone.scrollTo({ top: 0, behavior: doux() });
@@ -299,8 +311,35 @@ export default function () {
       attente = false;
       if (zone.matches && zone.matches(ZONES)) suivreLeSens(zone);
       surLeCiel();
+      suivreLaLecture();
     });
   }, { capture: true, passive: true });
+
+  // Le sommaire allume la partie qu'on lit, et tait celles qui n'ont rien rendu.
+  const sousLaBarre = () => {
+    const s = doc.querySelector('.sommaire');
+    return s ? s.getBoundingClientRect().bottom : 64;
+  };
+  const suivreLaLecture = () => {
+    const nav = doc.querySelector('.sommaire');
+    if (!nav) return;
+    const seuil = sousLaBarre() + window.innerHeight * 0.3;
+    let ici = null;
+    for (const a of nav.querySelectorAll('a')) {
+      const partie = doc.querySelector('.st-key-partie_' + CSS.escape(a.dataset.cible));
+      const r = partie && partie.getBoundingClientRect();
+      a.hidden = !r || r.height < 8;
+      if (a.hidden) continue;
+      if (!ici || r.top < seuil) ici = a;
+    }
+    const zone = doc.querySelector('[data-testid="stMain"]');
+    const visibles = [...nav.querySelectorAll('a:not([hidden])')];
+    if (zone && zone.scrollTop > 200 && zone.scrollHeight - zone.scrollTop - zone.clientHeight < 40) ici = visibles.at(-1);
+    if (!ici || ici.getAttribute('aria-current')) return;
+    nav.querySelectorAll('a[aria-current]').forEach((a) => a.removeAttribute('aria-current'));
+    ici.setAttribute('aria-current', 'location');
+    nav.scrollTo({ left: ici.offsetLeft - nav.clientWidth / 2 + ici.offsetWidth / 2, behavior: doux() });
+  };
 
   // La question du copilote s'ecrit quand sa porte arrive a l'ecran, une fois.
   const ecrire = (mots) => {
@@ -340,6 +379,7 @@ export default function () {
       doc.querySelectorAll('.frappe:not([data-vue])').forEach((m) => { m.dataset.vue = '1'; aEcrire.observe(m); });
     }
     surLeCiel();
+    suivreLaLecture();
   };
   accrocher();
   setInterval(accrocher, 300);

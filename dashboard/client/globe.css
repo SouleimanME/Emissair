@@ -3,7 +3,8 @@
   --instrument:'B612','Archivo',sans-serif;
   /* Le globe tient tout l'ecran ; ses textes restent alignes sur la page. */
   --bord:max(16px, calc((100cqi - 1240px) / 2), 4cqi);
-  --sol:40px;
+  /* En bas, les pages du site (accueil.css) : le reste se pose au-dessus. */
+  --sol:112px;
   /* Les tailles du titre suivent la largeur du heros (cqi), pas celle de la
      fenetre : sur un grand ecran, le heros reste borne par la page et le
      chiffre doit tenir sur une ligne dans sa colonne. */
@@ -181,7 +182,7 @@ button:focus-visible, input:focus-visible{ outline:2px solid #FF78A9; outline-of
 .bulle b{ display:block; color:var(--encre); font-stretch:112%; font-size:.9375rem; }
 .bulle small{ display:block; margin-top:2px; font-size:.75rem; color:#FF78A9; }
 @media (max-width: 760px){
-  .ciel{ --bord:16px; --sol:16px; }
+  .ciel{ --bord:16px; --sol:88px; }
   .voile{ background:linear-gradient(180deg, rgba(8,14,20,.35) 0%, rgba(8,14,20,0) 18%,
     rgba(8,14,20,0) 46%, rgba(8,14,20,.9) 64%); }
   .haut, .aide, .teintes, .indice{ display:none; }
@@ -231,7 +232,7 @@ button:focus-visible, input:focus-visible{ outline:2px solid #FF78A9; outline-of
 /* -- Les scenes : la page raconte, les commandes s'effacent (voyage.js) --- */
 .ombre{ position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .6s;
   background:linear-gradient(90deg, rgba(8,14,20,.88), rgba(8,14,20,.65) 30%, rgba(8,14,20,0) 54%); }
-.plus-bas{ position:absolute; left:50%; bottom:22px; margin:0; transform:translateX(-50%); display:flex;
+.plus-bas{ position:absolute; left:50%; bottom:104px; margin:0; transform:translateX(-50%); display:flex;
   align-items:center; gap:8px; font-weight:600; font-size:.9375rem; pointer-events:none;
   text-shadow:0 1px 8px #080E14; transition:opacity .6s; }
 .plus-bas svg{ width:18px; height:18px; animation:pointe 2.2s ease-in-out 3; }
@@ -243,11 +244,22 @@ button:focus-visible, input:focus-visible{ outline:2px solid #FF78A9; outline-of
   :is(.haut, .coin, .zoom, .actions, .frise, .aide, .proche, .passages, .indice, .f-boutons, .plus-bas, .teintes){
   opacity:0; visibility:hidden; }
 .ciel[data-scene]:not([data-scene="libre"], [data-scene="temps"]) :is(.bas, .cles){ opacity:0; }
+.ciel[data-scene]:not([data-scene="libre"]){ --sol:40px; }
 .ciel[data-scene="temps"] .bas{ max-width:none; }
+.ciel[data-scene="temps"] .cles{ right:max(var(--bord), 124px); }
 .ciel[data-scene="temps"] .horloge b{ font-size:clamp(2rem, 4.4cqi, 4rem); font-stretch:125%; font-weight:700; }
 .ciel[data-scene="suivi"] .f-boutons{ display:none; }
-.ciel[data-scene="suivi"] .fiche{ right:var(--bord); top:96px; }
+.ciel[data-scene="suivi"] .fiche{ right:calc(var(--bord) + 60px); top:96px; }
+/* Un ordinateur portable a l'ecran bas : l'essentiel d'abord. */
+@media (min-width:761px) and (max-height:780px){
+  .passages{ display:none; }
+  .volets{ font-size:clamp(3.4rem, 14svh, 8.9cqi); }
+}
+@media (max-width:1100px){ .plus-bas, .indice{ display:none; } }
+@media (max-width:760px) and (max-height:720px){ .proche, .ciel[data-scene="libre"] .horloge{ display:none; } }
 @media (max-width:760px){
+  .ciel[data-scene="temps"] .cles{ right:var(--bord); }
+  .ciel[data-scene]:not([data-scene="libre"]){ --sol:60px; }
   .plus-bas{ display:none; }
   .ombre{ background:linear-gradient(0deg, rgba(8,14,20,.95) 8%, rgba(8,14,20,.74) 34%, rgba(8,14,20,0) 60%); }
   .ciel[data-scene="temps"] .ombre{ background:linear-gradient(rgba(8,14,20,.92) 22%, rgba(8,14,20,0) 44%); }

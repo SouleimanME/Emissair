@@ -15,7 +15,7 @@ from socle.reglages import SETTINGS
 from vues.accueil import controles_du_dernier_passage, en_millions, sans_faillir
 from vues.air import render_air_quality
 from vues.carbone import render_carbone
-from vues.composition import dernier_releve
+from vues.composition import Section, dernier_releve
 from vues.du_jour import render_aeroports_du_jour
 from vues.flotte import render_fleet
 from vues.journal import render_journal
@@ -82,33 +82,33 @@ def render_chaine() -> None:
 
 
 AUJOURDHUI = (
-    ("Les aéroports du jour", render_aeroports_du_jour),
-    ("Le journal du ciel", render_journal),
-    ("La lecture du relevé", render_lecture),
+    Section("Les aéroports du jour", render_aeroports_du_jour, "Aéroports"),
+    Section("Le journal du ciel", render_journal, "Journal"),
+    Section("La lecture du relevé", render_lecture, "Lecture du relevé"),
 )
 TRAFIC = (
-    ("La prévision à 24 heures", render_prevision),
-    ("La journée moyenne", render_journee),
-    ("Les phases de vol", render_profil),
-    ("La fiabilité de la prévision", render_fiabilite),
-    ("La carte", render_radar),
-    ("Les liaisons", render_liaisons),
-    ("Les classements", render_rankings),
+    Section("La prévision à 24 heures", render_prevision, "Prévision"),
+    Section("La journée moyenne", render_journee, "Journée type"),
+    Section("Les phases de vol", render_profil, "Phases de vol"),
+    Section("La fiabilité de la prévision", render_fiabilite, "Fiabilité"),
+    Section("La carte", render_radar, "Carte"),
+    Section("Les liaisons", render_liaisons, "Liaisons"),
+    Section("Les classements", render_rankings, "Classements"),
 )
 CARBONE = (
-    ("L'indice carbone", render_carbone),
-    ("La flotte", render_fleet),
-    ("La qualité de l'air", render_air_quality),
+    Section("L'indice carbone", render_carbone, "Indice carbone"),
+    Section("La flotte", render_fleet, "Compagnies et flottes"),
+    Section("La qualité de l'air", render_air_quality, "Qualité de l'air"),
 )
 COULISSES = (
-    ("Les passages du pipeline", render_passages),
-    ("La chaîne", render_chaine),
-    ("La santé du pipeline", render_pipeline_health),
-    ("La ponctualité de la collecte", render_collection_punctuality),
-    ("Les relevés", render_snapshot_series),
-    ("Le signal et les détresses", render_signal_section),
-    ("La couverture du réseau", render_coverage),
-    ("L'empreinte de collecte", render_collection_footprint),
-    ("La dérive du modèle", render_model_drift),
-    ("La méthode", render_method),
+    Section("Les passages du pipeline", render_passages, "Passages"),
+    Section("La chaîne", render_chaine, "Chaîne"),
+    Section("La santé du pipeline", render_pipeline_health, "Santé"),
+    Section("La ponctualité de la collecte", render_collection_punctuality, "Ponctualité"),
+    Section("Les relevés", render_snapshot_series, "Relevés"),
+    Section("Le signal et les détresses", render_signal_section, "Signal"),
+    Section("La couverture du réseau", render_coverage, "Couverture"),
+    Section("L'empreinte de collecte", render_collection_footprint, "Empreinte"),
+    Section("La dérive du modèle", render_model_drift, "Dérive"),
+    Section("La méthode", render_method, "Méthode"),
 )

@@ -7,6 +7,7 @@ Aucune ne se redessine toute seule tant que ses données n'ont pas changé.
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import NamedTuple
 
 import duckdb
 import pandas as pd
@@ -28,8 +29,16 @@ from vues.radar import carte_en_direct, lire_le_direct
 #: données n'ont pas changé.
 RAFRAICHISSEMENT_S = 60
 
-#: Une section : son nom, dit pendant l'attente, et la fonction qui la rend.
-Section = tuple[str, Callable]
+
+class Section(NamedTuple):
+    """Un morceau de page."""
+
+    #: Son nom, dit pendant l'attente.
+    titre: str
+    rendu: Callable
+    #: Son nom court dans le sommaire ; sans lui, elle n'y figure pas.
+    court: str = ""
+
 
 #: Les choix d'un visiteur. Streamlit oublie un réglage dès qu'il n'est plus à
 #: l'écran : on les retient, pour retrouver chaque page comme on l'a laissée.
@@ -95,9 +104,13 @@ def _corps(sections: tuple[Section, ...]) -> None:
         # Le bandeau d'avancement ne sert qu'à la première page de la visite :
         # ensuite les caches répondent.
         premiere = not st.session_state.get("page_composee")
+        dans_la_page = sommaire(sections)
+        if dans_la_page:
+            st.html(dans_la_page)
         with Composition(len(sections), visible=premiere) as page:
-            for titre, rendu in sections:
-                page.section(titre, section_autonome, titre, rendu)
+            for i, (titre, rendu, _) in enumerate(sections):
+                with st.container(key=f"partie_{i}"):
+                    page.section(titre, section_autonome, titre, rendu)
         st.session_state["page_composee"] = True
         tenir_le_lien()
         finir_la_page()
@@ -110,6 +123,19 @@ def _corps(sections: tuple[Section, ...]) -> None:
         # deux. On le dit, on ne montre pas la trace.
         logger.warning("Schéma inattendu dans l'entrepôt : %s", exc)
         st.warning("Les données sont en cours de mise à niveau, affichage dans quelques minutes.")
+
+
+def sommaire(sections: tuple[Section, ...]) -> str:
+    """Ce que contient la page, toujours sous les yeux. Le clic est dans hall.js."""
+    liens = "".join(
+        f'<a href="#" data-hall="partie" data-cible="{i}">{section.court}</a>'
+        for i, section in enumerate(sections)
+        if section.court
+    )
+    if not liens:
+        return ""
+    classe = hall.PAGES[st.session_state.get("page_ouverte") or hall.ACCUEIL][0].strip("./")
+    return f'<nav class="sommaire p-{classe}" aria-label="Dans cette page">{liens}</nav>'
 
 
 def direct_a_l_ecran() -> bool:

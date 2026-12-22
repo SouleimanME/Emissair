@@ -146,7 +146,7 @@ def render_rankings() -> None:
         )
         st.caption(
             "Les colonnes *en approche* et *en montée* sont inférées du taux "
-            "de montée : ADS-B ne publié pas de plan de vol."
+            "de montée : ADS-B ne publie pas de plan de vol."
         )
 
 

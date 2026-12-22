@@ -2177,7 +2177,8 @@ export default function (component) {
       if (x >= 1) trajet = null;
       sale = true;
     } else if (regie.actif) {
-      // La page defile : c'est elle qui tient la camera.
+      // La page tient la camera ; dans la scene, elle avance toute seule.
+      avancerLaRegie(dt, scenario, calme, mode === 'temps');
       const f = calme ? 1 : 1 - Math.exp(-dt * 4.5);
       const v = choisi >= 0 ? { ...regie.vers, lon: lon[choisi], lat: borner(lat[choisi]) } : regie.vers;
       const reste = Math.abs(ecart(vue.lon, v.lon)) + Math.abs(v.lat - vue.lat) + Math.abs(v.zoom - zoom) * 9 +
@@ -2220,10 +2221,9 @@ export default function (component) {
     }
     if (mode === 'temps') {
       if (regie.temps !== null) {
-        // La journee avance au rythme du defilement.
         const avant = pos;
-        pos += (regie.temps * (temps.K - 1) - pos) * (calme ? 1 : 1 - Math.exp(-dt * 7));
-        if (Math.abs(pos - avant) > 0.0005) sale = true;
+        pos = regie.temps * (temps.K - 1);
+        if (pos !== avant) sale = true;
       } else if (lecture) {
         pos += dt * HEURES_PAR_S;
         if (pos > temps.K - 1) pos = 0;
@@ -2590,7 +2590,8 @@ export default function (component) {
     remplirFiche();
     if (choisi >= 0 && !ficheDe(choisi)) { memoire.demande = null; demander(ids[choisi]); }
   };
-  const quitterLaPage = suivreLaPage(racine, { routes, ici, jouer, libre, bouger: () => { sale = true; } });
+  const scenario = { routes, ici, jouer, libre };
+  const quitterLaPage = suivreLaPage(racine, scenario, calme);
   // Un globe pose, ou une page ouverte autrement : le moment de les demander.
   if (!(navigator.connection && navigator.connection.saveData)) {
     const guetter = () => { if (compte) minuteurs.push(setTimeout(guetter, 900)); else demanderTemps(); };
