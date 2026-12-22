@@ -2,6 +2,23 @@
 
 Ce que montre chaque vue, et d'où viennent ses chiffres.
 
+## Les pages
+
+| Page | La question à laquelle elle répond |
+|---|---|
+| **Radar** | Où sont les avions, là, maintenant ? Le globe, puis en descendant le cercle de 500 km autour de Paris et les routes du monde |
+| **Aujourd'hui** | Quels aéroports sortent de l'ordinaire ? Puis le journal du ciel |
+| **Trafic** | Combien d'avions demain à la même heure ? Puis la carte à filtrer et les liaisons |
+| **Carbone** | Qui émet le moins de CO₂, à avion et distance comparables ? Puis les flottes et la qualité de l'air |
+| **Copilote** | La vôtre, en français : Claude écrit le SQL et répond |
+| **Coulisses** | Le pipeline tient-il ? Ses passages, ses contrôles, ses pannes |
+
+Les *données ouvertes* et l'*architecture* s'ouvrent depuis les Coulisses, le pied de
+page ou la recherche (Ctrl K). Chaque page s'ouvre sur sa réponse, dessinée pour être lue
+sans légende : un avion dessiné vaut un avion, un bloc vaut un passage du pipeline. Ces
+dessins sont calculés par le serveur ([`dessins.py`](../dashboard/vues/dessins.py)) ;
+les graphiques détaillés viennent dessous.
+
 ## Ce qui le rend rapide
 
 Mesuré en ligne le 13 décembre 2026, une visite coûtait 6,5 s de calcul et 8,7 Mo de
@@ -9,7 +26,7 @@ données. Cinq règles, tenues par `tests/test_vitesse.py` :
 
 - un résultat de requête vaut **tant que l'entrepôt ne change pas**, une heure en
   général (`par_version`, `dashboard/socle/entrepot.py`) ;
-- **seul l'onglet ouvert est calculé**, dans son propre fragment, comme le globe : un
+- **seule la page ouverte est calculée**, dans son propre fragment, comme le globe : un
   filtre ou un avion suivi ne rejoue que le bloc qu'il concerne ;
 - la carte n'envoie que **le strict nécessaire par avion**, en JSON compact
   (`Carte`, `dashboard/vues/fond.py`) ;
@@ -66,7 +83,7 @@ avec le bouton « Copier le lien » du globe.
 |---|---|---|
 | `cherche` | Met une compagnie, un constructeur ou un vol en avant sur le globe | `?cherche=Air France` |
 | `avion` | Suit un appareil, par son adresse OACI 24 bits | `?avion=3944ed` |
-| `onglet` | Ouvre une rubrique | `?onglet=carbone` |
+| `onglet` | Ancienne adresse d'une rubrique, qui ouvre la page correspondante | `?onglet=carbone` |
 | `compagnie`, `pays`, `constructeur`, `phase` | Posent les filtres de la carte | `?pays=France&phase=croisière` |
 
 Un lien survit au vol qu'il montrait : si l'avion s'est posé depuis, la page

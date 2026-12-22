@@ -11,14 +11,14 @@ exactement ce qu'il faut à un agent pour répondre juste. La couche IA
 
 | Brique | Rôle |
 |---|---|
-| **Copilote** (`loop.py`, onglet *Copilote IA*) | Boucle d'outils sur l'API Messages de Claude : le modèle lit le catalogue, écrit le SQL, l'exécute, corrige ses erreurs et trace les graphes. Réflexion et étapes visibles en direct. |
+| **Copilote** (`loop.py`, page *Copilote*) | Boucle d'outils sur l'API Messages de Claude : le modèle lit le catalogue, écrit le SQL, l'exécute, corrige ses erreurs et trace les graphes. Réflexion et étapes visibles en direct. |
 | **Bac à sable SQL** (`sql.py`) | Connexion DuckDB en lecture seule, fichiers et réseau coupés, une seule instruction `SELECT` validée par le parseur de DuckDB, délai, mémoire et lignes plafonnés. |
 | **Outils** (`tools.py`) | `run_sql`, `render_chart`, `describe_table`, `pipeline_status`, `read_documentation`, à schémas stricts. |
 | **Catalogue** (`catalog.py`) | Généré depuis l'entrepôt et `_marts.yml` : le modèle voit les descriptions écrites pour les humains. S'y ajoutent les tables d'exploitation (journal des passages de la collecte, prévisions archivées) : il peut dire pourquoi une collecte a échoué ou si la prévision d'hier était juste. |
 | **Documentation** (`documentation.py`) | Les pages de `docs/` découpées en sections : le modèle reçoit le sommaire et ouvre celle qu'il lui faut pour expliquer un choix ou une méthode, avec le lien vers la page. |
 | **Briefing** (`briefing.py`) | Six agrégats calculés en SQL, rédigés par Claude Haiku en sortie structurée (schéma JSON) pour l'accueil du radar. Chaque chiffre est vérifié contre ces agrégats ; un point faux est corrigé une fois, puis retiré. |
 | **Lecture de graphique** (`lecture.py`) | Sous chaque graphique, « Expliquer ce graphique » : Claude Haiku reçoit les séries lues dans la figure Plotly elle-même (résumées au-delà de 40 points) et rend trois phrases, dont chaque chiffre est vérifié contre ces données. Une lecture par graphique et par mise à jour, partagée entre visiteurs. |
-| **Journal du ciel** (`journal.py`, onglet *Journal*) | Une édition par journée UTC, rédigée par la collecte à partir de dix requêtes fixes ; chaque chiffre est vérifié contre les faits cités avant parution. Voir plus bas. |
+| **Journal du ciel** (`journal.py`, page *Aujourd'hui*) | Une édition par journée UTC, rédigée par la collecte à partir de dix requêtes fixes ; chaque chiffre est vérifié contre les faits cités avant parution. Voir plus bas. |
 | **Évaluations** (`evals.py`, `evals/cas.yaml`) | Questions dont la réponse attendue se recalcule sur l'entrepôt du jour, plus un cas d'injection destructrice. |
 | **Serveur MCP** (`mcp_server.py`) | Les mêmes outils, dans le même bac à sable, pour Claude Code ou Claude Desktop. |
 
@@ -38,7 +38,7 @@ jour en tout (`SKYTRACE_AGENT_DAILY_BUDGET_USD`), coût maximal réservé avant
 l'appel pour que des questions simultanées ne passent pas ensemble sous le
 plafond. L'adresse du visiteur n'est jamais gardée, seulement une empreinte salée
 qui meurt avec le processus. Coût affiché pour chaque question, contenu des tables traité comme donnée et jamais comme
-instruction. Sans clé d'API, l'onglet passe en mode hors ligne et le reste
+instruction. Sans clé d'API, la page passe en mode hors ligne et le reste
 du tableau de bord fonctionne à l'identique. Le choix d'une boucle hébergée
 plutôt qu'un agent géré est justifié dans l'[ADR 0005](adr/0005-copilote-ia.md).
 

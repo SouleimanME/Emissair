@@ -8,7 +8,7 @@ qu'on peut relire.
 [![CI](https://github.com/SouleimanME/Emissair/actions/workflows/ci.yml/badge.svg)](https://github.com/SouleimanME/Emissair/actions/workflows/ci.yml)
 [![Collecte](https://github.com/SouleimanME/Emissair/actions/workflows/collect.yml/badge.svg)](https://github.com/SouleimanME/Emissair/actions/workflows/collect.yml)
 
-[![Le globe d'Émissair : recherche d'Air France, puis suivi d'un vol](docs/img/demo.webp)](https://emissair.streamlit.app/~/+/)
+[![L'accueil d'Émissair : du radar au-dessus de Paris au globe, puis vingt-quatre heures de trafic](docs/img/demo.webp)](https://emissair.streamlit.app/~/+/)
 
 **[Ouvrir la démo](https://emissair.streamlit.app/~/+/)**, ou aller droit à une vue :
 [les avions d'Air France](https://emissair.streamlit.app/~/+/?cherche=Air+France),
@@ -41,7 +41,7 @@ longueur. L'âge de la flotte fait presque tout : la part d'avions récents est
 corrélée à l'indice à −0,71 sur les monocouloirs et −0,87 sur les gros porteurs.
 [Méthode et limites](docs/analyses.md#indice-carbone-des-compagnies--qui-fait-mieux-à-avion-et-distance-égaux-)
 
-[![Classement des compagnies par indice carbone](docs/img/carbone.webp)](https://emissair.streamlit.app/~/+/?onglet=carbone)
+[![Les compagnies qui émettent le moins et le plus de CO₂, à distance égale](docs/img/carbone.webp)](https://emissair.streamlit.app/~/+/?onglet=carbone)
 
 **Combien d'avions en vol demain à cette heure ?** Trois modèles sont mis en
 concurrence à chaque collecte, et seul le gagnant du backtest est publié. Le

@@ -20,7 +20,9 @@ Un message de commit commence par `feat`, `fix`, `docs`, `test`, `refactor`,
 
 | Pour… | Modifier |
 |---|---|
-| Ajouter une section au tableau de bord | un module de `dashboard/vues/`, puis `SECTIONS` dans [`accueil.py`](dashboard/vues/accueil.py) |
+| Ajouter une section au tableau de bord | un module de `dashboard/vues/`, puis la liste de sa page dans [`rubriques.py`](dashboard/vues/rubriques.py) |
+| Ajouter une page | `PAGES` dans [`hall.py`](dashboard/hall.py) et `RENDUS` dans [`pages.py`](dashboard/vues/pages.py) |
+| Dessiner un graphique d'ouverture | [`dessins.py`](dashboard/vues/dessins.py), en SVG calculé par le serveur |
 | Lire une table | `load()` de [`socle/entrepot.py`](dashboard/socle/entrepot.py), avec des paramètres `?` |
 | Changer une couleur, une taille | les jetons en tête de [`theme.css`](dashboard/client/theme.css) |
 | Montrer une attente | `attente()` de [`socle/chargement.py`](dashboard/socle/chargement.py) |

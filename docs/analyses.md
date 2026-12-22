@@ -4,7 +4,7 @@ Chaque résultat avec sa méthode, ses erreurs corrigées et ses limites.
 
 ## Indice carbone des compagnies : qui fait mieux, à avion et distance égaux ?
 
-L'onglet **Carbone** estime le CO₂ de chaque vol complet (départ et arrivée
+La page **Carbone** estime le CO₂ de chaque vol complet (départ et arrivée
 observés) et classe les compagnies par sobriété. Sur l'historique de
 production au 9 décembre 2026, 204 599 vols sont estimés, soit 71 % des vols
 complets de compagnies de passagers ; le reste vole sur des types hors de la
@@ -42,7 +42,7 @@ monocouloirs, Flair, Pegasus, Air India et IndiGo (86 à 87), toutes à plus de
 porteurs, Scoot (88) et Virgin Atlantic (89), en 787 et A350, devant Emirates
 (115) et Korean Air (116), en 777.
 
-**Ce que l'indice ne voit pas**, et que l'onglet dit : le remplissage (on
+**Ce que l'indice ne voit pas**, et que la page dit : le remplissage (on
 compte des sièges, pas des passagers), la configuration propre à chaque
 compagnie (les sièges sont ceux d'une configuration typique, la même pour
 toutes ; une cabine dense de compagnie à bas coût est donc sous-estimée), le
@@ -208,8 +208,8 @@ Cela débloque des analyses lisibles :
 Le flux ADS-B ne contient pas de vols, seulement des photos d'appareils prises
 toutes les demi-heures environ. `fct_flights` les recoud : 10,8 millions de vols
 sur 110 jours d'historique, dont la série de chaque avion (« YVR → MTY → YYZ →
-AUS ») s'affiche dans sa fiche, et les liaisons les plus fréquentées dans
-l'onglet *Trafic*.
+AUS ») s'affiche dans sa fiche, et les liaisons les plus fréquentées sur
+la page *Trafic*.
 
 - **Découpage.** Un relevé en vol ouvre un nouveau vol s'il suit un relevé au
   sol, un changement d'indicatif, un trou de plus de 4 h, ou une approche
