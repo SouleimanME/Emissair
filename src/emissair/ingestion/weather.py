@@ -2,7 +2,7 @@
 
 `fct_airport_daily_deviation` signale les aéroports dont l'activité s'est
 nettement écartée de leur normale : trois ou quatre par jour dans le monde.
-Pour chacun, cette ingestion demande à Open-Météo la météo horaire du jour
+Pour chacun, cette ingestion demande à Open-Meteo la météo horaire du jour
 à ses coordonnées : temps présent (code OMM), précipitations, neige,
 rafales. Le modèle `fct_ecarts_meteo` en tire un phénomène marquant, s'il
 y en a un.
@@ -22,7 +22,7 @@ récentes passent donc par la première, les plus anciennes par la seconde,
 qui reste juste pour la neige, la pluie et le vent. Une journée encore sans
 donnée n'est pas écrite : elle sera redemandée au passage suivant.
 
-SANS CLÉ, SANS COÛT. Open-Météo est gratuit pour un usage non commercial,
+SANS CLÉ, SANS COÛT. Open-Meteo est gratuit pour un usage non commercial,
 dans la limite de 10 000 appels par jour. Un passage en fait un par journée
 à documenter, avec tous les aéroports de cette journée dans la même requête.
 """
@@ -132,7 +132,7 @@ def url_pour(jour: date, aujourd_hui: date) -> str:
 
 
 def _a_plat(reponse: dict | list) -> list[dict]:
-    """Open-Météo rend un objet pour un lieu, une liste pour plusieurs."""
+    """Open-Meteo rend un objet pour un lieu, une liste pour plusieurs."""
     return reponse if isinstance(reponse, list) else [reponse]
 
 

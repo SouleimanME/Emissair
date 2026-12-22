@@ -2,16 +2,12 @@
 
 from __future__ import annotations
 
-import json
-
 import anthropic
 import httpx
 import pytest
 
-from emissair.agent.briefing import write_briefing
 from emissair.agent.loop import CopilotAgent, Failed, Finished, ToolCall
 from emissair.agent.quota import DailySpend, QuotaParVisiteur
-from test_agent_evals import FauxClientBriefing
 from test_agent_loop import FauxClient, boite, derouler, message, outil, texte  # noqa: F401
 
 
@@ -81,8 +77,8 @@ class TestDepenseBornee:
     def test_le_total_additionne_tous_les_usages(self):
         depense = DailySpend()
         depense.add("questions", 0.10)
-        depense.add("briefings", 0.02)
-        depense.add("lectures", None)
+        depense.add("journal", 0.02)
+        depense.add("autre", None)
         assert depense.total() == pytest.approx(0.12)
 
     def test_le_plafond_en_dollars_coupe_les_appels(self, monkeypatch):
@@ -113,7 +109,7 @@ class TestDepenseBornee:
         depense = DailySpend(today=lambda: jour[0])
         depense.reserver("questions", 0.3, 1.0)
         jour[0] = date(2026, 12, 15)
-        assert depense.reserver("briefings", 0.1, 1.0)
+        assert depense.reserver("journal", 0.1, 1.0)
         depense.regler("questions", 0.3, 0.05)
         assert depense.total() == pytest.approx(0.1), "jamais de depense negative"
 
@@ -242,46 +238,3 @@ class TestLaPage:
         ouvrir().chat_input[0].set_value("a" * 5_000).run()
         assert len(client.requetes[0]["messages"][-1]["content"]) == 500
         assert 0 < depense.total() < 0.3, "la reservation est remplacee par le cout reel"
-
-
-class Redactions(FauxClientBriefing):
-    """Rend un document différent à chaque appel."""
-
-    def __init__(self, *contenus):
-        super().__init__(None)
-        self.contenus, self.appels = list(contenus), 0
-
-    def create(self, **parametres):
-        self.contenu = self.contenus[self.appels]
-        self.appels += 1
-        return super().create(**parametres)
-
-
-FAITS = {"en_vol": [{"dernier": 8494, "moyenne_24h": 7193}]}
-
-
-def brief(resume: str, *chiffres: str) -> dict:
-    points = [{"etiquette": "x", "chiffre": c, "texte": "y"} for c in chiffres]
-    return {"titre": "Trafic", "resume": resume, "points": points, "vigilance": ""}
-
-
-class TestBriefingVerifie:
-    def test_juste_du_premier_coup_un_seul_appel(self):
-        client = Redactions(brief("8 494 avions en vol.", "7 193"))
-        assert len(write_briefing(FAITS, client=client).points) == 1
-        assert client.appels == 1
-
-    def test_un_point_invente_est_corrige_sinon_retire(self):
-        client = Redactions(*[brief("8 494 avions.", "7 193", "987 654")] * 2)
-        assert [p["chiffre"] for p in write_briefing(FAITS, client=client).points] == ["7 193"]
-        assert client.appels == 2
-        assert "987654" in json.dumps(client.requete["messages"][-1]["content"])
-
-    def test_un_resume_faux_ne_parait_pas(self):
-        with pytest.raises(RuntimeError):
-            write_briefing(FAITS, client=Redactions(*[brief("55 555 avions.", "7 193")] * 2))
-
-    def test_modele_economique_sans_repli(self):
-        client = Redactions(brief("8 494 avions.", "7 193"))
-        assert write_briefing(FAITS, client=client).model == "claude-haiku-5-5"
-        assert "fallbacks" not in client.requete

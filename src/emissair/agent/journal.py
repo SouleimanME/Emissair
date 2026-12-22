@@ -6,7 +6,7 @@ semaines précédentes, les vols reconstitués, les aéroports sortis de leur
 ordinaire, les codes de détresse, les records. Les éditions sont gardées :
 l'archive grossit d'une page par jour, même sans visiteur.
 
-LE PARTAGE DU TRAVAIL, COMME POUR LE BRIEFING. Les faits sortent de requêtes
+LE PARTAGE DU TRAVAIL. Les faits sortent de requêtes
 SQL fixes, écrites et testées ici ; le modèle ne fait que rédiger. Chaque
 paragraphe désigne les faits dont il tire ses chiffres, et la page montre,
 sous chaque paragraphe, la requête et son résultat.

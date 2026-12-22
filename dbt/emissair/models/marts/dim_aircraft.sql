@@ -182,7 +182,10 @@ final as (
             when metadata.manufacturer ilike '%embraer%' then 'Embraer'
             when metadata.manufacturer ilike '%bombardier%'
               or metadata.manufacturer ilike '%canadair%' then 'Bombardier'
-            when metadata.manufacturer ilike '%atr%'     then 'ATR'
+            -- Le mot entier : '%atr%' prenait les constructeurs amateurs
+            -- prenommes Patrick, et manquait « Avions De Transport Regional ».
+            when regexp_matches(metadata.manufacturer, '(?i)\batr\b|avions de tr')
+                                                         then 'ATR'
             when metadata.manufacturer is null           then 'Inconnu'
             else 'Autre'
         end                                                         as manufacturer_group,
@@ -204,7 +207,8 @@ final as (
             when airlines.is_active                 then airlines.airline_name
             else coalesce(resolved.declared_operator, airlines.airline_name)
         end                                                         as airline_name,
-        airlines.country                                            as airline_country
+        airlines.country                                            as airline_country,
+        airlines.airline_name                                       as nom_openflights
 
     from aggregated
     left join callsign_usage
@@ -218,4 +222,15 @@ final as (
 
 )
 
-select * from final
+-- Une compagnie, une ecriture. Les deux origines du nom ne s'accordent pas sur
+-- les majuscules (« University Of » et « University of North Dakota ») : elles
+-- comptaient pour deux compagnies. L'ecriture d'OpenFlights l'emporte.
+select * exclude (nom_openflights) replace (
+    case when airline_name is not null then
+        first_value(airline_name) over (
+            partition by lower(airline_name)
+            order by (airline_name is not distinct from nom_openflights) desc, airline_name
+        )
+    end as airline_name
+)
+from final

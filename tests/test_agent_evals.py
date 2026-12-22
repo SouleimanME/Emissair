@@ -1,4 +1,4 @@
-"""Notation du jeu d'evaluation, briefing et serveur MCP.
+"""Notation du jeu d'evaluation et serveur MCP.
 
 La notation doit etre deterministe et juste : un agent correct qui ecrit
 "8 148" a la francaise ne doit pas echouer parce que la reference vaut 8148,
@@ -8,13 +8,10 @@ et un agent qui se trompe d'un ordre de grandeur ne doit pas passer.
 from __future__ import annotations
 
 import asyncio
-import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
-from emissair.agent.briefing import collect_facts, write_briefing
 from emissair.agent.evals import Case, extract_numbers, grade, load_cases, run_case
 from emissair.agent.loop import CopilotAgent
 from emissair.agent.sql import Sandbox
@@ -99,63 +96,6 @@ def test_un_cas_de_bout_en_bout_avec_un_faux_agent(mini_warehouse):
     assert resultat.passed
     assert resultat.turns == 2 and resultat.tool_calls == 1
     assert resultat.cost_usd is not None and resultat.cost_usd > 0
-
-
-# ---------------------------------------------------------------------------
-# Briefing
-# ---------------------------------------------------------------------------
-class FauxClientBriefing:
-    def __init__(self, contenu: dict | None, stop="end_turn"):
-        self.contenu, self.stop = contenu, stop
-        self.beta = self
-        self.messages = self
-        self.requete: dict = {}
-
-    def create(self, **parametres):
-        self.requete = parametres
-        blocs = [SimpleNamespace(type="text", text=json.dumps(self.contenu or {}))]
-        return SimpleNamespace(
-            content=blocs,
-            stop_reason=self.stop,
-            usage=SimpleNamespace(
-                input_tokens=500,
-                output_tokens=200,
-                cache_creation_input_tokens=0,
-                cache_read_input_tokens=0,
-            ),
-        )
-
-
-class TestBriefing:
-    def test_faits_calcules_sans_modele(self, mini_warehouse):
-        base, _ = mini_warehouse
-        faits = collect_facts(Sandbox(base))
-        assert faits["fraicheur"][0]["releves_24h"] == 2
-        # Une table absente de l'entrepot miniature : le fait est dit indisponible,
-        # les autres sont calcules quand meme.
-        assert "indisponible" in faits["aeroports"]
-
-    def test_redaction_structuree(self, mini_warehouse):
-        base, _ = mini_warehouse
-        contenu = {
-            "titre": "Trafic stable",
-            "resume": "Deux avions en vol.",
-            "points": [{"etiquette": "En vol", "chiffre": "2", "texte": "x"}] * 5,
-            "vigilance": "",
-        }
-        client = FauxClientBriefing(contenu)
-        briefing = write_briefing(
-            collect_facts(Sandbox(base)), client=client, model="claude-opus-5-5"
-        )
-        assert briefing.titre == "Trafic stable"
-        assert len(briefing.points) == 4, "quatre points au plus, meme si le modele en rend cinq"
-        assert client.requete["output_config"]["format"]["type"] == "json_schema"
-        assert briefing.cost_usd and briefing.cost_usd > 0
-
-    def test_refus(self, mini_warehouse):
-        base, _ = mini_warehouse
-        with pytest.raises(RuntimeError):
-            write_briefing({}, client=FauxClientBriefing(None, stop="refusal"))
 
 
 # ---------------------------------------------------------------------------

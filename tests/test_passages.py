@@ -276,11 +276,11 @@ def test_entrepot_de_service_met_les_passages_a_plat(tmp_path):
 def test_depense_du_jour_par_usage():
     jour = [date(2026, 12, 6)]
     depense = DailySpend(today=lambda: jour[0])
-    depense.add("lectures", 0.001)
-    depense.add("lectures", None)
+    depense.add("journal", 0.001)
+    depense.add("journal", None)
     depense.add("questions", 0.05)
     assert depense.snapshot() == {
-        "lectures": {"appels": 2, "cout_usd": 0.001},
+        "journal": {"appels": 2, "cout_usd": 0.001},
         "questions": {"appels": 1, "cout_usd": 0.05},
     }
     jour[0] = date(2026, 12, 7)

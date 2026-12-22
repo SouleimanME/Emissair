@@ -35,9 +35,6 @@ def _nombre_env(nom: str, defaut: float) -> float:
         return defaut
 
 
-#: Lectures de graphiques par jour, tous visiteurs confondus.
-LECTURES_PAR_JOUR = 300
-
 #: Longueur d'une question. Le champ la limite à l'écran, le serveur la vérifie.
 QUESTION_CARACTERES_MAX = 500
 
@@ -76,11 +73,6 @@ def daily_quota() -> DailyQuota:
 def daily_spend() -> DailySpend:
     """Dépense du jour en appels au modèle, partagée par toutes les sessions."""
     return _partage("depense", id(DailySpend), DailySpend)
-
-
-def quota_lectures() -> DailyQuota:
-    """À part : cliquer sur les graphiques ne doit pas épuiser les questions."""
-    return _partage("lectures", id(DailyQuota), lambda: DailyQuota(LECTURES_PAR_JOUR))
 
 
 def quota_visiteurs() -> QuotaParVisiteur:

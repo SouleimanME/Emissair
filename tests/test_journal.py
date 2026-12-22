@@ -279,7 +279,7 @@ class TestPage:
         assert "<script>" not in rendu and "<img" not in rendu and "<i>X" not in rendu
         assert "$" not in rendu, "Streamlit lirait $...$ comme du LaTeX"
         assert "\n\n" not in rendu, "une ligne vide couperait le bloc HTML en Markdown"
-        assert "La requête de ce paragraphe" in rendu
+        assert "Voir la requête" in rendu
         assert "1 paragraphe retiré" in rendu
 
     def test_date_lisible(self):

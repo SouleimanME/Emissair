@@ -76,7 +76,7 @@ def test_des_alias_sql_sont_bien_detectes(arbre):
     # raisons : il ne verifierait plus rien.
     alias = alias_sql(arbre)
     assert len(alias) > 15
-    assert "aeronefs" in alias
+    assert "appareils" in alias
 
 
 def test_aucun_identifiant_python_accentue(source):
@@ -114,7 +114,7 @@ def test_aucun_nom_de_colonne_accentue(arbre):
 def test_les_libelles_daffichage_restent_accentues(source):
     # Le garde-fou ne doit pas pousser a tout desaccentuer : l'interface est
     # en francais. On verifie qu'elle l'est reste.
-    assert '"Aéronefs distincts"' in source
+    assert "Déroutements probables" in source
     assert "Aéroport" in source
 
 

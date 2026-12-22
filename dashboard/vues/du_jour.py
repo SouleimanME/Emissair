@@ -139,9 +139,7 @@ def render_aeroports_du_jour() -> None:
         )
     if n:
         st.caption(
-            f"Jusqu'au {jour_lisible(dernier)}, sept jours complets. Normale : médiane des 28 "
-            "jours précédents ; écart retenu au-delà de 3,5 écarts robustes et de 30 %. Un écart "
-            "peut venir du trafic réel ou des récepteurs OpenSky : une présence nulle signale le "
-            "plus souvent un récepteur en panne, pas un aéroport fermé. Météo : Open-Météo sur "
-            "place ; une coïncidence dans le temps, pas une preuve de cause."
+            f"Sept jours complets, jusqu'au {jour_lisible(dernier)}. L'habitude est la médiane des "
+            "28 jours d'avant. Un aéroport sans aucun avion a le plus souvent perdu son récepteur : "
+            "il n'est pas fermé pour autant."
         )

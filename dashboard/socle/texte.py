@@ -33,10 +33,10 @@ def duree_lisible(minutes: int) -> str:
     Sert aux etiquettes de tranches, qui doivent rester lisibles quelle que
     soit la cadence : "120 min" se lit moins bien que "2 h".
     """
-    if minutes < 60:
-        return f"{minutes} min"
-    heures = minutes / 60
-    return f"{heures:.0f} h" if heures.is_integer() else f"{virgule(heures)} h"
+    heures, reste = divmod(int(minutes), 60)
+    if not heures:
+        return f"{reste} min"
+    return f"{heures} h {reste:02d}" if reste else f"{heures} h"
 
 
 #: Mois abreges a la francaise, pour les dates lues dans une phrase.
@@ -67,7 +67,13 @@ def phase_label(value: str) -> str:
 
 
 def nombre(n: float) -> str:
-    return f"{n:,.0f}".replace(",", " ")
+    """« 24 700 », d'un seul tenant : l'espace est insécable."""
+    return decimal(n, 0)
+
+
+def pluriel(n: int, un: str, plusieurs: str = "") -> str:
+    """« 1 position », « 12 positions » : le nombre et son nom, accordé."""
+    return f"{nombre(n)}\u00a0{(plusieurs or un + 's') if abs(n) > 1 else un}"
 
 
 def pourcentage(x: float) -> str:
@@ -76,7 +82,12 @@ def pourcentage(x: float) -> str:
 
 
 def pourcent(valeur: float) -> str:
-    return f"{decimal(100 * valeur)} %"
+    """« 6,3 % » ; une part infime ne se lit pas « 0,0 % »."""
+    if 0 < valeur < 0.0005:
+        return "<\u00a00,1\u00a0%"
+    if not valeur:
+        return "0\u00a0%"
+    return f"{decimal(100 * valeur)}\u00a0%"
 
 
 def dollars(valeur: float) -> str:
@@ -91,3 +102,10 @@ def decimal(valeur: float, decimales: int = 1) -> str:
 def jour_lisible(jour) -> str:
     jour = pd.Timestamp(jour)
     return f"{jour.day}{'er' if jour.day == 1 else ''} {MOIS[jour.month - 1]}"
+
+
+def insecables(phrase: str) -> str:
+    """Un « ? » ou un « : » ne passe jamais seul à la ligne."""
+    for signe in "?!:;":
+        phrase = phrase.replace(f" {signe}", f"\u00a0{signe}")
+    return phrase

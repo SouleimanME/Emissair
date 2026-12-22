@@ -123,38 +123,6 @@ code{ font-family:'IBM Plex Mono',monospace; }
 .hud-status.err .dot{ background:var(--err); }
 .hud-status.err b{ color:var(--err); }
 
-/* -- Les indicateurs, en cases separees d'un filet --------------------- */
-.kpi-band{
-  display:grid; grid-template-columns:minmax(260px,1.2fr) 3fr;
-  border-top:1px solid var(--line);
-}
-.card-grid{
-  display:grid; grid-template-columns:repeat(4,1fr);
-  border-top:1px solid var(--ink); border-bottom:1px solid var(--line);
-  margin-bottom:var(--s-3);
-}
-.kpi-band .card-grid{ border:none; border-left:1px solid var(--line); margin:0; }
-.card{
-  display:flex; flex-direction:column; gap:var(--s-1); min-width:0;
-  padding:var(--s-3) var(--s-4) var(--s-4);
-}
-.card + .card{ border-left:1px solid var(--line); }
-.card-grid > .card:first-child, .kpi-band > .card:first-child{ padding-left:0; }
-.kpi-band .card-grid > .card:first-child{ padding-left:var(--s-4); }
-.card-label{ color:var(--muted); font-family:var(--instrument); font-size:.8125rem; }
-.card-row{ display:flex; align-items:baseline; gap:var(--s-3); flex-wrap:wrap; }
-.card-value{
-  color:var(--ink); font-stretch:var(--semi); font-weight:600;
-  font-size:var(--t-xl); line-height:1.1; letter-spacing:-0.02em;
-  font-variant-numeric:tabular-nums;
-}
-.card-value-sm{ font-size:var(--t-lg); }
-.card-note{ color:var(--dim); font-family:var(--instrument); font-size:.6875rem; line-height:1.5; }
-.delta{ font-family:var(--instrument); font-size:.8125rem; font-weight:700; font-variant-numeric:tabular-nums; }
-.delta.up{ color:var(--accent); }
-.delta.down{ color:var(--muted); }
-.spark{ width:100%; height:36px; display:block; margin-top:var(--s-1); }
-
 [data-testid="stMetric"]{
   border-top:1px solid var(--ink); padding:var(--s-3) 0 0; background:none;
 }
@@ -167,43 +135,8 @@ code{ font-family:'IBM Plex Mono',monospace; }
 }
 
 /* ------------------------------------------------------------------ */
-/* Lecture redigee par Claude (bleu = redige par un modele)             */
-/* ------------------------------------------------------------------ */
-.brief{
-  display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:var(--s-6);
-  margin:var(--s-6) 0 var(--s-7); padding-top:var(--s-4);
-  border-top:1px solid var(--ink);
-}
-.byline{ color:var(--ai); font-size:var(--t-sm); font-weight:600; margin:0 0 var(--s-2); }
-.brief-title{
-  font-stretch:var(--semi); font-weight:680; font-size:var(--t-titre); line-height:1.15;
-  letter-spacing:-0.02em; color:var(--ink); margin:0 0 var(--s-3); text-wrap:balance;
-}
-.brief-lede{ color:var(--muted); margin:0; max-width:52ch; }
-.methode .brief-note{ margin:0; }
-.brief-note{ color:var(--dim); font-size:var(--t-sm) !important; line-height:1.55;
-  margin:var(--s-4) 0 0; max-width:56ch; }
-.brief-points{ display:grid; grid-template-columns:1fr 1fr; column-gap:var(--s-5); margin:0; }
-.brief-point{ border-top:1px solid var(--line); padding:var(--s-3) 0 var(--s-4); }
-.brief-point:nth-child(-n+2){ border-top:none; padding-top:0; }
-.brief-point dt{ color:var(--muted); font-family:var(--instrument); font-size:.8125rem; }
-.brief-point .v{ display:block; color:var(--ink); font-stretch:var(--semi); font-weight:600;
-  font-size:var(--t-lg); font-variant-numeric:tabular-nums; margin:var(--s-0) 0 var(--s-1); }
-.brief-point dd{ margin:0; color:var(--muted); font-size:var(--t-sm); line-height:1.45; }
-
-/* ------------------------------------------------------------------ */
 /* Journal du ciel : une colonne de lecture, sources repliees dessous   */
 /* ------------------------------------------------------------------ */
-/* Lecture d'un graphique par Claude : bleu = redige par un modele. */
-.lecture{ border-left:2px solid var(--ai); padding:var(--s-1) 0 var(--s-1) var(--s-3);
-  margin:0 0 var(--s-4); max-width:72ch; }
-.lecture .byline{ font-size:var(--t-xs); margin:0 0 var(--s-1); }
-.lecture ul{ margin:0; padding-left:1.1em; }
-.lecture li{ margin:0 0 var(--s-1); line-height:1.5; }
-.lecture-note{ color:var(--dim); font-size:var(--t-xs); margin:var(--s-1) 0 0; }
-.sante-ia{ border-left:2px solid var(--ai); padding:var(--s-1) 0 var(--s-1) var(--s-3); margin:var(--s-3) 0 var(--s-1); }
-.sante-ia p{ margin:0 0 var(--s-1); line-height:1.5; max-width:72ch; }
-
 .journal-date{ color:var(--ai); font-size:var(--t-sm); font-weight:600; margin:0 0 var(--s-2); }
 .journal-titre{ font-stretch:var(--semi); font-weight:650; font-size:var(--t-xl);
   line-height:1.15; letter-spacing:-0.02em; color:var(--ink); margin:0 0 var(--s-3); }
@@ -212,7 +145,8 @@ code{ font-family:'IBM Plex Mono',monospace; }
 .journal-inter{ font-stretch:var(--cond); font-weight:600; font-size:var(--t-sm);
   color:var(--muted); margin:0 0 var(--s-1); padding:0; }
 .journal-par p{ margin:0 0 var(--s-2); line-height:1.55; }
-.journal-sources summary{ cursor:pointer; color:var(--ai); font-size:var(--t-xs);
+.byline{ color:var(--ai); font-size:var(--t-sm); font-weight:600; margin:0 0 var(--s-2); }
+.journal-sources summary{ cursor:pointer; color:var(--ai); font-size:var(--t-sm); padding:6px 0;
   list-style-position:inside; }
 .journal-sources summary:focus-visible{ outline:2px solid var(--ai); outline-offset:2px; }
 .journal-sources .src{ margin:var(--s-2) 0 var(--s-3); }
@@ -282,22 +216,16 @@ hr{ border:none; height:1px; background:var(--line); margin:var(--s-6) 0; }
 .itineraire .trajet i{ position:absolute; top:50%; width:9px; height:9px; background:var(--accent);
   transform:translate(-50%,-50%) rotate(45deg); }
 
-/* Comparaison aux habitudes : une phrase, puis une jauge. La plage
-   habituelle en gris, la normale en trait d'encre, la mesure en losange
-   magenta, comme l'avion sur la barre d'itineraire. */
+/* Comparaison aux habitudes : la plage en gris, l'habitude d'un trait, la mesure en losange. */
 .habitude-phrase{ font-size:var(--t-md); max-width:70ch; margin:0 0 var(--s-3); }
-.jauge{ position:relative; height:18px; max-width:560px; margin:0 0 var(--s-2);
+.jauge{ position:relative; height:18px; max-width:560px; margin:0 0 44px;
   border-bottom:1px solid var(--line-strong); }
 .jauge .plage{ position:absolute; top:5px; height:8px; background:var(--line); }
 .jauge .normale{ position:absolute; top:1px; width:2px; height:16px; background:var(--ink);
   transform:translateX(-1px); }
 .jauge .mesure{ position:absolute; top:4px; width:10px; height:10px; background:var(--accent);
   transform:translateX(-50%) rotate(45deg); }
-.habitude-liste{ list-style:none; padding:0; margin:var(--s-2) 0; }
-.habitude-liste li{ padding:var(--s-1) 0; border-bottom:1px solid var(--line); }
-.habitude-liste .lieu{ color:var(--muted); }
-.habitude-liste .plus{ color:var(--accent); }
-.habitude-liste .moins{ color:var(--ai); }
+.jauge small{ position:absolute; top:24px; transform:translateX(-50%); color:var(--muted); font-size:.875rem; font-variant-numeric:tabular-nums; }
 .deroute{ margin:var(--s-2) 0 0; }
 
 /* Vols : un code plein est vu au sol, un code estompe est deduit. */
@@ -311,15 +239,6 @@ hr{ border:none; height:1px; background:var(--line); margin:var(--s-6) 0; }
 .rotations .deduit, .liaisons .deduit{ color:var(--muted); font-weight:500; }
 .rotations .inconnu{ color:var(--muted); }
 .rotations .en-cours{ color:var(--accent); font-weight:600; }
-table.liaisons{ width:100%; border-collapse:collapse; font-size:var(--t-sm); border:0; }
-table.liaisons td{ padding:var(--s-1) var(--s-2) var(--s-1) 0; border:0;
-  border-bottom:1px solid var(--line); vertical-align:middle; background:none; }
-.liaisons .etape{ white-space:nowrap; font-stretch:112%; color:var(--ink); font-weight:600; }
-.liaisons .villes{ color:var(--muted); }
-.liaisons .nombre{ text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
-.liaisons .barre{ width:28%; }
-.liaisons .barre span{ display:block; height:6px; background:var(--accent); border-radius:1px; }
-
 .copilote-quota{ color:var(--muted); font-size:var(--t-sm); margin:0 0 var(--s-5); }
 
 [data-testid="stDataFrame"]{ border:1px solid var(--line); border-radius:var(--r); overflow:hidden; }
@@ -446,16 +365,15 @@ p.turn-meta{ color:var(--dim); font-family:var(--instrument); font-size:.75rem !
 /* Architecture */
 .arch-wrap{ background:var(--raised); border-radius:var(--r-fiche); box-shadow:var(--ombre-2); padding:var(--s-5);
   margin:0 0 var(--s-7); overflow-x:auto; }
-.arch{ width:100%; min-width:760px; height:auto; display:block; }
+.arch{ width:100%; min-width:1000px; height:auto; display:block; }
 .panel{ border-top:1px solid var(--ink); padding-top:var(--s-3); margin-bottom:var(--s-5); }
 .panel-title{ font-stretch:var(--semi); font-weight:650; font-size:var(--t-md); color:var(--ink);
   margin:0 0 var(--s-3); }
 .panel p, .panel li{ color:var(--muted); font-size:var(--t-sm); }
+.panel h2{ font-size:var(--t-inter) !important; }
 .panel ul{ margin:0; padding-left:var(--s-4); }
 .panel li{ margin-bottom:var(--s-2); }
 .panel li b{ color:var(--ink); font-weight:600; }
-.section-title{ font-stretch:var(--semi); font-weight:680; font-size:var(--t-titre); line-height:1.15;
-  letter-spacing:-0.02em; color:var(--ink); border-top:1px solid var(--ink); padding-top:var(--s-3); margin:var(--s-6) 0 var(--s-4); }
 
 /* ------------------------------------------------------------------ */
 /* Details a deplier                                                   */
@@ -463,7 +381,6 @@ p.turn-meta{ color:var(--dim); font-family:var(--instrument); font-size:.75rem !
 .methode summary{ cursor:pointer; padding:var(--s-3) 0; color:var(--ai); font-size:var(--t-sm); font-weight:600; }
 .methode summary:hover{ color:var(--accent); }
 .methode summary:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
-.methode[open] .brief-note{ animation:panneau-arrive .34s var(--pose); }
 
 /* ------------------------------------------------------------------ */
 /* Petits ecrans                                                       */
@@ -474,17 +391,6 @@ p.turn-meta{ color:var(--dim); font-family:var(--instrument); font-size:.75rem !
      Streamlit garde entre des colonnes devenues lignes. */
   .st-key-filtres [data-testid="stHorizontalBlock"]{ gap:var(--s-3); }
   .st-key-filtres [data-testid="stColumn"]{ min-width:100%; }
-  .kpi-band{ grid-template-columns:1fr; }
-  .kpi-band .card-grid{ border-left:none; border-top:1px solid var(--line); }
-  .card-grid{ grid-template-columns:repeat(2,1fr); }
-  .card-grid > .card:nth-child(3){ border-left:none; padding-left:0; }
-  .card-grid > .card:nth-child(n+3){ border-top:1px solid var(--line); }
-  .kpi-band .card-grid > .card:first-child{ padding-left:0; }
-  .card-value{ font-size:1.75rem; }
-  .card-value-sm{ font-size:var(--t-md); }
-  .brief{ grid-template-columns:1fr; gap:var(--s-4); }
-  .brief-points{ grid-template-columns:1fr; }
-  .brief-point:nth-child(2){ border-top:1px solid var(--line); padding-top:var(--s-3); }
   [data-testid="stDataFrame"]{ overflow-x:auto; }
   .step{ grid-template-columns:2ch minmax(0,1fr) auto; }
   .step-detail{ display:none; }
@@ -504,3 +410,11 @@ p.turn-meta{ color:var(--dim); font-family:var(--instrument); font-size:.75rem !
 .st-key-filtres [data-testid="stButtonGroup"] [role="radiogroup"],
 .st-key-filtres [data-testid="stButtonGroup"] [role="group"]{
   flex-wrap:wrap; overflow:visible; -webkit-mask-image:none; mask-image:none; }
+
+/* Sur un telephone, les choix d'un reglage passent a la ligne : aucun ne sort de l'ecran. */
+@media (max-width:640px){
+  /* Une cible assez haute pour un doigt. */
+  .page-note a, .panel p a, .pied a{ display:inline-block; padding:5px 0; }
+  .tableau a{ display:inline-block; padding:5px 0; margin:-5px 0; }
+  [data-testid="stMain"] [data-testid="stButtonGroup"] :is([role="radiogroup"], [role="group"]){ flex-wrap:wrap; overflow:visible; -webkit-mask-image:none; mask-image:none; }
+}

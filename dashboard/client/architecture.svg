@@ -1,4 +1,4 @@
-<svg class="arch" viewBox="0 0 1100 440" xmlns="http://www.w3.org/2000/svg" role="img"
+<svg class="arch" viewBox="0 0 1100 336" xmlns="http://www.w3.org/2000/svg" role="img"
      aria-label="Architecture d'Émissair, des sources de données aux usages">
   <defs>
     <marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
@@ -31,7 +31,7 @@
   <rect class="b" x="20" y="110" width="190" height="52" rx="2"/>
   <text class="t" x="34" y="132">OurAirports</text><text class="s" x="34" y="150">48 000 aérodromes</text>
   <rect class="b" x="20" y="172" width="190" height="52" rx="2"/>
-  <text class="t" x="34" y="194">Open-Météo</text><text class="s" x="34" y="212">qualité de l'air</text>
+  <text class="t" x="34" y="194">Open-Meteo</text><text class="s" x="34" y="212">qualité de l'air</text>
   <rect class="b" x="20" y="234" width="190" height="52" rx="2"/>
   <text class="t" x="34" y="256">OpenFlights</text><text class="s" x="34" y="274">compagnies aériennes</text>
 
@@ -50,14 +50,14 @@
   <text class="s" x="514" y="118">intermediate : dédoublonnage,</text>
   <text class="s" x="514" y="134">jointure spatiale</text>
   <text class="s" x="514" y="152">marts : modèle en étoile</text>
-  <text class="s" x="514" y="182">table de faits incrémentale</text>
-  <text class="s" x="514" y="200">tests de qualité à chaque build</text>
+  <text class="s" x="514" y="182">faits chargés par incréments</text>
+  <text class="s" x="514" y="200">tests à chaque construction</text>
   <text class="s" x="514" y="218">classifieur scikit-learn</text>
   <text class="s" x="514" y="236">Dagster en local</text>
 
   <rect class="b" x="760" y="48" width="320" height="64" rx="2"/>
   <text class="t" x="774" y="74">Tableau de bord Streamlit</text>
-  <text class="s" x="774" y="94">carte deck.gl, trafic, flotte, analyse</text>
+  <text class="s" x="774" y="94">globe WebGL, carte, prévision, carbone</text>
 
   <rect class="ia" x="760" y="130" width="320" height="96" rx="2"/>
   <text class="t-ia" x="774" y="156">Copilote Claude</text>
@@ -66,8 +66,8 @@
   <text class="s" x="774" y="212">quotas, jeu d'évaluation</text>
 
   <rect class="ia" x="760" y="244" width="150" height="62" rx="2"/>
-  <text class="t-ia" x="774" y="270">Lecture du relevé</text>
-  <text class="s" x="774" y="290">sortie JSON structurée</text>
+  <text class="t-ia" x="774" y="270">Journal du ciel</text>
+  <text class="s" x="774" y="290">chiffres vérifiés</text>
   <rect class="ia" x="930" y="244" width="150" height="62" rx="2"/>
   <text class="t-ia" x="944" y="270">Serveur MCP</text>
   <text class="s" x="944" y="290">Claude Desktop et Code</text>
@@ -82,11 +82,4 @@
   <path class="l-ia" d="M720 178 L758 178"/>
   <path class="l-ia" d="M720 248 C740 248 740 274 758 274"/>
   <path class="l-ia" d="M720 278 H734 Q742 278 742 286 V318 Q742 326 750 326 H997 Q1005 326 1005 318 V308"/>
-
-  <line class="rule" x1="20" y1="350" x2="1080" y2="350"/>
-  <text class="k" x="20" y="376">Garanties communes</text>
-  <text class="s" x="20" y="400">Lecture seule de bout en bout. Aucun accès aux fichiers depuis l'agent. Requêtes
-  analysées par le parseur de DuckDB. Délais et plafonds de lignes.</text>
-  <text class="s" x="20" y="420">Cache de prompt, repli serveur en cas d'indisponibilité, coût affiché pour
-  chaque question, surveillance externe de la collecte.</text>
 </svg>

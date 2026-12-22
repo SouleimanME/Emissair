@@ -3,154 +3,47 @@
 from __future__ import annotations
 
 import json
+import re
+from itertools import groupby
 
 import duckdb
 import pandas as pd
-import plotly.express as px
 import streamlit as st
 
 import garde_fous
 from socle.entrepot import load
-from socle.graphes import barres, graphique, style_fig
 from socle.reglages import SCHEDULE_MINUTES
-from socle.texte import decimal, dollars, duree_lisible, virgule
-from socle.theme import jetons
+from socle.texte import (
+    decimal,
+    dollars,
+    duree_lisible,
+    jour_lisible,
+    moment_lisible,
+    nombre,
+    pluriel,
+    pourcent,
+)
 from vues import dessins
+from vues.dessins import Barre, Html
 
+#: Le code interne de l'entrepôt, et ce qu'il veut dire.
+DETRESSES = {
+    "urgence generale": "Urgence (7700)",
+    "panne radio": "Panne radio (7600)",
+    "detournement": "Détournement (7500)",
+}
+DETRESSES_MAX = 6
 
-def _styles_detresse() -> dict:
-    """Libellé et couleur de chaque code d'urgence."""
-    return {
-        "urgence generale": ("Urgence", jetons()["err"]),
-        "panne radio": ("Panne radio", jetons()["warn"]),
-        "detournement": ("Détournement", jetons()["blue"]),
-    }
-
-
-def render_signal_section() -> None:
-    """Détresses déclarées et qualité du signal reçu.
-
-    Deux choses que la donnée porte depuis le début sans que rien ne les
-    montre : le code transpondeur, et l'age de la position transmise. La
-    seconde est une mesure de la qualité de notre propre donnée - c'est
-    rarement affiche, et c'est pourtant ce qui dit si la carte est fiable.
-    """
-    gauche, droite = st.columns([1, 1])
-
-    with gauche:
-        st.subheader("Détresses déclarées")
-        detresses = load(
-            """
-            select
-                p.emergency_kind, p.snapshot_at, p.callsign, p.origin_country,
-                p.aircraft_icao24, a.airline_name, a.aircraft_type
-            from marts.fct_aircraft_positions p
-            left join marts.dim_aircraft a using (aircraft_icao24)
-            where p.emergency_kind is not null
-            order by p.snapshot_at desc
-            """
-        )
-        if detresses.empty:
-            st.info("Aucun code de détresse observé sur la fenêtre de collecte.")
-        else:
-            compte = detresses.groupby("emergency_kind")["aircraft_icao24"].nunique()
-            colonnes = st.columns(len(_styles_detresse()))
-            for colonne, (code, (libelle, _)) in zip(
-                colonnes, _styles_detresse().items(), strict=True
-            ):
-                colonne.metric(libelle, int(compte.get(code, 0)))
-
-            table = detresses.assign(
-                Code=detresses["emergency_kind"].map(lambda k: _styles_detresse()[k][0]),
-                Indicatif=detresses["callsign"].fillna("(sans indicatif)"),
-                Compagnie=detresses["airline_name"].fillna("-"),
-            )[["Code", "Indicatif", "Compagnie", "snapshot_at"]]
-            st.dataframe(
-                table.rename(columns={"snapshot_at": "Relevé"}),
-                width="stretch",
-                hide_index=True,
-                height=210,
-            )
-        st.caption(
-            "Les codes 7500, 7600 et 7700 sont les trois codes de détresse "
-            "normalisés par l'OACI. **À lire comme un signal, pas comme un "
-            "fait** : un 7500 résulte presque toujours d'une erreur de "
-            "sélection sur le transpondeur, pas d'un détournement."
-        )
-
-    with droite:
-        st.subheader("Qualité du signal reçu")
-        fraicheur = load(
-            """
-            select
-                median(position_age_seconds)              as mediane,
-                quantile(position_age_seconds, 0.90)      as p90,
-                quantile(position_age_seconds, 0.99)      as p99,
-                max(position_age_seconds)                 as maximum,
-                avg(case when is_position_stale then 1.0 else 0.0 end) as part_perimee
-            from marts.fct_aircraft_positions
-            """
-        ).iloc[0]
-
-        haut, bas = st.columns(2)
-        haut.metric("Âge médian", f"{fraicheur['mediane']:.0f} s")
-        bas.metric("9e décile", f"{fraicheur['p90']:.0f} s")
-        haut, bas = st.columns(2)
-        haut.metric("99e centile", f"{fraicheur['p99']:.0f} s")
-        bas.metric("Écartées", f"{virgule(100 * fraicheur['part_perimee'], 2)} %")
-
-        distribution = load(
-            """
-            select
-                case
-                    when position_age_seconds <= 5   then '5 s'
-                    when position_age_seconds <= 30  then '30 s'
-                    when position_age_seconds <= 60  then '1 min'
-                    when position_age_seconds <= 300 then '5 min'
-                    else '> 5 min'
-                end as tranche,
-                count(*) as positions
-            from marts.fct_aircraft_positions
-            group by 1
-            """
-        )
-        ordre = ["5 s", "30 s", "1 min", "5 min", "> 5 min"]
-        distribution["tranche"] = pd.Categorical(distribution["tranche"], ordre, ordered=True)
-        figure = px.bar(
-            distribution.sort_values("tranche"),
-            x="tranche",
-            y="positions",
-            labels={"tranche": "Position transmise il y à moins de", "positions": ""},
-        )
-        # La dernière tranche est celle qu'on ecarte de la carte : elle se
-        # distingue, sinon le graphe ne dit pas ce qui a ete decide.
-        figure.update_traces(
-            marker={
-                "color": [
-                    jetons()["err"] if t == "> 5 min" else jetons()["accent"]
-                    for t in distribution.sort_values("tranche")["tranche"]
-                ]
-            }
-        )
-        style_fig(figure, height=240)
-        graphique(figure, "qualite_signal", "Qualité du signal reçu")
-        st.caption(
-            f"Écart entre l'instant du relevé et la dernière position émise par "
-            f"l'appareil. La médiane est d'une seconde, mais la queue de "
-            f"distribution monte à {fraicheur['maximum'] / 3600:.0f} h : OpenSky "
-            "conserve le dernier point connu d'un appareil sorti de couverture. "
-            "Ces positions sont **écartées de la carte** plutôt que dessinées "
-            "comme du trafic courant."
-        )
-
-
-#: Fenetre de la page de sante : deux semaines montrent une tendance sans
-#: noyer les incidents d'hier.
+#: Fenêtre de la page : deux semaines, pour voir une tendance et les pannes récentes.
 SANTE_JOURS = 14
+INCIDENTS_MAX = 6
 
-INCIDENTS_MAX = 8
+TESTS = ("tests_avert", "tests_echec", "tests_erreur")
 
 
+# ---------------------------------------------------------------------------
+# Les passages
+# ---------------------------------------------------------------------------
 def _categorie_passage(ligne) -> str:
     if ligne["issue"] != "réussi":
         # Un contrôle qui arrête des données douteuses a fait son travail.
@@ -176,9 +69,6 @@ def charger_passages() -> pd.DataFrame:
     return passages.assign(
         categorie=passages.fillna({c: 0 for c in TESTS}).apply(_categorie_passage, axis=1)
     )
-
-
-TESTS = ("tests_avert", "tests_echec", "tests_erreur")
 
 
 def passages_par_jour() -> pd.DataFrame:
@@ -219,123 +109,129 @@ def render_passages() -> None:
 
 
 def render_pipeline_health() -> None:
-    """Le pipeline juge sur pieces : chaque passage, ses tests, ses credits, son cout.
-
-    Lit `pipeline.passages`, ecrite par la collecte elle-meme a chaque
-    execution (voir src/emissair/passages.py), et `journal.editions` pour le
-    cout du modele. Les echecs y figurent au meme titre que les reussites :
-    une page de sante qui ne montrerait que le vert ne prouverait rien.
-    """
-    st.subheader("Santé du pipeline")
+    """Les chiffres des passages, les pannes et le coût de l'IA."""
     passages = charger_passages()
     if passages.empty:
-        st.caption(
-            "Chaque exécution de la collecte consigne désormais ce qu'elle a fait : issue, "
-            "durée, tests dbt, crédits OpenSky restants. Les premiers passages apparaîtront "
-            "ici après la prochaine publication de l'entrepôt."
-        )
-    else:
-        _render_passages(passages)
+        return
+    st.html(
+        f"<section><h2>La santé du pipeline</h2>{_mesures(passages)}{_incidents(passages)}</section>"
+    )
     _render_cout_ia()
 
 
-def _render_passages(passages: pd.DataFrame) -> None:
+def _mesures(passages: pd.DataFrame) -> str:
     semaine = passages[passages["debut"] > passages["debut"].max() - pd.Timedelta(days=7)]
     reussis = int((semaine["issue"] == "réussi").sum())
-    dernier = passages.iloc[-1]
-    avec_tests = passages.dropna(subset=["tests_ok"])
-    restants = passages["credits_restants"].dropna()
-
-    a, b, c, d = st.columns(4)
-    a.metric(
-        "Passages réussis, 7 j",
-        f"{reussis} / {len(semaine)}",
-        help="Une tentative rejouée par le workflow compte comme un passage.",
-    )
-    a.caption(f"Dernier : {dernier['issue']}, {dernier['debut']:%d/%m à %H:%M} UTC")
-    if avec_tests.empty:
-        b.metric("Tests dbt, dernier build", "n. d.")
-    else:
-        t = avec_tests.iloc[-1]
+    dernier = passages.iloc[-1]["debut"].tz_convert("UTC")
+    mesures = [
+        (
+            "Passages réussis en 7 jours",
+            f"{reussis} sur {len(semaine)}",
+            f"Le dernier : {moment_lisible(dernier)}",
+        )
+    ]
+    testes = passages.dropna(subset=["tests_ok"])
+    if not testes.empty:
+        t = testes.iloc[-1]
         total = int(t["tests_ok"] + t["tests_avert"] + t["tests_echec"] + t["tests_erreur"])
-        b.metric("Tests dbt passés, dernier build", f"{int(t['tests_ok'])} / {total}")
-        b.caption(
-            f"{int(t['modeles_ok'])} modèles construits en {decimal(t['dbt_duree_s'] / 60)} min"
-            if pd.notna(t["dbt_duree_s"])
-            else f"{int(t['modeles_ok'])} modèles construits"
+        mesures.append(
+            (
+                "Contrôles réussis au dernier passage",
+                f"{int(t['tests_ok'])} sur {total}",
+                f"{pluriel(int(t['tests_avert']), 'avertissement')}, sans arrêt de la publication"
+                if t["tests_avert"]
+                else "",
+            )
         )
-    c.metric(
-        "Crédits OpenSky restants",
-        decimal(int(restants.iloc[-1]), 0) if len(restants) else "n. d.",
-        help="Solde annoncé par OpenSky dans sa réponse (en-tête X-Rate-Limit-Remaining).",
-    )
-    c.caption(f"{int(passages['credits_depenses'].fillna(0).sum())} dépensés en {SANTE_JOURS} j")
     duree = passages.loc[passages["issue"] == "réussi", "duree_s"].median()
-    d.metric(
-        "Durée médiane d'un passage",
-        f"{decimal(duree / 60)} min" if pd.notna(duree) else "n. d.",
-    )
-    d.caption("collecte, transformation et tests")
-
-    if len(restants) >= 2:
-        solde = passages.dropna(subset=["credits_restants"])
-        courbe = px.line(
-            solde,
-            x="debut",
-            y="credits_restants",
-            labels={"debut": "Passage (UTC)", "credits_restants": "Crédits restants"},
+    if pd.notna(duree):
+        mesures.append(
+            (
+                "Durée médiane d'un passage",
+                f"{decimal(duree / 60)} min",
+                "Collecte, transformation et contrôles",
+            )
         )
-        courbe.update_traces(line={"color": jetons()["accent"], "width": 2})
-        style_fig(courbe, height=220)
-        courbe.update_layout(margin={"l": 8, "r": 8, "t": 18, "b": 6})
-        graphique(courbe, "credits_opensky", "Solde de crédits OpenSky au fil des passages")
+    credits_ = passages["credits_restants"].dropna()
+    if len(credits_):
+        mesures.append(
+            (
+                "Crédits OpenSky restants",
+                nombre(credits_.iloc[-1]),
+                f"Au plus bas en {SANTE_JOURS} jours : {nombre(credits_.min())}",
+            )
+        )
+    return dessins.cartes(*mesures)
 
-    incidents = passages[passages["categorie"] != "réussi"].tail(INCIDENTS_MAX).iloc[::-1]
-    if incidents.empty:
-        st.caption(f"Aucun échec ni avertissement en {SANTE_JOURS} jours.")
-        return
-    tableau = pd.DataFrame(
-        {
-            "Passage (UTC)": incidents["debut"].dt.strftime("%d/%m %H:%M"),
-            "Issue": [
-                ligne["issue"] if ligne["issue"] != "réussi" else ligne["categorie"]
-                for _, ligne in incidents.iterrows()
-            ],
-            # Une valeur absente vaut NaN, qui est VRAI pour `or` : on teste
-            # donc explicitement la presence.
-            "Cause": [
-                next(
-                    (
-                        str(ligne[c])
-                        # Les erreurs d'abord : `tests_fautifs` mêle les
-                        # avertissements habituels, qui ne sont pas la cause.
-                        for c in ("erreurs", "exception", "tests_fautifs")
-                        if c in ligne and pd.notna(ligne[c]) and ligne[c]
-                    ),
-                    "voir l'exécution",
-                )
-                for _, ligne in incidents.iterrows()
-            ],
-            "Exécution": incidents["execution"],
-        }
+
+#: Ce qu'un contrôle dbt en échec veut dire, d'après le début de son nom.
+CONTROLES = {
+    "relationships": "Clé sans correspondance",
+    "unique": "Doublons",
+    "not_null": "Valeurs manquantes",
+    "accepted": "Valeurs hors bornes",
+}
+
+
+def cause_lisible(ligne) -> str:
+    """Pourquoi un passage n'a rien publié, en quelques mots ; le journal a le détail."""
+    brute = next(
+        (str(ligne[c]) for c in ("erreurs", "exception") if pd.notna(ligne.get(c)) and ligne[c]),
+        "",
     )
-    st.dataframe(
-        tableau,
-        hide_index=True,
-        width="stretch",
-        column_config={
-            "Exécution": st.column_config.LinkColumn("Exécution", display_text="journal GitHub")
-        },
-    )
-    st.caption(
-        "Les tests en avertissement signalent sans bloquer ; un test en échec arrête la "
-        "publication, et le workflow ne rejoue pas un verdict de qualité."
+    if "failed to offload" in brute:
+        return "Disque plein pendant la transformation"
+    controle = re.search(r"(\S+) : Got (\d+) results?", brute)
+    if controle:
+        nom, lignes = controle.groups()
+        quoi = next((dit for debut, dit in CONTROLES.items() if nom.startswith(debut)), None)
+        return f"{quoi or 'Contrôle en échec'} ({pluriel(int(lignes), 'ligne')})"
+    if brute:
+        return brute.splitlines()[0][:120]
+    return "Contrôle en échec" if ligne["categorie"] == "arrêté" else "Cause non consignée"
+
+
+def _periode(debut, fin) -> str:
+    debut, fin = debut.tz_convert("UTC"), fin.tz_convert("UTC")
+    if debut == fin:
+        return moment_lisible(debut)
+    if debut.date() == fin.date():
+        return f"{jour_lisible(debut)}, de {debut:%H} h {debut:%M} à {fin:%H} h {fin:%M} UTC"
+    return f"Du {jour_lisible(debut)} au {jour_lisible(fin)}"
+
+
+def _incidents(passages: pd.DataFrame) -> str:
+    """Les pannes et les arrêts, les passages consécutifs de même cause réunis."""
+    rates = [ligne for _, ligne in passages[passages["issue"] != "réussi"].iterrows()]
+    if not rates:
+        return f'<p class="doux">Aucune panne en {SANTE_JOURS} jours.</p>'
+    lignes = []
+    for cause, suite in groupby(rates, key=cause_lisible):
+        groupe = list(suite)
+        lien = str(groupe[-1]["execution"] or "")
+        lignes.append(
+            (
+                _periode(groupe[0]["debut"], groupe[-1]["debut"]),
+                cause,
+                nombre(len(groupe)),
+                Html(f'<a href="{dessins.texte(lien)}">Voir le journal</a>')
+                if lien.startswith("https://github.com/")
+                else "",
+            )
+        )
+    return (
+        "<h3>Les dernières pannes</h3>"
+        + dessins.tableau(
+            ("Quand", "Cause", "Passages", "Exécution"), lignes[-INCIDENTS_MAX:][::-1]
+        )
+        + '<p class="doux">Un passage raté ne publie rien : le site garde les données du '
+        "précédent.</p>"
     )
 
 
 def _render_cout_ia() -> None:
-    """Ce que coûte le modèle : le journal (archivé) et la démo (en mémoire)."""
-    lignes = []
+    """Ce que coûte le modèle : le journal (archivé) et le copilote (en mémoire)."""
+    phrases = []
     try:
         editions = load("select edition from journal.editions order by jour desc limit ?", (30,))
     except duckdb.CatalogException:
@@ -344,50 +240,33 @@ def _render_cout_ia() -> None:
         docs = [json.loads(e) for e in editions["edition"]]
         cout = sum(float(e.get("cout_usd") or 0) for e in docs)
         verifies = sum(int(e.get("verification", {}).get("chiffres_verifies") or 0) for e in docs)
-        # Les intertitres des paragraphes retires : on en compte le nombre.
+        # Les intertitres des paragraphes retirés : on en compte le nombre.
         retires = sum(len(e.get("verification", {}).get("paragraphes_retires") or []) for e in docs)
-        lignes.append(
-            f"<b>Journal du ciel</b> : {len(docs)} édition{'s' if len(docs) > 1 else ''}, "
-            f"{dollars(cout)} au total. "
-            f"{verifies} chiffres vérifiés contre les tables, {retires} paragraphe"
-            f"{'s' if retires > 1 else ''} retiré{'s' if retires > 1 else ''} faute de preuve."
+        phrases.append(
+            f"Le journal du ciel a coûté {dollars(cout)} pour {pluriel(len(docs), 'édition')}. "
+            f"{pluriel(verifies, 'chiffre vérifié', 'chiffres vérifiés')} contre les tables, "
+            f"{pluriel(retires, 'paragraphe retiré', 'paragraphes retirés') if retires else 'aucun paragraphe retiré'} "
+            "faute de preuve."
         )
-    depenses = garde_fous.daily_spend().snapshot()
-    noms = {
-        "questions": ("question au copilote", "questions au copilote"),
-        "lectures": ("lecture de graphique", "lectures de graphique"),
-        "briefings": ("briefing", "briefings"),
-    }
-    if depenses:
-        detail = ", ".join(
-            f"{int(v['appels'])} {noms.get(k, (k, k))[int(v['appels']) > 1]} "
-            f"({dollars(v['cout_usd'])})"
-            for k, v in depenses.items()
-        )
-        lignes.append(f"<b>Aujourd'hui sur la démo</b> : {detail}.")
-    else:
-        lignes.append("<b>Aujourd'hui sur la démo</b> : aucun appel au modèle pour l'instant.")
-    st.markdown(
-        '<div class="sante-ia">' + "".join(f"<p>{ligne}</p>" for ligne in lignes) + "</div>",
-        unsafe_allow_html=True,
+    questions = garde_fous.daily_spend().snapshot().get("questions")
+    phrases.append(
+        f"Le copilote a répondu à {pluriel(int(questions['appels']), 'question')} aujourd'hui, "
+        f"pour {dollars(questions['cout_usd'])}."
+        if questions
+        else "Aucune question au copilote aujourd'hui."
     )
-    st.caption(
-        "Le coût de la démo est compté en mémoire depuis le dernier redémarrage de "
-        "l'application ; il est borné par le plafond journalier du copilote."
+    st.html(
+        "<section><h3>Ce que coûte l'IA</h3>"
+        + "".join(f"<p>{dessins.texte(p)}</p>" for p in phrases)
+        + "</section>"
     )
 
 
+# ---------------------------------------------------------------------------
+# La ponctualité
+# ---------------------------------------------------------------------------
 def render_collection_punctuality() -> None:
-    """Ponctualité réelle de la collecte, mesurée et non supposée.
-
-    Le cron est déclaré une fois par heure. GitHub exécute les tâches
-    planifiées "au mieux", et l'écart entre deux relevés est une donnée que
-    le pipeline produit sur lui-même. L'afficher plutôt que la cadence
-    nominale, c'est la difference entre un tableau de bord qui decrit ce qui
-    devrait arriver et un qui decrit ce qui arrive.
-    """
-    st.subheader("Ponctualité de la collecte")
-
+    """L'écart réel entre deux relevés, à côté de la cadence visée."""
     ecarts = load(
         """
         with releves as (
@@ -397,84 +276,118 @@ def render_collection_punctuality() -> None:
         from releves
         qualify minutes is not null
         """
-    )
+    )["minutes"]
     if len(ecarts) < 5:
-        st.caption("Trop peu de relevés pour mesurer la régularité.")
         return
 
-    gauche, milieu, droite = st.columns(3)
-    gauche.metric("Écart médian", f"{ecarts['minutes'].median():.0f} min")
-    milieu.metric("9e décile", f"{ecarts['minutes'].quantile(0.90):.0f} min")
-    droite.metric(
-        f"À l'heure (moins de {SCHEDULE_MINUTES + 5} min)",
-        f"{100 * (ecarts['minutes'] < SCHEDULE_MINUTES + 5).mean():.0f} %",
-    )
-
-    # Des TRANCHES et non un histogramme. Les écarts vont de la minute à
-    # plusieurs dizaines d'heures : une échelle linéaire écrase tout le corps
-    # de la distribution contre l'axe, et un axe logarithmique ne sauve rien
-    # puisque Plotly bine en linéaire AVANT de tracer - les barres tombent
-    # alors à côté de leur place, jusqu'à disparaître.
     ponctuel = min(SCHEDULE_MINUTES + 5, 2 * SCHEDULE_MINUTES - 1)
-    paliers = [2 * SCHEDULE_MINUTES, 4 * SCHEDULE_MINUTES, 8 * SCHEDULE_MINUTES]
-    bornes = [0, ponctuel, *paliers, float("inf")]
-    etiquettes = [
-        f"moins de {ponctuel} min",
-        f"{ponctuel} min - {duree_lisible(paliers[0])}",
-        f"{duree_lisible(paliers[0])} - {duree_lisible(paliers[1])}",
-        f"{duree_lisible(paliers[1])} - {duree_lisible(paliers[2])}",
-        f"plus de {duree_lisible(paliers[2])}",
+    bornes = [0, ponctuel, *(k * SCHEDULE_MINUTES for k in (2, 4, 8)), float("inf")]
+    en_mots = [duree_lisible(b) for b in bornes[1:-1]]
+    noms = [
+        f"Moins de {en_mots[0]}",
+        *(f"De {a} à {b}" for a, b in zip(en_mots, en_mots[1:], strict=False)),
+        f"Plus de {en_mots[-1]}",
     ]
-    tranches = (
-        pd.cut(ecarts["minutes"], bins=bornes, labels=etiquettes, right=False)
-        .value_counts()
-        .reindex(etiquettes)
-        .reset_index()
+    parts = (
+        pd.cut(ecarts, bins=bornes, labels=noms, right=False)
+        .value_counts(normalize=True)
+        .reindex(noms)
     )
-    tranches.columns = ["tranche", "intervalles"]
+    st.html(
+        f"<section><h2>{100 * parts.iloc[0]:.0f}\u00a0% des relevés arrivent à l'heure</h2>"
+        f'<p class="doux">Un relevé est prévu toutes les {SCHEDULE_MINUTES} minutes ; l\'écart '
+        f"médian est de {ecarts.median():.0f} minutes. Une tâche horaire extérieure à GitHub lance "
+        "la collecte : l'ordonnanceur de GitHub, seul, la décalait souvent de une à trois heures.</p>"
+        + dessins.classement(
+            [
+                Barre(nom, part, pourcent(part), ton="bon" if k == 0 else "alerte")
+                for k, (nom, part) in enumerate(parts.items())
+            ],
+            "Écart entre deux relevés",
+        )
+        + "</section>"
+    )
 
-    figure = px.bar(
-        tranches,
-        x="tranche",
-        y="intervalles",
-        labels={"tranche": "Écart entre deux relevés", "intervalles": "Intervalles"},
-        text="intervalles",
-    )
-    # La première tranche est la seule conforme à la cadence annoncee : elle
-    # se distingue, sinon le graphe ne dit pas ou est la cible.
-    figure.update_traces(
-        marker={
-            "color": [jetons()["ok"]] + [jetons()["accent"]] * (len(etiquettes) - 1),
-            "opacity": 0.9,
-        },
-        textposition="outside",
-        textfont={"color": jetons()["muted"], "size": 10},
-        cliponaxis=False,
-    )
-    style_fig(figure, height=280)
-    figure.update_layout(margin={"l": 8, "r": 8, "t": 18, "b": 6})
-    graphique(figure, "ponctualite", "Ponctualité de la collecte : écarts entre relevés")
-    median = ecarts["minutes"].median()
-    st.caption(
-        f"Cadence visée : {SCHEDULE_MINUTES} min ; écart médian observé : **{median:.0f} min**. "
-        + (
-            "GitHub exécute les tâches planifiées au mieux et diffère celles des dépôts peu "
-            "actifs : les seuils d'alerte sont calibrés sur ces écarts, pas sur la cadence visée."
-            if median > 1.25 * SCHEDULE_MINUTES
-            else "Une tâche horaire extérieure à GitHub déclenche la collecte : seul, "
-            "l'ordonnanceur de GitHub la différait souvent de une à trois heures."
+
+# ---------------------------------------------------------------------------
+# Le signal et la couverture
+# ---------------------------------------------------------------------------
+def render_signal_section() -> None:
+    """L'âge des positions reçues et les codes de détresse."""
+    st.html(f'<section class="paire"><div>{_signal()}</div><div>{_detresses()}</div></section>')
+
+
+def _signal() -> str:
+    tranches = load(
+        """
+        select
+            case
+                when position_age_seconds <= 5   then 0
+                when position_age_seconds <= 30  then 1
+                when position_age_seconds <= 60  then 2
+                when position_age_seconds <= 300 then 3
+                else 4
+            end as rang,
+            count(*) as positions
+        from marts.fct_aircraft_positions
+        group by rang
+        """
+    ).set_index("rang")["positions"]
+    noms = ("Moins de 5 s", "De 5 à 30 s", "De 30 s à 1 min", "De 1 à 5 min", "Plus de 5 min")
+    total = max(float(tranches.sum()), 1)
+    parts = [float(tranches.get(k, 0)) / total for k in range(len(noms))]
+    return (
+        f"<h2>{100 * parts[0]:.0f}\u00a0% des positions ont moins de 5 secondes</h2>"
+        "<p class=\"doux\">Le temps entre l'émission par l'avion et le relevé. Au-delà de cinq "
+        "minutes, l'avion a quitté la zone couverte : la position n'est pas affichée.</p>"
+        + dessins.classement(
+            [
+                Barre(nom, part, pourcent(part), ton="alerte" if k == len(noms) - 1 else "")
+                for k, (nom, part) in enumerate(zip(noms, parts, strict=True))
+            ],
+            "Âge des positions reçues",
         )
     )
 
 
+def _detresses() -> str:
+    detresses = load(
+        """
+        select p.emergency_kind, p.snapshot_at, p.callsign, p.aircraft_icao24, a.airline_name
+        from marts.fct_aircraft_positions p
+        left join marts.dim_aircraft a using (aircraft_icao24)
+        where p.emergency_kind is not null
+        order by p.snapshot_at desc
+        """
+    )
+    if detresses.empty:
+        return (
+            "<h2>Aucun code de détresse</h2>"
+            '<p class="doux">Aucun avion observé n\'a émis de code 7500, 7600 ou 7700.</p>'
+        )
+    par_code = detresses.groupby("emergency_kind")["aircraft_icao24"].nunique()
+    comptes = [Barre(nom, n := int(par_code.get(c, 0)), nombre(n)) for c, nom in DETRESSES.items()]
+    recentes = [
+        (
+            moment_lisible(d.snapshot_at.tz_convert("UTC")),
+            DETRESSES.get(d.emergency_kind, d.emergency_kind).split(" (")[0],
+            ", ".join(str(v) for v in (d.callsign, d.airline_name) if pd.notna(v))
+            or "Sans indicatif",
+        )
+        for d in detresses.head(DETRESSES_MAX).itertuples()
+    ]
+    return (
+        f"<h2>{nombre(detresses['aircraft_icao24'].nunique())} avions ont émis un code de détresse</h2>"
+        '<p class="doux">Un code est un signal, pas un fait : la plupart des 7500 viennent d\'une '
+        "erreur de saisie dans le cockpit.</p>"
+        + dessins.classement(comptes, "Avions par code de détresse")
+        + "<h3>Les derniers codes émis</h3>"
+        + dessins.tableau(("Relevé", "Code", "Vol"), recentes)
+    )
+
+
 def render_coverage() -> None:
-    """Couverture géographique du réseau ADS-B, chiffrée.
-
-    Le biais d'observation est repete en légende sous la carte, mais une
-    phrase ne se vérifie pas. Ces chiffres-la, si.
-    """
-    st.subheader("Couverture du réseau")
-
+    """D'où viennent les positions, région par région."""
     couverture = load(
         """
         select
@@ -485,7 +398,7 @@ def render_coverage() -> None:
                 when longitude between -90 and -30  and latitude between -60 and 15 then 'Amérique du Sud'
                 when longitude between 110 and 180  and latitude between -50 and 0  then 'Océanie'
                 when longitude between -20 and 55   and latitude between -40 and 35 then 'Afrique'
-                else 'Autre'
+                else 'Océans et pôles'
             end      as region,
             count(*) as positions
         from marts.fct_aircraft_positions
@@ -494,24 +407,29 @@ def render_coverage() -> None:
         order by positions desc
         """
     )
-    barres(
-        couverture,
-        "positions",
-        "region",
-        cle="couverture",
-        titre="Couverture du réseau de récepteurs",
-        hauteur=290,
-        legende="Positions collectées",
+    if couverture.empty:
+        return
+    total = float(couverture["positions"].sum())
+    deux = couverture.head(2)
+    zones = load("select distinct ingestion_region as zone from marts.fct_aircraft_positions")
+    melange = (
+        f"<p><strong>Attention : l'historique mélange {len(zones)} zones de collecte.</strong> Les "
+        "écarts entre relevés de zones différentes viennent du cadrage, pas du trafic.</p>"
+        if len(zones) > 1
+        else ""
     )
-
-    total = couverture["positions"].sum()
-    deux_premieres = couverture.head(2)["positions"].sum()
-    st.caption(
-        f"**{100 * deux_premieres / total:.0f} % des positions viennent de deux "
-        "régions**, l'Europe et l'Amérique du Nord. OpenSky repose sur des "
-        "récepteurs installés par des bénévoles : la carte mesure autant la "
-        "densité des récepteurs que celle du trafic. **Conséquence directe** : "
-        "comparer des volumes entre régions n'a pas de sens ici, et les "
-        "analyses de ce projet restent valables à l'intérieur d'une région, "
-        "pas entre elles."
+    st.html(
+        f"<section><h2>{100 * deux['positions'].sum() / total:.0f}\u00a0% des positions viennent de "
+        "deux régions</h2>"
+        '<p class="doux">OpenSky repose sur des récepteurs de bénévoles, nombreux en Europe et en '
+        "Amérique du Nord, rares ailleurs. Les volumes se comparent donc à l'intérieur d'une "
+        f"région, pas d'une région à l'autre.</p>{melange}"
+        + dessins.classement(
+            [
+                Barre(r.region, r.positions, pourcent(r.positions / total))
+                for r in couverture.itertuples()
+            ],
+            "Part des positions, par région",
+        )
+        + "</section>"
     )

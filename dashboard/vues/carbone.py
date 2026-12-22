@@ -102,7 +102,7 @@ def render_carbone() -> None:
     groupes = groupes_de_flottes(ici)
     if len(groupes) > 1:
         st.html(
-            '<section class="deux"><div><h2>Des avions récents, c\'est moins de CO₂</h2>'
+            '<section class="deux"><div><h2>Des avions récents, c\'est moins de CO<sub>2</sub></h2>'
             '<p class="doux">Les compagnies de la catégorie, rangées par âge de leur flotte et '
             "comparées à la moyenne, à distance égale.</p></div>"
             f"{dessins.flottes(groupes)}</section>"
@@ -140,7 +140,7 @@ def _classement() -> pd.DataFrame | None:
         st.html(
             dessins.champ(
                 "Carbone",
-                "Qui émet le moins de CO₂, à distance égale",
+                "Qui émet le moins de CO<sub>2</sub>, à distance égale",
                 "Pas encore assez de vols complets pour classer une compagnie : il en faut 300 "
                 "par catégorie d'avion.",
             )
@@ -208,16 +208,18 @@ def _detail(ici: pd.DataFrame) -> None:
                     "part_nouvelle_generation",
                     "couverture",
                 ]
-            ],
+            ].round({"indice_efficacite": 1, "g_co2_siege_km": 0, "distance_moyenne_km": 0}),
             hide_index=True,
             width="stretch",
             column_config={
                 "airline_name": "Compagnie",
-                "indice_efficacite": st.column_config.NumberColumn("Indice", format="%.1f"),
-                "g_co2_siege_km": st.column_config.NumberColumn("g CO₂ / siège-km", format="%.0f"),
-                "vols": st.column_config.NumberColumn("Vols", format="%d"),
+                "indice_efficacite": st.column_config.NumberColumn("Indice", format="localized"),
+                "g_co2_siege_km": st.column_config.NumberColumn(
+                    "g de CO₂ par siège-km", format="localized"
+                ),
+                "vols": st.column_config.NumberColumn("Vols", format="localized"),
                 "distance_moyenne_km": st.column_config.NumberColumn(
-                    "Distance moyenne (km)", format="%.0f"
+                    "Distance moyenne (km)", format="localized"
                 ),
                 "type_principal": "Type principal",
                 "part_nouvelle_generation": st.column_config.ProgressColumn(

@@ -9,17 +9,19 @@ from __future__ import annotations
 
 import html
 import tempfile
-from collections.abc import Callable
+import time
+from contextlib import suppress
 from pathlib import Path
 
 import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
 
 from emissair import donnees_ouvertes as ouvert
 from emissair.agent.sql import QueryFailedError, Sandbox, UnsafeQueryError
 from socle.chargement import attente
-from socle.texte import nombre
+from socle.texte import nombre, pluriel
+from vues import dessins
+from vues.dessins import Barre
 
 #: Requêtes par session de navigateur. Au-delà, la console se tait jusqu'au
 #: rechargement ; le seau partagé (`LIMITEUR`) borne, lui, l'ensemble.
@@ -62,16 +64,31 @@ def _limiteur() -> ouvert.Limiteur:
     return ouvert.Limiteur(capacite=30, par_minute=30)
 
 
-@st.cache_resource(show_spinner=False, max_entries=2)
+#: Âge au-delà duquel une base remplacée est effacée. Avant, une page encore
+#: ouverte ou un autre processus peut être en train de la lire.
+GARDER_S = 2 * 3600
+
+
+@st.cache_resource(
+    show_spinner=False, max_entries=2, validate=lambda rendu: Path(rendu[0]).exists()
+)
 def _base(entrepot: str, version: int) -> tuple[str, dict[str, int]]:
-    """La base isolée de cette version de l'entrepôt (sa date de modification)."""
+    """La base isolée de cette version de l'entrepôt (sa date de modification).
+
+    Refaite si le système a vidé son dossier temporaire entre deux visites.
+    """
     dossier = Path(tempfile.gettempdir()) / "emissair-ouvert"
     cible = dossier / f"ouvert-{version}.duckdb"
     comptes = ouvert.construire_base(Path(entrepot), cible)
     for ancien in dossier.glob("ouvert-*.duckdb"):
-        if ancien != cible:
-            ancien.unlink(missing_ok=True)
+        with suppress(OSError):  # un autre processus l'a déjà effacée, ou la lit
+            if ancien != cible and time.time() - ancien.stat().st_mtime > GARDER_S:
+                ancien.unlink()
     return str(cible), comptes
+
+
+def _base_du_moment(entrepot: Path) -> tuple[str, dict[str, int]]:
+    return _base(str(entrepot), entrepot.stat().st_mtime_ns)
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
@@ -88,16 +105,14 @@ def _lire(base: str, sql: str, params: tuple = ()) -> pd.DataFrame:
         return c.execute(sql, list(params)).df()
 
 
-def page_donnees(entrepot: Path, dbt_project_dir: Path, theme, graphique: Callable) -> None:
+def page_donnees(entrepot: Path, dbt_project_dir: Path) -> None:
     st.markdown(
         """
         <div class="page-head ciel" data-champ="Données ouvertes">
           <div class="page-title" role="heading" aria-level="1">Données ouvertes</div>
-          <p class="page-lede">Les tables qu'Émissair a le droit de republier, avec leur
-          dictionnaire, en téléchargement et en SQL. Les positions OpenSky qui nourrissent
-          le radar n'y figurent pas : leurs conditions d'utilisation interdisent de les
-          redistribuer. Le relevé ouvert vient d'adsb.lol, un réseau de récepteurs bénévoles
-          qui publie ses données sous licence ODbL.</p>
+          <p class="page-lede">Quatre tables à télécharger ou à interroger en SQL. Les positions
+          viennent d'adsb.lol, un réseau de récepteurs bénévoles. Celles d'OpenSky, que montre le
+          globe, n'y sont pas : leur licence interdit de les redistribuer.</p>
         </div>
         <div class="page-note"><b>Licence.</b> Les tables adsb.lol et OpenFlights sont
         sous <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database
@@ -112,79 +127,64 @@ def page_donnees(entrepot: Path, dbt_project_dir: Path, theme, graphique: Callab
         st.info("L'entrepôt de la démo n'est pas encore disponible. Revenez dans un instant.")
         return
     with attente("Préparation des tables ouvertes"):
-        base, comptes = _base(str(entrepot), entrepot.stat().st_mtime_ns)
+        base, comptes = _base_du_moment(entrepot)
 
-    _couverture(base, comptes, theme, graphique)
-    _tables(base, comptes, dbt_project_dir)
+    _couverture(base, comptes)
+    _tables(entrepot, base, comptes, dbt_project_dir)
     _console(base, comptes)
 
 
 # ---------------------------------------------------------------------------
 # Couverture
 # ---------------------------------------------------------------------------
-def _couverture(base: str, comptes: dict[str, int], theme, graphique: Callable) -> None:
-    st.markdown(
-        '<div class="section-title" role="heading" aria-level="2">'
-        "Ce que voit un réseau bénévole</div>",
-        unsafe_allow_html=True,
-    )
+def _couverture(base: str, comptes: dict[str, int]) -> None:
     if not comptes.get("fct_open_zone_hourly"):
-        st.caption("Le premier relevé ouvert n'a pas encore été publié.")
         return
-
     zones = _lire(
         base,
-        "select zone, nom, continent, median(appareils) as appareils, "
-        "count(*) as heures, max(heure) as dernier "
+        "select nom, zone, continent, median(appareils) as appareils "
         "from fct_open_zone_hourly "
         "where heure > (select max(heure) from fct_open_zone_hourly) - interval 7 day "
-        "group by all order by appareils",
+        "group by all order by appareils desc, nom",
     )
-    t = theme.tokens
     afrique = zones["continent"] == "Afrique"
-    fig = go.Figure(
-        go.Bar(
-            x=zones["appareils"],
-            y=[f"{n} ({z})" for n, z in zip(zones["nom"], zones["zone"], strict=True)],
-            orientation="h",
-            marker_color=[t["accent"] if a else t["line_strong"] for a in afrique],
-            customdata=zones[["continent", "heures"]],
-            hovertemplate=(
-                "%{y}<br>%{x:.0f} appareils en médiane<br>%{customdata[0]}, "
-                "%{customdata[1]} relevés<extra></extra>"
-            ),
+    constat = ""
+    if afrique.any() and not afrique.all():
+        constat = (
+            f"Une zone africaine compte {zones.loc[afrique, 'appareils'].median():.0f} avions "
+            f"visibles, contre {zones.loc[~afrique, 'appareils'].median():.0f} ailleurs. Le ciel "
+            "n'y est pas vide : il manque des récepteurs au sol pour entendre les avions. "
         )
-    )
-    theme.style_fig(fig, height=max(320, 26 * len(zones)))
-    fig.update_layout(
-        xaxis_title="Appareils visibles dans un rayon de 250 milles nautiques (médiane horaire)",
-        yaxis_title=None,
-        showlegend=False,
-    )
-
-    par_continent = zones.groupby("continent")["appareils"].median()
-    if "Afrique" in par_continent and len(par_continent) > 1:
-        reste = zones.loc[~afrique, "appareils"].median()
-        st.markdown(
-            f"Sur les sept derniers jours, une zone africaine compte en médiane "
-            f"**{par_continent['Afrique']:.0f}** appareils visibles, contre "
-            f"**{reste:.0f}** ailleurs. Le trou n'est pas dans le ciel, il est dans le "
-            "réseau : peu de récepteurs bénévoles au sol, donc peu d'avions entendus. "
-            "Le combler demande l'ADS-B par satellite, payant chez tous les fournisseurs."
+    st.html(
+        "<section><h2>Ce que voit un réseau de bénévoles</h2>"
+        f'<p class="doux">{constat}Médiane des sept derniers jours, à 460 km autour de chaque '
+        "ville. En rose, l'Afrique.</p>"
+        + dessins.classement(
+            [
+                Barre(
+                    z.nom,
+                    float(z.appareils),
+                    nombre(z.appareils),
+                    ton="" if z.continent == "Afrique" else "gris",
+                )
+                for z in zones.itertuples()
+            ],
+            "Avions visibles par zone",
         )
-    graphique(fig, "ouvert_couverture", "Appareils visibles par zone, réseau adsb.lol")
+        + "</section>"
+    )
 
 
 # ---------------------------------------------------------------------------
 # Tables et dictionnaire
 # ---------------------------------------------------------------------------
-def _tables(base: str, comptes: dict[str, int], dbt_project_dir: Path) -> None:
-    st.markdown(
-        '<div class="section-title" role="heading" aria-level="2">Tables</div>',
-        unsafe_allow_html=True,
-    )
+def _tables(entrepot: Path, base: str, comptes: dict[str, int], dbt_project_dir: Path) -> None:
+    def telecharger(nom: str, format_: str) -> bytes:
+        # Au moment du clic : la page a pu s'ouvrir avant la dernière collecte.
+        return _export(_base_du_moment(entrepot)[0], nom, format_)
+
+    st.html("<section><h2>Les tables, telles qu'à la dernière collecte</h2></section>")
     docs = ouvert.dictionnaire(dbt_project_dir)
-    st.caption("Téléchargement : la table entière, telle que publiée à la dernière collecte.")
     for t in ouvert.TABLES:
         lignes = comptes.get(t.nom)
         doc = docs.get(t.nom, {})
@@ -196,7 +196,7 @@ def _tables(base: str, comptes: dict[str, int], dbt_project_dir: Path) -> None:
               <p>{html.escape(t.resume)}</p>
               <p>Source : <a href="{html.escape(t.source_url)}">{html.escape(t.source)}</a>.
               Licence : <a href="{html.escape(t.licence_url)}">{html.escape(t.licence)}</a>.
-              À citer : « {html.escape(t.attribution)} ».
+              À citer : «&nbsp;{html.escape(t.attribution).replace("© ", "©&nbsp;")}&nbsp;».
               {f"{nombre(lignes)} lignes." if lignes else "Pas encore publiée."}
               </p>
             </div>
@@ -211,7 +211,7 @@ def _tables(base: str, comptes: dict[str, int], dbt_project_dir: Path) -> None:
             st.download_button(
                 "Parquet",
                 icon=":material/download:",
-                data=lambda nom=t.nom: _export(base, nom, "parquet"),
+                data=lambda nom=t.nom: telecharger(nom, "parquet"),
                 file_name=f"{t.nom}.parquet",
                 mime="application/vnd.apache.parquet",
                 key=f"ouvert_parquet_{t.nom}",
@@ -222,7 +222,7 @@ def _tables(base: str, comptes: dict[str, int], dbt_project_dir: Path) -> None:
                 st.download_button(
                     "CSV",
                     icon=":material/download:",
-                    data=lambda nom=t.nom: _export(base, nom, "csv"),
+                    data=lambda nom=t.nom: telecharger(nom, "csv"),
                     file_name=f"{t.nom}.csv",
                     mime="text/csv",
                     key=f"ouvert_csv_{t.nom}",
@@ -254,10 +254,7 @@ def _tables(base: str, comptes: dict[str, int], dbt_project_dir: Path) -> None:
 # Console SQL
 # ---------------------------------------------------------------------------
 def _console(base: str, comptes: dict[str, int]) -> None:
-    st.markdown(
-        '<div class="section-title" role="heading" aria-level="2">Interroger en SQL</div>',
-        unsafe_allow_html=True,
-    )
+    st.html("<section><h2>Interroger en SQL</h2></section>")
     disponibles = ", ".join(f"<code>{html.escape(n)}</code>" for n in comptes) or "aucune"
     st.markdown(
         f"""
@@ -304,9 +301,9 @@ def _console(base: str, comptes: dict[str, int]) -> None:
         st.error(f"La requête a échoué. {exc}")
         return
 
-    note = f"{resultat.row_count} ligne(s) en {resultat.elapsed_ms:.0f} ms"
+    note = f"{pluriel(resultat.row_count, 'ligne')} en {resultat.elapsed_ms:.0f} ms"
     if resultat.truncated:
-        note += f", limitées aux {LIGNES_MAX} premières"
+        note += f", résultat limité aux {LIGNES_MAX} premières"
     st.caption(note + ".")
     st.dataframe(resultat.frame, hide_index=True, width="stretch")
     st.download_button(

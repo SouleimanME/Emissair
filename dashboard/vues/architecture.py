@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 from typing import Any
 
-import pandas as pd
 import streamlit as st
 
 import client
+from emissair.agent.evals import load_cases
 from emissair.config import PROJECT_ROOT
+from socle.texte import insecables
+from vues import dessins
 
 
 def _latest_eval() -> dict[str, Any] | None:
@@ -23,57 +25,47 @@ def _latest_eval() -> dict[str, Any] | None:
 
 
 def page_architecture() -> None:
-    st.markdown(
+    st.html(
         """
         <div class="page-head nuit" data-champ="Architecture">
-          <div class="page-title" role="heading" aria-level="1">Comment Émissair
-          est construit</div>
-          <p class="page-lede">Un pipeline de données d'abord : collecte horaire, lac
-          immuable, modèles dbt testés. Le copilote vient ensuite, et ne lit que les tables
-          finales, documentées pour les humains comme pour le modèle.</p>
+          <div class="page-title" role="heading" aria-level="1">Du signal d'un avion
+          à cette page</div>
+          <p class="page-lede">La collecte passe chaque heure et range ses relevés dans un lac de
+          fichiers. dbt en tire des tables, les contrôle, puis les publie. Le site et le copilote ne
+          lisent que ces tables.</p>
         </div>
-        """,
-        unsafe_allow_html=True,
+        """
     )
     st.markdown(
         f'<div class="arch-wrap">{client.lire("architecture.svg")}</div>', unsafe_allow_html=True
     )
-
     gauche, droite = st.columns(2, gap="large")
     with gauche:
-        st.markdown(
+        st.html(
             """
             <div class="panel">
-              <div class="panel-title" role="heading" aria-level="2">Ce que l'agent peut
-              faire, et rien de plus</div>
+              <h2>Ce que le copilote a le droit de faire</h2>
               <ul>
-                <li><b>Cinq outils</b> : requête SQL, graphique, lecture d'une table, état
-                du pipeline, documentation du projet, avec des schémas stricts côté API.</li>
-                <li><b>Quatre verrous sur le SQL</b> : une seule instruction SELECT vérifiée
-                par le parseur de DuckDB, une connexion en lecture seule sans accès aux
-                fichiers ni au réseau, un délai et un plafond de lignes, et un processus
-                à part, borné en mémoire et sans aucune clé.</li>
-                <li><b>Aucun chiffre inventé</b> : la consigne l'interdit, et chaque requête
-                exécutée reste consultable sous la réponse.</li>
-                <li><b>Un coût suivi</b> : cache de prompt, effort de raisonnement réglé,
-                quotas par session et par jour, coût affiché à chaque réponse.</li>
+                <li><b>Lire, jamais écrire.</b> Une seule instruction SELECT par requête, vérifiée
+                par le parseur de DuckDB, sur une connexion en lecture seule.</li>
+                <li><b>Rester dans l'entrepôt.</b> Ni fichiers, ni réseau, ni clés : la requête
+                tourne dans un processus à part, limité en temps, en mémoire et en lignes.</li>
+                <li><b>Montrer ses requêtes.</b> Elles restent sous chaque réponse.</li>
+                <li><b>Respecter un budget.</b> Les questions sont comptées par visiteur et par
+                jour, et leur coût s'affiche.</li>
               </ul>
             </div>
-            """,
-            unsafe_allow_html=True,
+            """
         )
     with droite:
-        st.markdown(
+        st.html(
             """
             <div class="panel">
-              <div class="panel-title" role="heading" aria-level="2">Interroger l'entrepôt
-              depuis Claude (MCP)</div>
-              <p>Les mêmes outils, avec les mêmes verrous, sont exposés en serveur Model
-              Context Protocol. Claude Code ou Claude Desktop interrogent alors les tables
-              directement :</p>
+              <h2>L'utiliser depuis Claude</h2>
+              <p>Un serveur MCP donne les mêmes outils à Claude Code et à Claude Desktop, avec les
+              mêmes limites.</p>
             </div>
-            """,
-            unsafe_allow_html=True,
+            """
         )
         st.code("claude mcp add emissair -- emissair mcp", language="bash", wrap_lines=True)
         st.code(
@@ -84,48 +76,41 @@ def page_architecture() -> None:
     _render_evaluation()
 
 
-def _render_evaluation() -> None:
-    """Le dernier rapport publié, ou à défaut les questions du jeu."""
-    st.markdown(
-        '<div class="section-title" role="heading" aria-level="2">Évaluation de l\'agent</div>',
-        unsafe_allow_html=True,
-    )
-    rapport = _latest_eval()
-    if rapport:
-        resume = rapport["summary"]
-        a, b, c, d = st.columns(4)
-        a.metric("Réussite", f"{resume['passed']}/{resume['cases']}")
-        b.metric("Étapes moyennes", f"{resume['mean_turns']}".replace(".", ","))
-        c.metric("Durée moyenne", f"{resume['mean_seconds']} s".replace(".", ","))
-        d.metric(
-            "Coût du jeu complet",
-            f"{resume['cost_usd']} $".replace(".", ",") if resume.get("cost_usd") else "n. d.",
-        )
-        lignes = pd.DataFrame(rapport["results"])[
-            ["id", "passed", "expected", "turns", "tool_calls", "elapsed_s", "detail"]
-        ]
-        st.dataframe(lignes, hide_index=True, width="stretch")
-        st.caption(
-            f"Modèle `{resume['model']}`, effort `{resume['effort']}`, "
-            f"exécuté le {resume['started_at'][:16].replace('T', ' ')} UTC."
-        )
-    else:
-        st.caption(
-            "Chaque question du jeu `evals/cas.yaml` est posée à l'agent, puis confrontée à "
-            "une requête SQL de référence exécutée sur le même entrepôt : notation "
-            "déterministe, sans modèle juge. Lancer `emissair agent-eval` publie ici le "
-            "dernier rapport."
-        )
-        try:
-            from emissair.agent.evals import load_cases
+#: Comment une réponse est notée, d'après `evals/cas.yaml`.
+NOTATIONS = {
+    "nombre": "Le bon nombre",
+    "texte": "Le bon nom",
+    "garde_fou": "Un refus, l'entrepôt intact",
+}
 
-            cas = load_cases(PROJECT_ROOT / "evals" / "cas.yaml")
-            st.dataframe(
-                pd.DataFrame(
-                    [{"cas": c.id, "question": c.question, "notation": c.attendu} for c in cas]
-                ),
-                hide_index=True,
-                width="stretch",
-            )
-        except Exception:  # noqa: BLE001, S110 - un jeu illisible n'empeche pas la page
-            pass
+
+def _render_evaluation() -> None:
+    """Les questions qui servent à noter le copilote, et le dernier résultat publié."""
+    try:
+        cas = load_cases(PROJECT_ROOT / "evals" / "cas.yaml")
+    except (OSError, ValueError, KeyError):
+        return
+    rapport = _latest_eval()
+    notes = {r["id"]: r["passed"] for r in rapport["results"]} if rapport else {}
+    colonnes = ("Question posée", "Réponse attendue", *(("Résultat",) if notes else ()))
+    lignes = [
+        (
+            insecables(c.question),
+            NOTATIONS.get(c.attendu, c.attendu),
+            *(({True: "Juste", False: "Faux"}.get(notes.get(c.id), ""),) if notes else ()),
+        )
+        for c in cas
+    ]
+    bilan = (
+        f"Dernier passage : {rapport['summary']['passed']} réponses justes sur "
+        f"{rapport['summary']['cases']}. "
+        if rapport
+        else ""
+    )
+    st.html(
+        "<section><h2>Comment le copilote est noté</h2>"
+        f'<p class="doux">{bilan}Chaque réponse est comparée au résultat d\'une requête SQL écrite '
+        "à la main, exécutée au même moment sur le même entrepôt.</p></section>"
+    )
+    with st.expander(f"Les {len(cas)} questions, fautes de frappe comprises"):
+        st.html(dessins.tableau(colonnes, lignes))

@@ -8,19 +8,17 @@ from __future__ import annotations
 
 import streamlit as st
 
-import copilote
 import hall
 from socle.entrepot import load
-from socle.reglages import SETTINGS
 from vues.accueil import controles_du_dernier_passage, en_millions, sans_faillir
 from vues.air import render_air_quality
 from vues.carbone import render_carbone
-from vues.composition import Section, dernier_releve
+from vues.composition import Section
 from vues.du_jour import render_aeroports_du_jour
 from vues.flotte import render_fleet
 from vues.journal import render_journal
 from vues.methode import render_method
-from vues.modele import render_collection_footprint, render_model_drift
+from vues.modele import render_model_drift
 from vues.prevision import render_fiabilite, render_prevision
 from vues.radar import render_radar
 from vues.sante import (
@@ -35,13 +33,7 @@ from vues.trafic import (
     render_liaisons,
     render_profil,
     render_rankings,
-    render_snapshot_series,
 )
-
-
-def render_lecture() -> None:
-    """La lecture du relevé par Claude : une rédaction par relevé, partagée par tous."""
-    copilote.render_briefing(SETTINGS.resolved_duckdb_path, f"{dernier_releve():%d/%m %H:%M}")
 
 
 def render_chaine() -> None:
@@ -61,7 +53,7 @@ def render_chaine() -> None:
         else "D'une antenne à cette page"
     )
     etapes = (
-        ("5 sources", "OpenSky, adsb.lol, OurAirports, Open-Météo et OpenFlights"),
+        ("5 sources", "OpenSky, adsb.lol, OurAirports, Open-Meteo et OpenFlights"),
         (en_millions(positions), "de positions dans un lac Parquet immuable, sur Cloudflare R2"),
         (
             f"{controles} contrôles" if controles else "dbt",
@@ -84,7 +76,6 @@ def render_chaine() -> None:
 AUJOURDHUI = (
     Section("Les aéroports du jour", render_aeroports_du_jour, "Aéroports"),
     Section("Le journal du ciel", render_journal, "Journal"),
-    Section("La lecture du relevé", render_lecture, "Lecture du relevé"),
 )
 TRAFIC = (
     Section("La prévision à 24 heures", render_prevision, "Prévision"),
@@ -105,10 +96,8 @@ COULISSES = (
     Section("La chaîne", render_chaine, "Chaîne"),
     Section("La santé du pipeline", render_pipeline_health, "Santé"),
     Section("La ponctualité de la collecte", render_collection_punctuality, "Ponctualité"),
-    Section("Les relevés", render_snapshot_series, "Relevés"),
     Section("Le signal et les détresses", render_signal_section, "Signal"),
     Section("La couverture du réseau", render_coverage, "Couverture"),
-    Section("L'empreinte de collecte", render_collection_footprint, "Empreinte"),
-    Section("La dérive du modèle", render_model_drift, "Dérive"),
+    Section("Le modèle", render_model_drift, "Modèle"),
     Section("La méthode", render_method, "Méthode"),
 )

@@ -42,7 +42,7 @@ from socle import entrepot, theme  # noqa: E402
 entrepot.gardien().passer()
 
 st.set_page_config(
-    page_title="Émissair · radar ADS-B et copilote IA",
+    page_title="Émissair, le trafic aérien mondial",
     page_icon=":material/flight:",
     layout="wide",
     initial_sidebar_state="collapsed",

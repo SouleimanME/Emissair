@@ -10,8 +10,8 @@ import streamlit as st
 
 from emissair import habitudes
 from socle.entrepot import load
-from socle.texte import nombre, pourcentage
-from vues.dessins import texte
+from socle.texte import nombre, pluriel, pourcentage
+from vues.dessins import Barre, classement
 from vues.parcours import aeroports_commerciaux, itineraire
 
 JOURS_SEMAINE = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
@@ -22,7 +22,7 @@ DEROUTEMENTS_RECOUPES_MAX = 12
 
 
 def _barre_plage(comparaison) -> str:
-    """Jauge horizontale : la plage habituelle, la normale, et la mesure."""
+    """La plage habituelle en gris, la médiane d'un trait, la mesure d'un losange."""
     bas = min(comparaison.bas, comparaison.mesure) * 0.92
     haut = max(comparaison.haut, comparaison.mesure) * 1.04
     etendue = max(haut - bas, 1.0)
@@ -36,19 +36,14 @@ def _barre_plage(comparaison) -> str:
         f'width:{x(comparaison.haut) - x(comparaison.bas)}%"></span>'
         f'<span class="normale" style="left:{x(comparaison.normale)}%"></span>'
         f'<span class="mesure" style="left:{x(comparaison.mesure)}%"></span>'
+        f'<small style="left:{x(comparaison.bas)}%">{nombre(comparaison.bas)}</small>'
+        f'<small style="left:{x(comparaison.haut)}%">{nombre(comparaison.haut)}</small>'
         "</div>"
     )
 
 
 def render_habitudes(positions: pd.DataFrame, en_direct: bool) -> None:
-    """Le relevé affiché comparé à ses habitudes : volume, aéroports, déroutements.
-
-    Le nombre d'avions en vol ne dit rien seul : il faut le comparer au même
-    jour de semaine, à la même heure (`fct_normale_horaire`). Et un vol de
-    ligne en approche d'un aéroport qui n'est pas sa destination habituelle
-    (`fct_destinations_habituelles`), confirmé par son itinéraire publié,
-    est probablement dérouté.
-    """
+    """Le relevé affiché, comparé au même jour de semaine et à la même heure."""
     if positions is None or positions.empty:
         return
     instant = pd.Timestamp(positions["snapshot_at"].iloc[0])
@@ -60,70 +55,68 @@ def render_habitudes(positions: pd.DataFrame, en_direct: bool) -> None:
             (jour, heure),
         )
     except duckdb.CatalogException:
-        st.caption(
-            "La comparaison aux habitudes apparaîtra après la prochaine construction de l'entrepôt."
-        )
         return
 
-    st.divider()
-    st.subheader("Comparé à d'habitude")
     quand = "maintenant" if en_direct else "au dernier relevé"
-    moment = f"un {JOURS_SEMAINE[jour - 1]} à {heure} h UTC"
-
-    comparaison = habitudes.comparer_monde(positions, normales)
-    if comparaison is not None and comparaison.ecart is not None:
-        verdict = {
-            "au-dessus": "au-dessus de la plage habituelle",
-            "en dessous": "en dessous de la plage habituelle",
-            "dans la plage": "dans la plage habituelle",
-        }[comparaison.verdict]
-        st.markdown(
-            f'<p class="habitude-phrase"><b>{nombre(comparaison.mesure)}</b> avions en vol '
-            f"{quand}. {moment[0].upper() + moment[1:]}, il y en a d'habitude "
-            f"<b>{nombre(comparaison.normale)}</b> ({pourcentage(comparaison.ecart)}) : "
-            f"{verdict}, qui va de {nombre(comparaison.bas)} à {nombre(comparaison.haut)}."
-            "</p>" + _barre_plage(comparaison),
-            unsafe_allow_html=True,
-        )
-        st.caption(
-            f"Normale : médiane des {comparaison.releves} relevés de {moment} sur les huit "
-            "dernières semaines ; plage : du 10e au 90e centile. Une heure de semaine "
-            "comparée à elle-même, car le trafic suit le jour et la nuit des continents."
-        )
-
+    st.html(f"<section>{_volume(positions, normales, quand, jour, heure)}</section>")
     gauche, droite = st.columns(2, gap="large")
     with gauche:
-        st.markdown("**Aéroports hors de leurs habitudes**")
-        inhabituels = habitudes.aeroports_inhabituels(positions, normales).head(6)
-        if inhabituels.empty:
-            st.caption(f"Aucun aéroport actif ne sort nettement de sa plage {quand}.")
-        else:
-            lignes = []
-            for _, a in inhabituels.iterrows():
-                code = texte(a["airport_iata_code"]) or texte(a["airport_icao_code"])
-                ville = texte(a["airport_municipality"]) or texte(a["airport_label"])
-                sens = "plus" if a["ecart"] > 0 else "moins"
-                lignes.append(
-                    f'<li><b>{code}</b> <span class="lieu">{ville}</span> : '
-                    f"{nombre(a['mesure'])} appareil{'s' if a['mesure'] > 1 else ''}, "
-                    f"d'habitude {nombre(a['normale'])} "
-                    f'<span class="{sens}">({pourcentage(a["ecart"])})</span></li>'
-                )
-            st.markdown(
-                f'<ul class="habitude-liste">{"".join(lignes)}</ul>', unsafe_allow_html=True
-            )
-            st.caption(
-                "Appareils au sol ou en approche dans un rayon de 8 km. Une heure isolée est "
-                "bruitée : ne sont listés que les écarts de 40 % au moins, hors de la plage "
-                "habituelle, sur une normale d'au moins cinq appareils."
-            )
-
+        _aeroports(positions, normales, quand)
     with droite:
-        st.markdown("**Déroutements probables**")
-        render_deroutements(positions, quand)
+        st.html("<h3>Déroutements probables</h3>")
+        render_deroutements(positions)
 
 
-def render_deroutements(positions: pd.DataFrame, quand: str) -> None:
+TITRES = {
+    "au-dessus": "Plus d'avions que d'habitude",
+    "en dessous": "Moins d'avions que d'habitude",
+    "dans la plage": "Autant d'avions que d'habitude",
+}
+
+
+def _volume(positions, normales, quand: str, jour: int, heure: int) -> str:
+    comparaison = habitudes.comparer_monde(positions, normales)
+    if comparaison is None or comparaison.ecart is None:
+        return "<h2>Par rapport à d'habitude</h2>"
+    return (
+        f"<h2>{TITRES[comparaison.verdict]}</h2>"
+        f'<p class="habitude-phrase"><b>{nombre(comparaison.mesure)}</b> avions en vol {quand}, '
+        f"contre <b>{nombre(comparaison.normale)}</b> d'habitude un {JOURS_SEMAINE[jour - 1]} à "
+        f"{heure} h UTC ({pourcentage(comparaison.ecart)}).</p>{_barre_plage(comparaison)}"
+        f'<p class="doux">En gris, la plage de huit relevés sur dix depuis huit semaines. Le trait '
+        "marque l'habitude, le losange la mesure.</p>"
+    )
+
+
+def _aeroports(positions, normales, quand: str) -> None:
+    inhabituels = habitudes.aeroports_inhabituels(positions, normales).head(6)
+    barres = []
+    for _, a in inhabituels.iterrows():
+        code = a["airport_iata_code"]
+        code = a["airport_icao_code"] if pd.isna(code) or not code else code
+        lieu = a["airport_municipality"]
+        lieu = a["airport_label"] if pd.isna(lieu) or not lieu else lieu
+        barres.append(
+            Barre(
+                f"{str(lieu).split(' (')[0]} ({code})",
+                abs(float(a["ecart"])),
+                pourcentage(a["ecart"]),
+                note=f"{pluriel(round(a['mesure']), 'avion')}, {nombre(a['normale'])} d'habitude",
+                ton="" if a["ecart"] > 0 else "bleu",
+            )
+        )
+    st.html(
+        "<h3>Aéroports hors de leurs habitudes</h3>"
+        + (
+            '<p class="doux">Au sol ou en approche, à moins de 8 km. En rose, plus d\'avions ; en '
+            "bleu, moins.</p>" + classement(barres, "Écart à l'habitude, par aéroport")
+            if barres
+            else f'<p class="doux">Aucun aéroport ne sort de sa plage {quand}.</p>'
+        )
+    )
+
+
+def render_deroutements(positions: pd.DataFrame) -> None:
     aeroports = aeroports_commerciaux()
     candidats = habitudes.candidats_deroutement(positions, aeroports)
     indicatifs = candidats["callsign"].str.strip().dropna().unique().tolist()
@@ -149,21 +142,21 @@ def render_deroutements(positions: pd.DataFrame, quand: str) -> None:
             confirmes.append((d, approche, trajet))
 
     if not confirmes:
-        st.caption(
-            f"Aucun {quand}. {len(candidats)} vols en approche finale ont été comparés à "
-            f"leurs destinations habituelles ; {len(ecarts)} écart(s), aucun confirmé par "
-            "l'itinéraire publié. Un déroutement est rare : quelques-uns par jour dans le monde."
+        st.html(
+            f'<p class="doux">Aucun sur {pluriel(len(candidats), "vol")} en approche. Il en faut '
+            "deux preuves : l'indicatif n'atterrit pas là d'habitude, et son itinéraire publié dit "
+            "autre chose.</p>"
         )
+        return
     for d, approche, trajet in confirmes:
         code = html.escape(str(approche["iata_code"] or approche["icao_code"]))
         ville = html.escape(str(approche["municipality"] or approche["airport_label"]))
-        st.markdown(
+        st.html(
             f"<p class='deroute'><b>{html.escape(d['callsign'])}</b> en approche de "
             f"<b>{code}</b> ({ville}), au lieu de {html.escape(trajet.arrivee.code)} "
             f"({html.escape(trajet.arrivee.ville or trajet.arrivee.nom)}), à "
-            f"{nombre(d['eloignement_km'])} km. Vu {d['jours']} jours sur "
-            f"{d['jours_indicatif']} en approche de sa destination habituelle.</p>",
-            unsafe_allow_html=True,
+            f"{nombre(d['eloignement_km'])}\u00a0km. Vu {d['jours']} jours sur "
+            f"{d['jours_indicatif']} en approche de sa destination habituelle.</p>"
         )
         st.button(
             "Voir sur la carte",
@@ -171,8 +164,4 @@ def render_deroutements(positions: pd.DataFrame, quand: str) -> None:
             type="tertiary",
             on_click=lambda icao=d["aircraft_icao24"]: st.session_state.update(avion_choisi=icao),
         )
-    st.caption(
-        "Deux sources doivent s'accorder : l'historique (où cet indicatif atterrit "
-        "d'habitude) et l'itinéraire publié. L'aéroport approché doit aussi se trouver sur "
-        "le chemin. Une approche n'est pas un atterrissage : l'avion peut remettre les gaz."
-    )
+    st.caption("Une approche n'est pas un atterrissage : l'avion peut remettre les gaz.")

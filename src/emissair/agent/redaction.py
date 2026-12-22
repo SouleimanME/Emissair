@@ -1,4 +1,4 @@
-"""Faire rédiger du JSON à Claude, hors de la boucle d'agent : briefing, journal, lecture.
+"""Faire rédiger du JSON à Claude, hors de la boucle d'agent (le Journal du ciel).
 
 Même contrat partout : des faits fournis, un schéma de sortie imposé, peu de
 raisonnement (il s'agit de rédiger), un coût compté, et une erreur franche si

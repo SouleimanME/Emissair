@@ -113,27 +113,33 @@ def render_fiabilite() -> None:
         <ul class="modeles">{barres}</ul></section>
         """
     )
-    with st.expander("Le détail, semaine par semaine et en conditions réelles"):
-        _detail(doc, modeles, retenu)
+    with st.expander("Le détail, semaine par semaine"):
+        _detail(doc, modeles)
 
 
-def _detail(doc: dict, modeles: list, retenu: str) -> None:
-    # Le boosting n'est publié que s'il bat la référence naïve, et la page le
-    # montre même quand il perd une semaine.
-    semaines = [f"sem. du {pd.Timestamp(p['debut']):%d/%m}" for p in doc["evaluation"]["plis"]]
-    bilan = pd.DataFrame(
-        [
-            {
-                "Modèle": LIBELLES_PREVISION.get(nom, nom),
-                "Erreur moyenne": pourcent(m["erreur_moyenne"]),
-                **{s: pourcent(v) for s, v in zip(semaines, m["erreur_par_pli"], strict=False)},
-                "Publié": "oui" if nom == retenu else "",
-            }
-            for nom, m in modeles
-        ]
+def _detail(doc: dict, modeles: list) -> None:
+    """L'erreur de chaque modèle, semaine par semaine, puis celle des prévisions publiées."""
+    semaines = [f"Du {jour_lisible(p['debut'])}" for p in doc["evaluation"]["plis"]]
+    st.html(
+        dessins.tableau(
+            ("Modèle", *semaines, "En moyenne"),
+            [
+                (
+                    LIBELLES_PREVISION.get(nom, nom),
+                    *(pourcent(e) for e in m["erreur_par_pli"][: len(semaines)]),
+                    pourcent(m["erreur_moyenne"]),
+                )
+                for nom, m in modeles
+            ],
+        )
+        + "<p class=\"doux\">Écart entre le prévu et l'observé, rapporté à l'observé. Le modèle "
+        "publié est réentraîné à chaque passage, et n'est publié que s'il bat la normale. La plage "
+        "claire autour de la courbe vient de ses erreurs passées à la même échéance.</p>"
+        + _en_conditions_reelles()
     )
-    st.dataframe(bilan, hide_index=True, width="stretch")
 
+
+def _en_conditions_reelles() -> str:
     reel = load(
         """
         select
@@ -146,27 +152,25 @@ def _detail(doc: dict, modeles: list, retenu: str) -> None:
         join prevision.observe as o on o.heure = p.heure
         where o.en_vol > 0
         """
-    )
-    texte = (
-        "Prévision émise à chaque collecte, à partir de la dernière heure observée "
-        f"({pd.Timestamp(doc['origine']):%d/%m à %H} h UTC). Erreur relative : écart entre prévu et observé, "
-        "rapporté à l'observé. La plage vient des erreurs du backtest à la même échéance : "
-        "l'observé doit y tomber environ 8 heures sur 10."
-    )
-    if len(reel) and reel["heures"].iloc[0] >= 24:
-        r = reel.iloc[0]
-        texte += (
-            f"\n\n**En conditions réelles**, depuis le {pd.Timestamp(r['depuis']):%d/%m} : "
-            f"**{pourcent(r['erreur'])}** d'erreur en moyenne pour les prévisions publiées, "
-            f"contre **{pourcent(r['erreur_normale'])}** pour la simple normale des 4 semaines. "
-            f"L'observé est tombé dans la plage **{pourcent(r['dans_plage'])}** du temps "
-            f"({decimal(r['heures'], 0)} heures prévues puis vérifiées)."
+    ).iloc[0]
+    if reel["heures"] < 24:
+        return ""
+    return (
+        f"<h3>Depuis le {jour_lisible(reel['depuis'])}, une fois l'heure venue</h3>"
+        + dessins.cartes(
+            (
+                "Erreur des prévisions publiées",
+                pourcent(reel["erreur"]),
+                f"Sur {entier(reel['heures'])} heures prévues puis observées",
+            ),
+            ("Erreur de la normale", pourcent(reel["erreur_normale"]), "La référence à battre"),
+            ("Observé dans la plage", pourcent(reel["dans_plage"]), "L'objectif est de 80\u00a0%"),
         )
-    st.caption(texte)
+    )
 
 
 LIBELLES_PREVISION = {
     "veille": "Même heure la veille",
     "saisonniere": "Normale des 4 semaines",
-    "boosting": "Gradient boosting",
+    "boosting": "Modèle entraîné",
 }

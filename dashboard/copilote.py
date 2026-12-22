@@ -13,7 +13,7 @@ import html
 import os
 import time
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -34,8 +34,7 @@ from emissair.agent.loop import (
 )
 from emissair.agent.quota import QUESTION_MAX_USD
 from emissair.agent.tools import Artifact, Toolbox
-from socle.chargement import attente
-from socle.reglages import logger
+from emissair.edition import nom_du_modele
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -173,6 +172,9 @@ def figure_for(artifact: Artifact, theme: Theme):
         else:
             fig = px.bar(frame, x=x, y=y, color=couleur, color_discrete_sequence=palette)
         theme.style_fig(fig, height=max(280, min(560, 34 * len(frame) + 80)))
+        # Des barres couchées se comparent le long de l'axe des valeurs.
+        fig.update_xaxes(showgrid=True)
+        fig.update_yaxes(showgrid=False)
     elif genre == "line":
         fig = px.line(frame, x=x, y=y, color=couleur, color_discrete_sequence=palette)
         fig.update_traces(line={"width": 2.2})
@@ -207,8 +209,14 @@ def _meta_html(meta: dict[str, Any]) -> str:
     if meta.get("cost_usd") is not None:
         parties.append(f"{meta['cost_usd']:.3f} $".replace(".", ","))
     if meta.get("model"):
-        parties.append(f"modèle {html.escape(meta['model'])}")
+        parties.append(html.escape(nom_du_modele(meta["model"])))
     return f'<p class="turn-meta">{", ".join(parties)}</p>'
+
+
+def sans_image(reponse: str) -> str:
+    """Une réponse sans image : un nom venu des données pourrait en glisser une,
+    et le navigateur du visiteur irait la chercher chez n'importe qui."""
+    return reponse.replace("![", "!\\[").replace("<img", "&lt;img")
 
 
 def _question_html(question: str) -> str:
@@ -330,7 +338,7 @@ def render_turn(
         )
     if turn.get("answer"):
         st.markdown(BYLINE, unsafe_allow_html=True)
-        st.markdown(turn["answer"])
+        st.markdown(sans_image(turn["answer"]))
 
     _render_figures(turn, theme, cle)
     if vers_globe is not None and not turn.get("error"):
@@ -367,7 +375,7 @@ def _run_question(question: str, agent: CopilotAgent) -> dict[str, Any]:
         for evenement in agent.run(question, historique):
             if isinstance(evenement, TextDelta):
                 tampon += evenement.text
-                zone_texte.markdown(tampon + " ▍")
+                zone_texte.markdown(sans_image(tampon) + " ▍")
             elif isinstance(evenement, ThinkingDelta):
                 tour["thinking"] += evenement.text
             elif isinstance(evenement, ToolCall):
@@ -415,7 +423,7 @@ def _run_question(question: str, agent: CopilotAgent) -> dict[str, Any]:
                     "model": evenement.model,
                 }
                 statut.update(label="Réponse prête", state="complete", expanded=False)
-                zone_texte.markdown(evenement.answer)
+                zone_texte.markdown(sans_image(evenement.answer))
             elif isinstance(evenement, Failed):
                 tour["error"] = evenement.message
                 statut.update(label="Réponse interrompue", state="error", expanded=False)
@@ -457,7 +465,7 @@ def page_copilot(
           sur le trafic aérien</div>
           <p class="page-lede">Claude lit la description des tables, écrit la requête SQL,
           l'exécute sur l'entrepôt en lecture seule, puis répond en citant les chiffres
-          obtenus. Sous chaque réponse, les requêtes exécutées restent consultables.</p>
+          obtenus. Ses requêtes restent visibles sous chaque réponse.</p>
         </div>
         """,
         unsafe_allow_html=True,
@@ -488,11 +496,8 @@ def page_copilot(
     if not actif:
         st.markdown(
             """
-            <div class="page-note"><b>Le copilote n'est pas activé sur ce déploiement.</b>
-            Aucune clé d'API Anthropic n'y est configurée. Le reste du tableau de bord
-            fonctionne normalement. Pour l'activer, ajoutez <code>ANTHROPIC_API_KEY</code>
-            aux secrets de l'application, ou lancez en local
-            <code>emissair ask "votre question"</code>.</div>
+            <div class="page-note"><b>Le copilote est en pause.</b> Il lui manque sa clé d'accès à
+            Claude. Le reste du site fonctionne.</div>
             """,
             unsafe_allow_html=True,
         )
@@ -514,9 +519,7 @@ def page_copilot(
         reponse = st.container()
 
     saisie = hote.chat_input(
-        "Votre question sur le trafic aérien"
-        if actif
-        else "Copilote non activé sur ce déploiement",
+        "Votre question sur le trafic aérien" if actif else "Le copilote est en pause",
         disabled=not actif or restantes == 0,
         max_chars=garde_fous.QUESTION_CARACTERES_MAX,
     )
@@ -548,143 +551,3 @@ def page_copilot(
         garde_fous.daily_spend().regler("questions", QUESTION_MAX_USD, cout)
     st.session_state["copilot_reponse_neuve"] = time.time()
     st.rerun()
-
-
-# ---------------------------------------------------------------------------
-# Briefing horaire (page Radar)
-# ---------------------------------------------------------------------------
-@st.cache_data(ttl=3600, show_spinner=False, max_entries=8)
-def cached_briefing(snapshot_key: str, database: str) -> dict[str, Any]:
-    """Un briefing par releve : au plus un appel au modele par heure, toutes sessions confondues.
-
-    Une exception n'est PAS mise en cache par Streamlit : un echec passager
-    sera retente au rendu suivant au lieu d'etre fige pour une heure.
-    """
-    from emissair.agent.briefing import collect_facts, write_briefing
-    from emissair.agent.sql import Sandbox
-
-    _ = snapshot_key
-    briefing = write_briefing(collect_facts(Sandbox(Path(database))), client=anthropic_client())
-    garde_fous.daily_spend().add("briefings", briefing.cost_usd)
-    return asdict(briefing)
-
-
-def render_briefing(database: Path, snapshot_key: str) -> None:
-    if not agent_available() or os.environ.get("SKYTRACE_BRIEFING", "1") == "0":
-        return
-    if garde_fous.budget_epuise():
-        return
-    try:
-        with attente("Claude rédige la lecture du relevé"):
-            briefing = cached_briefing(snapshot_key, str(database))
-    except Exception:  # noqa: BLE001 - la page se lit très bien sans ce résumé
-        logger.warning("Lecture du relevé indisponible", exc_info=True)
-        return
-
-    points = "".join(
-        '<div class="brief-point">'
-        f"<dt>{html.escape(p['etiquette'])}</dt>"
-        f'<dd><span class="v">{html.escape(p["chiffre"])}</span>{html.escape(p["texte"])}</dd>'
-        "</div>"
-        for p in briefing["points"]
-    )
-    vigilance = (
-        f'<p class="brief-note">À garder en tête : {html.escape(briefing["vigilance"])}</p>'
-        if briefing.get("vigilance")
-        else ""
-    )
-    st.markdown(
-        f"""
-        <section class="brief">
-          <div>
-            <p class="byline">Lecture rédigée par Claude, à partir de six requêtes SQL fixes
-            sur le relevé du {html.escape(snapshot_key)} UTC</p>
-            <div class="brief-title" role="heading" aria-level="2">{html.escape(briefing["titre"])}</div>
-            <p class="brief-lede">{html.escape(briefing["resume"])}</p>
-            {vigilance}
-          </div>
-          <dl class="brief-points">{points}</dl>
-        </section>
-        """,
-        unsafe_allow_html=True,
-    )
-
-
-# ---------------------------------------------------------------------------
-# « Expliquer ce graphique » (sous chaque graphique)
-# ---------------------------------------------------------------------------
-#: Lectures gardées en mémoire, toutes sessions confondues.
-LECTURES_MAX = 300
-
-
-@st.cache_resource(show_spinner=False)
-def lectures() -> dict[str, dict[str, Any]]:
-    """Lectures déjà rédigées, par graphique ET par données.
-
-    Deux visiteurs devant le même graphique, sur les mêmes données, partagent
-    la même lecture : un seul appel au modèle par graphique et par mise à
-    jour de l'entrepôt, quel que soit le nombre de clics.
-    """
-    return {}
-
-
-def render_lecture(figure: Any, cle: str, titre: str) -> None:
-    """Le bouton sous un graphique, puis les trois lignes de lecture une fois demandées."""
-    if not agent_available() or os.environ.get("SKYTRACE_LECTURE", "1") == "0":
-        return
-    from emissair.agent.lecture import donnees_de_la_figure, empreinte, expliquer
-
-    donnees = donnees_de_la_figure(figure, titre)
-    if not donnees["series"]:
-        return
-    identifiant = f"{cle}:{empreinte(donnees)}"
-    ouvertes = st.session_state.setdefault("lectures_ouvertes", set())
-    if identifiant not in ouvertes:
-        if not st.button(
-            "Expliquer ce graphique",
-            key=f"lecture_{cle}",
-            type="tertiary",
-            help="Trois lignes rédigées par Claude d'après les données exactes du graphique.",
-        ):
-            return
-        ouvertes.add(identifiant)
-
-    memoire = lectures()
-    if identifiant not in memoire:
-        if garde_fous.budget_epuise() or not garde_fous.quota_lectures().try_consume():
-            st.caption("Plafond de lectures du jour atteint sur la démo. Revenez demain.")
-            return
-        try:
-            with attente("Claude lit le graphique"):
-                memoire[identifiant] = expliquer(donnees, client=anthropic_client())
-            garde_fous.daily_spend().add("lectures", memoire[identifiant].get("cout_usd"))
-        except Exception:  # noqa: BLE001 - une lecture manquée ne casse pas la page
-            ouvertes.discard(identifiant)
-            st.caption("Lecture indisponible pour le moment.")
-            return
-        while len(memoire) > LECTURES_MAX:
-            memoire.pop(next(iter(memoire)))
-
-    lecture = memoire[identifiant]
-    if not lecture["lignes"]:
-        st.caption("Aucune phrase n'a passé la vérification des chiffres : rien à afficher.")
-        return
-    n = lecture["chiffres_verifies"]
-    note = (
-        f"{n} chiffre{'s' if n > 1 else ''} vérifié{'s' if n > 1 else ''} contre les "
-        "données du graphique"
-        if n
-        else "Aucun chiffre cité"
-    )
-    if lecture["retirees"]:
-        note += f" ; {lecture['retirees']} phrase(s) retirée(s), un chiffre n'y était pas justifié"
-    points = "".join(f"<li>{html.escape(ligne)}</li>" for ligne in lecture["lignes"])
-    st.markdown(
-        '<div class="lecture">'
-        '<p class="byline">Lecture rédigée par Claude, d’après les '
-        f"{lecture['points']} points du graphique</p>"
-        f"<ul>{points}</ul>"
-        f'<p class="lecture-note">{html.escape(note)}.</p>'
-        "</div>",
-        unsafe_allow_html=True,
-    )

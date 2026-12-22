@@ -21,7 +21,7 @@ SECRETS = (
     "SKYTRACE_R2_ACCESS_KEY_ID",
     "SKYTRACE_R2_SECRET_ACCESS_KEY",
     # Couche agent : clé d'API et réglages de coût, facultatifs. Sans clé,
-    # le copilote et le briefing restent en veille, le reste fonctionne.
+    # le copilote reste en veille, le reste fonctionne.
     "ANTHROPIC_API_KEY",
     "SKYTRACE_AGENT_MODEL",
     "SKYTRACE_AGENT_EFFORT",
@@ -29,8 +29,6 @@ SECRETS = (
     "SKYTRACE_AGENT_VISITOR_LIMIT",
     "SKYTRACE_AGENT_DAILY_LIMIT",
     "SKYTRACE_AGENT_DAILY_BUDGET_USD",
-    "SKYTRACE_BRIEFING",
-    "SKYTRACE_BRIEFING_MODEL",
 )
 
 

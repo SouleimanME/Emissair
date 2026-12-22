@@ -16,9 +16,10 @@ from __future__ import annotations
 
 import html
 import math
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
 from itertools import pairwise
+from typing import NamedTuple
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
@@ -54,6 +55,84 @@ def champ(page: str, titre: str, chapeau: str = "") -> str:
         f'<div class="ouverture" data-champ="{html.escape(page)}">'
         f'<div role="heading" aria-level="1" class="grand">{titre}</div>{dessous}</div>'
     )
+
+
+# ---------------------------------------------------------------------------
+# Un classement : un nom, une barre, sa valeur
+# ---------------------------------------------------------------------------
+class Barre(NamedTuple):
+    nom: str
+    longueur: float
+    #: Ce qui s'écrit au bout : la mesure, avec son unité.
+    valeur: str
+    note: str = ""
+    #: Un mot de `client/rubriques.css` : `gris`, `bleu`, `bon`, `alerte`.
+    ton: str = ""
+    #: Une couleur exacte, quand la barre sert aussi de légende à la carte.
+    couleur: str = ""
+
+
+def classement(barres: Sequence[Barre], legende: str, fort: float = 0) -> str:
+    """Des barres horizontales, chacune avec son nom et sa valeur : ni axe, ni légende.
+
+    `fort` est la longueur d'une barre pleine ; deux listes voisines la partagent.
+    """
+    fort = fort or max((b.longueur for b in barres), default=0) or 1
+    lignes = "".join(
+        f'<li{f" class={b.ton}" if b.ton else ""} style="--l:{100 * b.longueur / fort:.1f}%'
+        f'{f";--c:{b.couleur}" if b.couleur else ""}">'
+        f'<span class="nom">{texte(b.nom)}{f"<small>{texte(b.note)}</small>" if b.note else ""}</span>'
+        f'<span class="file">{"<i></i>" if b.longueur else ""}<b>{texte(b.valeur)}</b></span></li>'
+        for b in barres
+    )
+    return f'<ul class="classement" aria-label="{html.escape(legende)}">{lignes}</ul>'
+
+
+def cartes(*mesures: tuple[str, str, str]) -> str:
+    """Quelques chiffres côte à côte : un libellé, une valeur, une précision."""
+    return (
+        '<dl class="cartes">'
+        + "".join(
+            f"<div><dt>{texte(libelle)}</dt><dd><b>{texte(valeur)}</b>"
+            f"{f'<span>{texte(note)}</span>' if note else ''}</dd></div>"
+            for libelle, valeur, note in mesures
+        )
+        + "</dl>"
+    )
+
+
+def fiche(champs: Mapping[str, str]) -> str:
+    """Un nom et une valeur par ligne, échappés : ils viennent de registres publics."""
+    return (
+        '<dl class="fiche">'
+        + "".join(
+            f"<div><dt>{texte(nom)}</dt><dd>{texte(valeur)}</dd></div>"
+            for nom, valeur in champs.items()
+        )
+        + "</dl>"
+    )
+
+
+class Html(str):
+    """Du HTML déjà échappé, qu'un tableau écrit tel quel."""
+
+
+def tableau(colonnes: Sequence[str], lignes: Iterable[Sequence[str]]) -> str:
+    """Un petit tableau, lu en entier : sur un téléphone, chaque ligne devient une fiche.
+
+    Les cellules sont échappées ; une cellule `Html` passe telle quelle.
+    """
+    corps = "".join(
+        "<tr>"
+        + "".join(
+            f'<td data-c="{html.escape(c)}">{v if isinstance(v, Html) else texte(v)}</td>'
+            for c, v in zip(colonnes, ligne, strict=True)
+        )
+        + "</tr>"
+        for ligne in lignes
+    )
+    entete = "".join(f'<th scope="col">{html.escape(c)}</th>' for c in colonnes)
+    return f'<table class="tableau"><thead><tr>{entete}</tr></thead><tbody>{corps}</tbody></table>'
 
 
 # ---------------------------------------------------------------------------

@@ -30,12 +30,7 @@ def render_journal() -> None:
     except duckdb.CatalogException:
         editions = pd.DataFrame()
     if editions.empty:
-        st.markdown(
-            "<p class='brief-lede'>Le premier numéro paraîtra le lendemain de la première "
-            "journée refermée après la mise en service : la collecte le rédige une fois par "
-            "jour, puis il s'ajoute à l'archive.</p>",
-            unsafe_allow_html=True,
-        )
+        st.html('<p class="doux">Le premier numéro paraîtra demain.</p>')
         return
 
     jours = [pd.Timestamp(j).date() for j in editions["jour"]]
@@ -44,7 +39,6 @@ def render_journal() -> None:
         options=range(len(jours)),
         format_func=lambda i: edition.jour_lisible(jours[i]).capitalize(),
         key="journal_edition",
-        help="Une édition par journée UTC, la plus récente en premier.",
     )
     st.markdown(
         edition.edition_html(json.loads(editions["edition"].iloc[rang])),

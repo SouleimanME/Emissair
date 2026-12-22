@@ -40,8 +40,18 @@
 .enorme, .chiffres b{ font-stretch:125%; font-weight:700; letter-spacing:-.03em; line-height:1; font-variant-numeric:tabular-nums; }
 .doux{ color:var(--muted); max-width:66ch; }
 .deux{ display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:clamp(24px, 5vw, 80px); align-items:start; }
+.paire{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:clamp(32px, 5vw, 80px); align-items:start; }
 .stHtml section{ margin:clamp(20px, 3vw, 44px) 0; }
 .stHtml section h2{ padding:0; }
+.stHtml section h3:not(:first-child){ margin-top:clamp(28px, 3vw, 44px); }
+/* Deux colonnes, memes rangees : les titres et les listes commencent ensemble. */
+.paire.alignee > div{ display:grid; grid-template-rows:subgrid; grid-row:span 3; }
+.paire.alignee{ row-gap:0; }
+.cartes + .paire{ margin-top:clamp(28px, 3vw, 44px); }
+@media (max-width:767px){ .paire.alignee > div + div{ margin-top:36px; } }
+.uni{ white-space:nowrap; }
+/* L'indice 2 de CO2 et de NO2 : la fonte des titres ne l'a pas. */
+sub{ position:relative; top:.24em; font-size:.62em; line-height:0; vertical-align:baseline; }
 .recit{ display:grid; gap:16px; font-size:1.1875rem; }
 .recit p{ margin:0; font-size:inherit; max-width:62ch; }
 
@@ -61,6 +71,45 @@
 .heures b{ display:block; color:#fff; font:700 1rem/1.3 'Archivo',sans-serif; }
 .heures > i:hover span{ display:block; }
 .heures > i:hover::before{ opacity:.7; } .heures > i:hover::after{ opacity:1; }
+
+/* -- Un classement : un nom, une barre, sa valeur au bout ----------------- */
+.classement{ container-type:inline-size; clear:both; list-style:none; margin:18px 0 0 !important; padding:0 !important; }
+.classement li{ display:grid; grid-template-columns:minmax(0, 17rem) minmax(0, 1fr); gap:4px 20px; align-items:center;
+  min-height:42px; margin:0; padding:5px 0; border-top:1px solid var(--line); }
+.classement li:last-child{ border-bottom:1px solid var(--line); }
+.classement .nom{ font-size:1rem; line-height:1.25; overflow-wrap:anywhere; }
+.classement small{ display:block; color:var(--muted); font-size:.875rem; }
+.classement .file{ display:flex; align-items:center; gap:12px; }
+.classement i{ flex:none; height:14px; width:max(3px, calc(var(--l) * .74)); border-radius:3px; background:var(--c, var(--accent)); }
+.classement b{ padding:0; font-family:inherit; font-size:1rem; font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.classement .gris{ --c:var(--line-strong); } .classement .bleu{ --c:var(--ai); } .classement .bon{ --c:#2E8B62; } .classement .alerte{ --c:#C9541F; }
+/* Etroit (telephone, demi-colonne) : le nom et sa valeur, la barre dessous. */
+@container (max-width:560px){
+  .classement li{ grid-template-columns:minmax(0, 1fr) auto; padding:9px 0 11px; }
+  .classement .file{ display:contents; }
+  .classement i{ grid-column:1 / -1; order:3; width:max(3px, var(--l)); height:10px; }
+}
+
+/* -- Quelques chiffres cote a cote --------------------------------------- */
+.cartes{ display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:0 32px; margin:20px 0 0 !important; padding:0 !important; }
+.cartes > div{ padding:14px 0 18px; border-top:2px solid var(--ink); }
+.cartes dt{ color:var(--muted); font-size:.9375rem; } .cartes dd{ margin:4px 0 0 !important; padding:0; display:grid; gap:4px; }
+.cartes b{ font-stretch:112%; font-weight:650; font-size:clamp(1.5rem, 2.2vw, 2rem); line-height:1.15; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+.cartes dd span{ color:var(--muted); font-size:.9375rem; line-height:1.4; }
+
+/* -- La fiche d'un avion -------------------------------------------------- */
+.fiche-titre small{ display:inline-block; margin-left:10px; padding:2px 10px; border:1px solid var(--warn); border-radius:4px; color:var(--warn); font-size:.875rem; font-weight:500; vertical-align:middle; letter-spacing:0; }
+.fiche-titre span{ display:block; margin-top:4px; color:var(--muted); font-size:1.0625rem; font-weight:400; font-stretch:100%; letter-spacing:0; }
+.credit{ margin:4px 0; color:var(--muted); font-size:.875rem; } .credit a{ color:var(--ai) !important; }
+.fiche{ columns:2 240px; column-gap:40px; margin:8px 0 !important; padding:0 !important; }
+.fiche > div{ break-inside:avoid; display:flex; justify-content:space-between; gap:16px; padding:8px 0; border-bottom:1px solid var(--line); }
+.fiche dt{ color:var(--muted); } .fiche dd{ margin:0 !important; text-align:right; font-weight:600; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+
+/* -- Un petit tableau ----------------------------------------------------- */
+.tableau{ width:100%; margin:12px 0; border-collapse:collapse; font-size:1rem; font-variant-numeric:tabular-nums; }
+.tableau :is(th, td){ border:0; border-bottom:1px solid var(--line); padding:12px 20px 12px 0; text-align:left; vertical-align:top; line-height:1.4; overflow-wrap:anywhere; }
+.tableau th{ color:var(--muted); font-size:.875rem; font-weight:500; border-bottom-color:var(--line-strong); }
+.tableau a{ color:var(--ai) !important; }
 
 /* -- Trafic : le ciel de Paris, heure par heure -------------------------- */
 .tete-trafic{ grid-template-columns:minmax(0,1fr) auto; gap:16px 56px; align-items:end; }
@@ -199,7 +248,7 @@ html[data-emissair="dark"]{ --trainee:#8FBDF5; }
   .axe i{ width:calc(var(--l) * .24); }
   .flottes .moins strong{ right:calc(50% + var(--l) * .24 + 8px); } .flottes .plus strong{ left:calc(50% + var(--l) * .24 + 8px); }
   .journal{ grid-template-columns:minmax(0,1fr); }
-  .deux, .escale, .tete-trafic, .pied{ grid-template-columns:minmax(0,1fr); }
+  .deux, .paire, .escale, .tete-trafic, .pied{ grid-template-columns:minmax(0,1fr); }
   .enorme{ grid-area:auto; font-size:20vw; }
   .chiffres{ grid-template-columns:1fr 1fr; gap:18px; } .chiffres li:first-child{ grid-column:1 / -1; }
   .midis span:nth-child(even){ display:none; }
@@ -207,8 +256,14 @@ html[data-emissair="dark"]{ --trainee:#8FBDF5; }
   .escadrille .vol{ grid-column:1 / -1; order:3; gap:4px; } .vol i{ width:min(22px, 5.4vw); height:min(22px, 5.4vw); }
   .bornes span:nth-child(2){ text-align:center; }
   .trainees .nom{ font-size:.9375rem; }
-  .passages span{ font-size:.6875rem; white-space:normal; line-height:1.1; } .passages li:nth-child(even) span{ visibility:hidden; }
+  .passages span{ font-size:.75rem; white-space:normal; line-height:1.1; } .passages li:nth-child(even) span{ visibility:hidden; }
   .passages b{ font-size:.875rem; }
   .chaine{ grid-template-columns:minmax(0,1fr); gap:26px; } .chaine::before{ inset:0 auto 30px 9px; width:2px; height:auto; } .chaine li{ padding:0 0 0 40px; }
   .annexes{ grid-template-columns:minmax(0,1fr); }
+  /* Une ligne devient une fiche : chaque valeur garde le nom de sa colonne. */
+  .cartes{ grid-template-columns:minmax(0,1fr); }
+  .tableau thead{ display:none; }
+  .tableau tr{ display:block; padding:12px 0; border-bottom:1px solid var(--line); }
+  .tableau td{ display:grid; grid-template-columns:7.5rem minmax(0,1fr); gap:12px; padding:3px 0; border:0; }
+  .tableau td::before{ content:attr(data-c); color:var(--muted); font-size:.9375rem; } .tableau td:empty{ display:none; }
 }

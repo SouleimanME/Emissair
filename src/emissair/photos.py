@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -32,6 +33,8 @@ PHOTOS_URL = "https://api.planespotters.net/pub/photos/hex/{icao24}"
 #: L'URL de contact est surchargeable : quiconque reprend le projet doit
 #: pouvoir se declarer aupres de la source plutot que d'usurper la nôtre.
 CONTACT_URL = os.environ.get("SKYTRACE_CONTACT_URL", "https://github.com/SouleimanME/Emissair")
+#: Le site, et le serveur de ses images.
+DOMAINES = ("planespotters.net", "plnspttrs.net")
 USER_AGENT = f"emissair/0.1 (+{CONTACT_URL})"
 
 
@@ -83,13 +86,24 @@ def fetch_photo(
 
     photo = photos[0]
     thumbnail = (photo.get("thumbnail_large") or photo.get("thumbnail") or {}).get("src")
-    if not thumbnail:
+    if not _de_la_source(thumbnail):
         return None
 
     return AircraftPhoto(
         thumbnail_url=thumbnail,
         photographer=photo.get("photographer"),
-        page_url=photo.get("link"),
+        page_url=lien if _de_la_source(lien := photo.get("link")) else None,
+    )
+
+
+def _de_la_source(adresse: object) -> bool:
+    """Une adresse https de Planespotters : le reste n'entre pas dans la page."""
+    if not isinstance(adresse, str):
+        return False
+    morceaux = urlsplit(adresse)
+    hote = morceaux.hostname or ""
+    return morceaux.scheme == "https" and any(
+        hote == domaine or hote.endswith(f".{domaine}") for domaine in DOMAINES
     )
 
 

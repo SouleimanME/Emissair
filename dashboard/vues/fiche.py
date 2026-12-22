@@ -14,8 +14,9 @@ from emissair import routes, vols
 from emissair.photos import fetch_photo, looks_military
 from socle.entrepot import load
 from socle.graphes import graphique, style_fig
-from socle.texte import moment_lisible, nombre, phase_label
+from socle.texte import moment_lisible, nombre, phase_label, pluriel
 from socle.theme import jetons
+from vues import dessins
 from vues.parcours import lignes_horaires
 
 #: Une position et l'identité de son appareil : ce que la fiche et les filtres
@@ -66,14 +67,7 @@ def aircraft_photo(icao24: str) -> dict | None:
 
 
 def aircraft_history(icao24: str) -> pd.DataFrame:
-    """Relevés successifs d'un appareil donné.
-
-    Un appareil n'est pas vu une fois : la médiane est de cinq relevés, et le
-    plus suivi en compte quarante-trois. La fiche montrait pourtant un
-    instant isolé, alors que la profondeur temporelle est justement ce que ce
-    projet accumule. La requête est bornée à l'adresse OACI, donc elle lit
-    quelques dizaines de lignes.
-    """
+    """Tous les relevés d'un appareil."""
     return load(
         """
         select snapshot_at, barometric_altitude_ft, ground_speed_kt, flight_phase
@@ -87,19 +81,11 @@ def aircraft_history(icao24: str) -> pd.DataFrame:
 
 def render_history(icao24: str, cle: str = "carte") -> None:
     """Courbe d'altitude de l'appareil, sur toute la fenêtre d'observation."""
-    # Une adresse OACI 24 bits est SIX caractères hexadecimaux et rien
-    # d'autre. La valeur vient d'une sélection sur la carte, donc de notre
-    # propre donnée, mais elle finit dans une requête : on la valide plutôt
-    # que de faire confiance a sa provenance.
     if len(icao24) != 6 or any(c not in "0123456789abcdef" for c in icao24.lower()):
         return
 
     historique = aircraft_history(icao24.lower())
     if len(historique) < 2:
-        st.caption(
-            "Un seul relevé pour cet appareil : la courbe apparaît dès le "
-            "deuxième passage du collecteur."
-        )
         return
 
     courbe = px.line(
@@ -109,19 +95,21 @@ def render_history(icao24: str, cle: str = "carte") -> None:
         markers=True,
         labels={"snapshot_at": "", "barometric_altitude_ft": "Altitude (ft)"},
     )
-    courbe.update_traces(line={"width": 2.2, "color": jetons()["accent"]}, marker={"size": 5})
-    style_fig(courbe, height=190)
+    courbe.update_traces(
+        line={"width": 2.2, "color": jetons()["accent"]},
+        marker={"size": 6},
+        hovertemplate="%{y:,.0f} ft<br>%{x|%d/%m %H:%M} UTC<extra></extra>",
+    )
+    style_fig(courbe, height=260)
+    st.html("<h3>Son altitude, relevé par relevé</h3>")
     courbe.update_layout(margin={"l": 8, "r": 8, "t": 6, "b": 4}, showlegend=False)
     graphique(
         courbe,
         "altitude_appareil" if cle == "carte" else f"altitude_appareil_{cle}",
-        "Altitude de l'appareil sur ses derniers relevés",
     )
     st.caption(
-        f"{len(historique)} relevés de cet appareil depuis le début de la "
-        "collecte. Les points ne sont pas une trajectoire : entre deux "
-        "relevés, l'appareil a parcouru des centaines de kilomètres dont rien "
-        "n'est observé."
+        f"{pluriel(len(historique), 'relevé')} depuis le début de la collecte. Le trait relie des "
+        "relevés espacés d'une heure au moins : ce n'est pas la trajectoire."
     )
 
 
@@ -160,12 +148,10 @@ def render_rotations(icao24: str) -> None:
     if liste.empty:
         return
 
-    st.markdown("**Derniers vols**")
-    st.markdown(vols.rotations_html(liste, moment_lisible), unsafe_allow_html=True)
+    st.html("<h3>Ses derniers vols</h3>" + vols.rotations_html(liste, moment_lisible))
     st.caption(
-        "Vols reconstitués à partir des relevés. Un code plein a été vu au sol ; un code "
-        "estompé est déduit d'une montée, d'une approche ou d'une escale ; « ? » n'a pas "
-        "été observé. L'heure est celle du premier relevé en vol."
+        "Reconstitués à partir des relevés. Un code en gras a été vu au sol, un code estompé est "
+        "déduit, « ? » n'a pas été observé. L'heure est celle du premier relevé en vol."
     )
 
 
@@ -215,7 +201,7 @@ def _mesure(aircraft: dict, cle: str, unite: str) -> str:
     if _absente(brute):
         return "-"
     # Le degré se colle au nombre ; les autres unités s'en séparent.
-    espace = "" if unite.startswith("°") else " "
+    espace = "" if unite.startswith("°") else "\u00a0"
     return f"{nombre(float(brute))}{espace}{unite}"
 
 
@@ -232,22 +218,19 @@ def _annee(aircraft: dict) -> str:
 
 def _render_photo(icao24: str) -> None:
     photo = aircraft_photo(icao24) if icao24 else None
-    if photo:
-        st.image(photo["thumbnail_url"], width="stretch")
-        credit = photo.get("photographer") or "photographe inconnu"
-        link = photo.get("page_url")
-        # Le crédit n'est pas optionnel : les photos ont un auteur.
-        st.caption(
-            f"Photo : {credit} - [Planespotters]({link})"
-            if link
-            else f"Photo : {credit} (Planespotters)"
-        )
-    else:
-        st.caption(
-            "Aucune photo de cet appareil dans la base Planespotters. "
-            "La couverture est bonne pour les avions de ligne, plus rare "
-            "pour l'aviation d'affaires et les appareils d'État."
-        )
+    if not photo:
+        st.caption("Planespotters n'a pas de photo de cet appareil.")
+        return
+    st.image(photo["thumbnail_url"], width="stretch")
+    # L'auteur vient d'un site ouvert à tous : échappé, jamais lu comme du Markdown.
+    auteur = dessins.texte(photo.get("photographer"), "auteur inconnu")
+    lien = photo.get("page_url")
+    source = (
+        f'<a href="{html.escape(lien)}" rel="noopener">Planespotters</a>'
+        if lien
+        else "Planespotters"
+    )
+    st.html(f'<p class="credit">Photo : {auteur}, {source}</p>')
 
 
 def _render_titre(aircraft: dict, militaire: bool) -> None:
@@ -262,24 +245,8 @@ def _render_titre(aircraft: dict, militaire: bool) -> None:
     )
     title = html.escape(_valeur(aircraft, "callsign", "(sans indicatif)"))
     subtitle = html.escape(exploitant)
-    # Le fragment HTML de la fiche puise dans les mêmes variables CSS que
-    # le reste : une valeur écrite en dur ici dériverait au premier
-    # ajustement de la palette.
-    badge = (
-        "<span style='color:var(--warn);border:1px solid var(--warn);"
-        "border-radius:var(--r-pill);padding:var(--s-0) var(--s-2);"
-        "font-size:var(--t-xs);margin-left:var(--s-2)'>"
-        "ÉTAT / MILITAIRE ?</span>"
-        if militaire
-        else ""
-    )
-    st.markdown(
-        "<div style='font-family:Archivo,sans-serif;"
-        "font-size:var(--t-lg);color:var(--text)'>"
-        f"{title}{badge}</div>"
-        f"<div style='color:var(--muted);margin-bottom:var(--s-3)'>{subtitle}</div>",
-        unsafe_allow_html=True,
-    )
+    pastille = "<small>Sans doute un appareil d'État</small>" if militaire else ""
+    st.html(f'<h3 class="fiche-titre">{title}{pastille}<span>{subtitle}</span></h3>')
 
 
 def _render_itineraire(aircraft: dict, trajet, coherent: bool, depart, contredit: bool) -> None:
@@ -323,9 +290,7 @@ def _render_horaires(aircraft: dict, trajet, coherent: bool, depart: dict | None
     horaires = lignes_horaires(aircraft, trajet, coherent, depart)
     if not horaires:
         return
-    # Sans `unsafe_allow_html` : un nom de ville venu d'une source
-    # exterieure s'affiche tel quel, il ne s'execute pas.
-    st.markdown("\n".join(f"- **{k}** : {v}" for k, v in horaires.items()))
+    st.html(dessins.fiche(horaires))
     sources = []
     if depart:
         sources.append(
@@ -346,33 +311,25 @@ def _render_horaires(aircraft: dict, trajet, coherent: bool, depart: dict | None
 
 
 def _render_caracteristiques(aircraft: dict, militaire: bool) -> None:
-    left, middle, right = st.columns(3)
-    left.metric("Immatriculation", _valeur(aircraft, "registration"))
-    middle.metric("Type", _valeur(aircraft, "aircraft_type"))
-    right.metric("Année", _annee(aircraft))
-
-    left, middle, right = st.columns(3)
-    left.metric("Altitude", _mesure(aircraft, "barometric_altitude_ft", "ft"))
-    middle.metric("Vitesse", _mesure(aircraft, "ground_speed_kt", "kt"))
-    right.metric("Cap", _mesure(aircraft, "heading_deg", "°"))
-
     details = {
-        # `manufacturer` est absent pour environ quatre appareils sur dix ;
-        # le groupe constructeur, lui, est toujours renseigné.
+        "Altitude": _mesure(aircraft, "barometric_altitude_ft", "ft"),
+        "Vitesse": _mesure(aircraft, "ground_speed_kt", "kt"),
+        "Cap": _mesure(aircraft, "heading_deg", "°"),
+        "Phase de vol": phase_label(_valeur(aircraft, "flight_phase")),
+        "Immatriculation": _valeur(aircraft, "registration"),
+        "Type": _valeur(aircraft, "aircraft_type"),
+        # Le constructeur exact manque pour quatre appareils sur dix, pas son groupe.
         "Constructeur": _valeur(aircraft, "manufacturer", "")
         or _valeur(aircraft, "manufacturer_group"),
         "Modèle": _valeur(aircraft, "model"),
+        "Année": _annee(aircraft),
         "Exploitant": _valeur(aircraft, "operator"),
-        "Pays d'immatriculation": pays.en_francais(_valeur(aircraft, "origin_country")),
-        "Phase de vol": phase_label(_valeur(aircraft, "flight_phase")),
-        "Adresse OACI 24 bits": _valeur(aircraft, "aircraft_icao24"),
+        "Pays": pays.en_francais(_valeur(aircraft, "origin_country")),
+        "Adresse OACI": _valeur(aircraft, "aircraft_icao24"),
     }
-    st.markdown("\n".join(f"- **{k}** : {v}" for k, v in details.items() if v not in UNKNOWN))
+    st.html(dessins.fiche({k: v for k, v in details.items() if v not in UNKNOWN}))
     if militaire:
-        st.caption(
-            "L'étiquette État / militaire est une heuristique fondée sur le "
-            "nom de l'exploitant : elle peut se tromper dans les deux sens."
-        )
+        st.caption("« Appareil d'État » est déduit du nom de l'exploitant, et peut être faux.")
 
 
 def render_aircraft_card(

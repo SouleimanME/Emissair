@@ -324,13 +324,13 @@ def _porte_du_carbone() -> tuple[str, str]:
     indice = charger_indice_carbone()
     extremes = extremes_carbone(indice) if indice is not None else None
     if extremes is None:
-        return "Qui émet le moins de CO₂, à distance égale", dessins.mini_trainees()
+        return "Qui émet le moins de CO<sub>2</sub>, à distance égale", dessins.mini_trainees()
     categorie, ici = extremes
     rapport = 100 * (ici.iloc[-1]["indice_efficacite"] / ici.iloc[0]["indice_efficacite"] - 1)
     avions = CATEGORIES_CARBONE.get(categorie, categorie).lower()
     return (
         f"À distance égale, entre {avions}, une compagnie peut émettre {decimal(rapport, 0)}\u00a0% "
-        "de CO₂ de plus qu'une autre",
+        "de CO<sub>2</sub> de plus qu'une autre",
         dessins.mini_trainees(),
     )
 

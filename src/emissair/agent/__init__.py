@@ -9,9 +9,7 @@ rend interrogeable par un agent Claude, sans rien lui ceder de ses garanties :
     tools.py       les outils exposes a l'agent, et leurs artefacts
     prompts.py     la consigne systeme, et ce qu'elle interdit
     loop.py        la boucle agent (Messages API + outils), en evenements
-    briefing.py    le briefing horaire : faits calcules, redaction par Claude
     journal.py     le Journal du ciel : une edition par jour, chiffres verifies
-    lecture.py     « Expliquer ce graphique » : trois lignes sur les donnees de la figure
     quota.py       garde-fous de cout pour un deploiement public
     evals.py       jeu d'evaluation : l'agent est note contre le SQL de reference
     mcp_server.py  les memes outils, exposes en serveur MCP

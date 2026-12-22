@@ -8,7 +8,6 @@ import zlib
 from datetime import UTC, datetime
 
 import pandas as pd
-import plotly.express as px
 import pydeck as pdk
 import streamlit as st
 from pydeck.types import String as PdkString
@@ -18,10 +17,11 @@ import recherche
 from emissair import live
 from socle.cadre import choix_obligatoire, section
 from socle.entrepot import load
-from socle.graphes import graphique, style_fig
 from socle.reglages import SETTINGS
-from socle.texte import nombre, phase_label
+from socle.texte import nombre, phase_label, pluriel, pourcent
 from socle.theme import couleurs_phases, is_handheld, jetons, rgb_phases
+from vues import dessins
+from vues.dessins import Barre
 from vues.fiche import AVION_SQL, premier_appareil, render_aircraft_card
 from vues.filtres import active_filters, apply_filters, noms_de_compagnies, render_filters
 from vues.fond import (
@@ -252,7 +252,7 @@ def _traduire(colonne: pd.Series, libelle) -> pd.Series:
 
 def _mesure(colonne: pd.Series, unite: str) -> list[str]:
     """« 35 000 ft » ; un tiret quand la valeur manque."""
-    return ["-" if v != v else f"{nombre(v)} {unite}" for v in colonne.astype(float)]
+    return ["-" if v != v else f"{nombre(v)}\u00a0{unite}" for v in colonne.astype(float)]
 
 
 def _cadrage(plotted: pd.DataFrame, handheld: bool) -> tuple[float, float]:
@@ -328,38 +328,25 @@ def _infobulle() -> dict:
     }
 
 
-def _render_legende(n: int, ecartees: int, direct: live.Direct | None, handheld: bool) -> None:
-    """Ce que la carte montre, ce qu'elle écarte, et pourquoi elle a des vides."""
+def _render_legende(n: int, ecartees: int, direct: live.Direct | None) -> None:
+    """Combien d'avions, de quand, et pourquoi la carte a des vides."""
     if direct is not None:
-        compte = (
-            f"{nombre(n)} aéronefs en ce moment, lus chez OpenSky à "
-            f"{direct.lu_le:%H h %M} UTC, mis à jour toutes les "
-            f"{-(-live.intervalle_s(SETTINGS) // 60)} minutes environ. "
+        quand = (
+            f"{direct.lu_le:%H} h {direct.lu_le:%M} UTC, mis à jour toutes les "
+            f"{-(-live.intervalle_s(SETTINGS) // 60)} minutes environ"
         )
     else:
-        compte = f"{nombre(n)} aéronefs du dernier relevé. "
+        quand = "au dernier relevé"
+    compte = f"**{nombre(n)} avions**, {quand}. "
     if ecartees:
-        compte += f"{ecartees} position(s) écartée(s), transmises il y a plus de cinq minutes. "
-    biais = (
-        "**Les zones vides ne sont pas des zones sans trafic** : le "
-        "réseau OpenSky repose sur des récepteurs bénévoles, denses en "
-        "Europe et en Amérique du Nord, rares ailleurs. Les volumes ne "
-        "sont pas comparables d'une région à l'autre."
-    )
-    if handheld:
-        # Six lignes de légende sous une carte de 400 pixels, c'est un
-        # mur de texte. On garde l'avertissement sur le biais - il
-        # conditionne la lecture de la carte, on ne peut pas le
-        # supprimer - et on renvoie le reste à la version large.
-        st.caption(compte + "Toucher un appareil affiche sa fiche.")
-        st.caption(biais)
-    else:
-        st.caption(
-            compte + "Cliquer sur un appareil affiche sa fiche ; Ctrl + molette "
-            "zoome. Chaque "
-            "silhouette est orientée selon le cap réel ; la couleur "
-            "indique la phase de vol. " + biais
+        compte += (
+            f"{pluriel(ecartees, 'position')} de plus de cinq minutes "
+            f"{'ne sont pas affichées' if ecartees > 1 else 'n’est pas affichée'}. "
         )
+    st.caption(
+        compte + "Cliquez sur un avion pour ouvrir sa fiche. Les zones vides manquent surtout de "
+        "récepteurs, pas d'avions."
+    )
 
 
 def _render_carte(latest: pd.DataFrame, ecartees: int, direct: live.Direct | None) -> None:
@@ -411,70 +398,37 @@ def _render_carte(latest: pd.DataFrame, ecartees: int, direct: live.Direct | Non
         selection_mode="single-object",
         key=cle_carte,
     )
-    _render_legende(len(plotted), ecartees, direct, handheld)
+    _render_legende(len(plotted), ecartees, direct)
     render_aircraft_card(avion, trajet, coherent, depart=depart, contredit=contredit)
 
 
 def _render_phases(latest_all: pd.DataFrame, latest: pd.DataFrame) -> None:
-    """La répartition par phase de vol, et deux médianes."""
-    # Le camembert se calculé sur les données NON filtrées par phase :
-    # sinon, cliquer sur "croisiere" ne laisserait qu'une seule part et
-    # l'on ne pourrait plus revenir en arriere depuis le graphe.
-    phase_source = apply_filters(latest_all, sauf="flight_phase")
-
-    phases = phase_source.groupby("flight_phase").size().reset_index(name="aeronefs")
-    phases["libelle"] = phases["flight_phase"].map(phase_label)
-    selected_phase = active_filters().get("flight_phase")
-    # BARRES HORIZONTALES PLUTOT QU'UN CAMEMBERT. Cinq parts dans une
-    # colonne étroite obligeaient Plotly à incliner les étiquettes,
-    # qui finissaient par se chevaucher et déborder du cercle - c'était
-    # l'élément le plus laid de la page. Des barres alignées se lisent
-    # mieux : l'œil compare des longueurs sur une base commune, pas des
-    # angles. Et le libellé tient à côté, horizontal, toujours lisible.
-    phases = phases.sort_values("aeronefs")
-    total = int(phases["aeronefs"].sum())
-    phases["part"] = phases["aeronefs"] / max(total, 1)
-    barres = px.bar(
-        phases,
-        x="aeronefs",
-        y="libelle",
-        orientation="h",
-        color="flight_phase",
-        color_discrete_map=couleurs_phases(),
-        labels={"aeronefs": "", "libelle": ""},
-        text=[
-            f"{nombre(n)}  ({100 * p:.0f} %)"
-            for n, p in zip(phases["aeronefs"], phases["part"], strict=True)
-        ],
+    """Les phases de vol, dans les couleurs de la carte, et deux médianes."""
+    # Sans le filtre de phase : la barre choisie garde les autres à côté d'elle.
+    comptes = apply_filters(latest_all, sauf="flight_phase")["flight_phase"].value_counts()
+    choisie = active_filters().get("flight_phase")
+    couleurs = couleurs_phases()
+    total = max(int(comptes.sum()), 1)
+    st.html(
+        "<h3>Phases de vol</h3>"
+        + dessins.classement(
+            [
+                Barre(
+                    phase_label(phase).capitalize(),
+                    int(n),
+                    pourcent(n / total),
+                    note=pluriel(int(n), "avion"),
+                    couleur=couleurs.get(phase, "") if choisie in (None, phase) else "var(--line)",
+                )
+                for phase, n in comptes.items()
+            ],
+            "Avions par phase de vol",
+        )
+        + dessins.cartes(
+            ("Altitude médiane", f"{nombre(latest['barometric_altitude_ft'].median())} ft", ""),
+            ("Vitesse médiane", f"{nombre(latest['ground_speed_kt'].median())} kt", ""),
+        )
     )
-    barres.update_traces(
-        textposition="outside",
-        textfont={"family": "Archivo, sans-serif", "size": 10},
-        # La part filtrée garde son opacité pleine, les autres
-        # s'effacent : le filtre actif se voit sur le graphe lui-même.
-        marker={
-            "opacity": [
-                1.0 if (selected_phase is None or p == selected_phase) else 0.35
-                for p in phases["flight_phase"]
-            ]
-        },
-        cliponaxis=False,
-    )
-    style_fig(barres, height=240)
-    barres.update_layout(
-        showlegend=False,
-        margin={"l": 4, "r": 72, "t": 4, "b": 0},
-        bargap=0.35,
-    )
-    barres.update_xaxes(visible=False)
-    barres.update_yaxes(automargin=True, ticklabelstandoff=6)
-    graphique(barres, "phases_de_vol", "Phases de vol au relevé affiché")
-
-    st.metric(
-        "Altitude médiane",
-        f"{nombre(latest['barometric_altitude_ft'].median())} ft",
-    )
-    st.metric("Vitesse médiane", f"{latest['ground_speed_kt'].median():.0f} kt")
 
 
 def render_radar() -> None:
@@ -508,4 +462,4 @@ def render_radar() -> None:
         if not latest.empty:
             _render_phases(latest_all, latest)
 
-    section("Comparé à d'habitude", render_habitudes, latest_all, direct is not None)
+    section("Les habitudes", render_habitudes, latest_all, direct is not None)

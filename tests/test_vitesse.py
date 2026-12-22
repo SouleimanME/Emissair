@@ -120,8 +120,8 @@ def test_la_carte_pese_moins_de_200_octets_par_avion():
         "pays": "France",
         "phase": radar.phase_label("cruise"),
         "icao": "3944ed",
-        "alt": "35 000 ft",
-        "vit": "450 kt",
+        "alt": "35\u00a0000\u00a0ft",
+        "vit": "450\u00a0kt",
     }
     assert lu["getIcon"] == f"@@='{fond.ICON_NAME}'", "une constante, pas un champ par avion"
 

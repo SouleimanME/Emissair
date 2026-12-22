@@ -8,6 +8,7 @@ exception. Le `$` l'est aussi, parce que Streamlit lit `$...$` comme du LaTeX.
 from __future__ import annotations
 
 import html
+import re
 from datetime import date
 from typing import Any
 
@@ -63,7 +64,7 @@ def sources_html(ids: list[str], faits: dict[str, dict[str, Any]]) -> str:
     if not presents:
         return ""
     n = len(presents)
-    resume = "La requête de ce paragraphe" if n == 1 else f"Les {n} requêtes de ce paragraphe"
+    resume = "Voir la requête" if n == 1 else f"Voir les {n} requêtes"
     blocs = "".join(
         "<div class='src'>"
         f"<p class='src-titre'>{echapper(faits[i].get('titre', i))}</p>"
@@ -75,12 +76,29 @@ def sources_html(ids: list[str], faits: dict[str, dict[str, Any]]) -> str:
     return f"<details class='journal-sources'><summary>{resume}</summary>{blocs}</details>"
 
 
+def _prose(texte: Any) -> str:
+    """Un texte du modèle, où un nombre reste sur la ligne de son unité."""
+    lie = re.sub(
+        r"(?<=\d) (?=\d{3}\b|%|km|ft|kt|h\b|avions|appareils|vols)", "\u00a0", str(texte or "")
+    )
+    return echapper(re.sub(r" (?=[:;?!])", "\u00a0", lie))
+
+
+def nom_du_modele(identifiant: str) -> str:
+    """« Claude Haiku 5.5 » pour `claude-haiku-5-5` ; un autre nom reste tel quel."""
+    famille = re.fullmatch(r"claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?", identifiant)
+    if famille is None:
+        return identifiant
+    nom, majeure, mineure = famille.groups()
+    return f"Claude {nom.capitalize()} {majeure}" + (f".{mineure}" if mineure else "")
+
+
 def _note_verification(edition: dict[str, Any]) -> str:
     verif = edition.get("verification") or {}
     n = int(verif.get("chiffres_verifies") or 0)
     phrase = (
-        f"{n} chiffre{'s' if n > 1 else ''} vérifié{'s' if n > 1 else ''} un à un contre "
-        "les résultats des requêtes avant parution"
+        f"{n} chiffre{'s' if n > 1 else ''} vérifié{'s' if n > 1 else ''} dans leurs résultats "
+        "avant parution"
     )
     retires = verif.get("paragraphes_retires") or []
     if retires:
@@ -99,20 +117,20 @@ def edition_html(edition: dict[str, Any]) -> str:
     paragraphes = "".join(
         "<section class='journal-par'>"
         f"<div class='journal-inter' role='heading' aria-level='3'>{echapper(p.get('intertitre'))}</div>"
-        f"<p>{echapper(p.get('texte'))}</p>"
+        f"<p>{_prose(p.get('texte'))}</p>"
         f"{sources_html(list(p.get('sources') or []), faits)}"
         "</section>"
         for p in edition.get("paragraphes") or []
     )
     chapeau = edition.get("chapeau")
-    chapeau_html = f"<p class='journal-chapeau'>{echapper(chapeau)}</p>" if chapeau else ""
-    modele = echapper(edition.get("modele") or "Claude")
+    chapeau_html = f"<p class='journal-chapeau'>{_prose(chapeau)}</p>" if chapeau else ""
+    modele = echapper(nom_du_modele(edition.get("modele") or "Claude"))
     return (
         "<article class='journal'>"
-        f"<p class='journal-date'>{echapper(jour_lisible(edition['jour']))}, journée UTC</p>"
-        f"<div class='journal-titre' role='heading' aria-level='2'>{echapper(edition.get('titre'))}</div>"
+        f"<p class='journal-date'>{echapper(jour_lisible(edition['jour']))}, en temps universel</p>"
+        f"<div class='journal-titre' role='heading' aria-level='2'>{_prose(edition.get('titre'))}</div>"
         f"{chapeau_html}{paragraphes}"
-        f"<p class='journal-note'>Rédigé par {modele} à partir de {len(faits)} requêtes SQL "
-        f"fixes sur l'entrepôt. {echapper(_note_verification(edition))}</p>"
+        f"<p class='journal-note'>Rédigé par {modele} à partir de {len(faits)} requêtes SQL, "
+        f"les mêmes chaque jour. {echapper(_note_verification(edition))}</p>"
         "</article>"
     )

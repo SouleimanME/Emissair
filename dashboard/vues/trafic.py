@@ -2,163 +2,88 @@
 
 from __future__ import annotations
 
-import html
-
 import duckdb
 import pandas as pd
-import plotly.express as px
 import streamlit as st
 
 import pays
 from emissair import vols
 from socle.entrepot import load
-from socle.graphes import barres, graphique, style_fig
-from socle.reglages import SCHEDULE_MINUTES
-from socle.texte import nombre
-from socle.theme import jetons
+from socle.texte import nombre, pourcent
 from vues import dessins
+from vues.dessins import Barre
 from vues.filtres import active_filters
 
+#: Lignes d'un classement, et sa fenêtre : celle que garde l'entrepôt de service.
+CLASSES = 12
+JOURS = 7
 
-def render_snapshot_series() -> None:
-    """Trafic relevé par relevé : la granularité réelle de la collecte."""
-    # -- Série par snapshot ------------------------------------------------
-    st.subheader("Trafic relevé par relevé")
 
-    per_snapshot = load(
-        """
-        select
-            snapshot_at,
-            count(*)                                                       as positions,
-            count(distinct aircraft_icao24)                                as aeronefs,
-            count(distinct case when is_on_ground then aircraft_icao24 end) as au_sol
-        from marts.fct_aircraft_positions
-        group by snapshot_at
-        order by snapshot_at
-        """
-    )
-
-    if len(per_snapshot) < 2:
-        st.info(
-            "Un seul relevé pour l'instant. La courbe apparaît dès le "
-            f"deuxième, soit environ {SCHEDULE_MINUTES} min après le premier.",
-        )
-    else:
-        # px.line nomme les traces d'après les COLONNES : `labels` ne les
-        # renomme pas. On renomme donc les colonnes, sur une copie qui ne
-        # sert qu'à l'affichage.
-        courbe = per_snapshot.rename(columns={"aeronefs": "tous appareils", "au_sol": "au sol"})
-        series = px.line(
-            courbe,
-            x="snapshot_at",
-            y=["tous appareils", "au sol"],
-            markers=True,
-            labels={
-                "snapshot_at": "Instant du relevé (UTC)",
-                "value": "Aéronefs",
-                "variable": "",
-            },
-            color_discrete_map={"tous appareils": jetons()["accent"], "au sol": jetons()["dim"]},
-        )
-        series.update_traces(
-            line={"width": 2.6},
-            hovertemplate="<b>%{y:.0f}</b> %{fullData.name}<extra></extra>",
-        )
-        style_fig(series, height=340)
-        series.update_layout(legend={"orientation": "h", "y": 1.14, "x": 0}, hovermode="x unified")
-        # Pas de "spike" vertical : `hovermode="x unified"` désigne déjà le
-        # relevé survolé et en affiche les valeurs. Une barre en plus est
-        # redondante, et Plotly la dessine large et opaque.
-        series.update_xaxes(showspikes=False)
-        graphique(series, "trafic_par_releve", "Trafic relevé par relevé")
-        st.caption(
-            f"{len(per_snapshot)} relevés. Chaque point est une exécution du "
-            "pipeline : la granularité réelle de la collecte."
-        )
+def _ville(commune, code: str) -> str:
+    """« Sydney », pas « Sydney (Mascot) » ; le code quand la commune manque."""
+    return code if pd.isna(commune) else str(commune).split(" (")[0]
 
 
 def render_rankings() -> None:
-    """Classements par pays d'immatriculation et par aéroport."""
-    countries_column, airports_column = st.columns(2)
-
-    with countries_column:
-        st.subheader("Pays d'immatriculation")
-        countries = load(
-            """
-            select origin_country, sum(position_count) as positions
-            from marts.fct_traffic_hourly
-            group by origin_country
-            order by positions desc, origin_country
-            limit 12
-            """
+    """Les pays d'immatriculation, puis les aéroports."""
+    pays_vus = load(
+        """
+        select origin_country, sum(position_count) as positions
+        from marts.fct_traffic_hourly
+        where origin_country is not null
+        group by origin_country
+        order by positions desc, origin_country
+        """
+    )
+    # Nombre d'avions vus en une heure, en moyenne : un cumul ne dirait rien.
+    aeroports = load(
+        """
+        with recent as (
+            select * from marts.fct_airport_activity
+            where activity_hour > (select max(activity_hour) from marts.fct_airport_activity)
+                                  - to_days(?)
         )
-        selected_country = pays.en_francais(active_filters().get("origin_country"))
-        countries["origin_country"] = countries["origin_country"].map(pays.en_francais)
-        # La barre filtrée change de couleur : le filtre actif se repère d'un
-        # coup d'œil sur le graphe, sans lire le bandeau.
-        barres(
-            countries,
-            "positions",
-            "origin_country",
-            cle="pays_immatriculation",
-            titre="Pays d'immatriculation",
-            hauteur=420,
-            couleur=lambda ligne: (
-                "text" if ligne["origin_country"] == selected_country else "accent"
-            ),
-            legende="Positions",
+        select airport_iata_code, any_value(airport_municipality) as ville,
+               sum(distinct_aircraft) / (select count(distinct activity_hour) from recent) as avions
+        from recent
+        where airport_iata_code is not null
+        group by airport_iata_code
+        order by avions desc, airport_iata_code
+        limit ?
+        """,
+        (JOURS, CLASSES),
+    )
+    total = max(float(pays_vus["positions"].sum()), 1)
+    choisi = pays.en_francais(active_filters().get("origin_country"))
+    par_pays = [
+        Barre(nom, n, pourcent(n / total), ton="bleu" if nom == choisi else "")
+        for nom, n in zip(
+            pays_vus["origin_country"].map(pays.en_francais),
+            pays_vus["positions"].astype(float),
+            strict=True,
         )
-
-    with airports_column:
-        st.subheader("Aéroports les plus actifs")
-        airports = load(
-            """
-            select
-                airport_label                   as aeroport,
-                airport_municipality            as ville,
-                sum(distinct_aircraft)          as aeronefs,
-                sum(descending_aircraft)        as en_approche,
-                sum(climbing_aircraft)          as en_montee,
-                round(avg(avg_distance_km), 2)  as distance_moy_km
-            from marts.fct_airport_activity
-            group by airport_label, airport_municipality
-            order by aeronefs desc, airport_label
-            limit 15
-            """
+    ][:CLASSES]
+    par_aeroport = [
+        Barre(
+            f"{_ville(a.ville, a.airport_iata_code)} ({a.airport_iata_code})",
+            float(a.avions),
+            nombre(a.avions),
         )
-        # Les en-tetes viennent des alias SQL : on les renomme pour
-        # l'affichage plutôt que d'accentuer la requête, dont les noms de
-        # colonnes servent aussi de clés côté Python.
-        st.dataframe(
-            airports.rename(
-                columns={
-                    "aeroport": "Aéroport",
-                    "ville": "Ville",
-                    "aeronefs": "Aéronefs",
-                    "en_approche": "En approche",
-                    "en_montee": "En montée",
-                    "distance_moy_km": "Distance moy. (km)",
-                }
-            ),
-            width="stretch",
-            hide_index=True,
-            height=420,
-        )
-        st.caption(
-            "Les colonnes *en approche* et *en montée* sont inférées du taux "
-            "de montée : ADS-B ne publie pas de plan de vol."
-        )
-
-
-#: Liaisons listees, et fenetre : celle que garde l'entrepot de service.
-LIAISONS_MAX = 12
-
-LIAISONS_JOURS = 7
+        for a in aeroports.itertuples()
+    ]
+    st.html(
+        '<section class="paire alignee"><div><h2>Où les avions sont immatriculés</h2>'
+        '<p class="doux">Part des positions relevées. L\'Amérique du Nord a beaucoup de '
+        "récepteurs, donc beaucoup d'avions entendus.</p>"
+        f"{dessins.classement(par_pays, 'Pays d’immatriculation')}</div>"
+        "<div><h2>Les aéroports les plus fréquentés</h2>"
+        f'<p class="doux">Avions vus en une heure à moins de 8 km, en moyenne sur {JOURS} jours.</p>'
+        f"{dessins.classement(par_aeroport, 'Avions par heure et par aéroport')}</div></section>"
+    )
 
 
 def render_liaisons() -> None:
-    """Les liaisons les plus frequentees, d'apres les vols reconstitues."""
-    st.subheader("Liaisons les plus fréquentées")
+    """Les liaisons les plus fréquentées, les deux sens réunis."""
     try:
         bilan = load(
             """
@@ -167,68 +92,60 @@ def render_liaisons() -> None:
             from marts.fct_flights
             where first_seen >= (select max(last_seen) from marts.fct_flights) - to_days(?)
             """,
-            (LIAISONS_JOURS,),
-        )
+            (JOURS,),
+        ).iloc[0]
     except duckdb.CatalogException:
         st.caption("Les vols reconstitués arrivent avec la prochaine mise à jour de l'entrepôt.")
         return
 
     liaisons = load(
         """
-        select
-            vol.departure_iata                         as depart,
-            vol.arrival_iata                           as arrivee,
-            any_value(depart.municipality)             as ville_depart,
-            any_value(arrivee.municipality)            as ville_arrivee,
-            count(*)                                   as vols,
-            count(distinct vol.aircraft_icao24)        as appareils,
-            median(vol.duree_estimee_min)              as duree_min,
-            any_value(vol.distance_km)                 as distance_km
-        from marts.fct_flights as vol
-        left join marts.dim_airport as depart on depart.airport_id = vol.departure_airport_id
-        left join marts.dim_airport as arrivee on arrivee.airport_id = vol.arrival_airport_id
-        where vol.statut = 'complet'
-          and vol.departure_iata is not null
-          and vol.arrival_iata is not null
-          and vol.first_seen >= (select max(last_seen) from marts.fct_flights) - to_days(?)
-        group by vol.departure_iata, vol.arrival_iata
-        order by vols desc, depart, arrivee
+        with vols as (
+            select least(departure_iata, arrival_iata)    as un,
+                   greatest(departure_iata, arrival_iata) as deux,
+                   duree_estimee_min
+            from marts.fct_flights
+            where statut = 'complet'
+              and departure_iata <> arrival_iata
+              and first_seen >= (select max(last_seen) from marts.fct_flights) - to_days(?)
+        ),
+        communes as (
+            select iata_code, any_value(municipality) as commune
+            from marts.dim_airport where iata_code is not null group by iata_code
+        )
+        select un, deux, any_value(a.commune) as ville_un, any_value(b.commune) as ville_deux,
+               count(*) as vols, median(duree_estimee_min) as duree_min
+        from vols
+        left join communes as a on a.iata_code = un
+        left join communes as b on b.iata_code = deux
+        group by un, deux
+        order by vols desc, un, deux
         limit ?
         """,
-        (LIAISONS_JOURS, LIAISONS_MAX),
+        (JOURS, CLASSES),
     )
     if liaisons.empty:
         st.caption("Aucune liaison complète sur la période.")
         return
 
-    plus_haut = int(liaisons["vols"].max())
     lignes = []
-    for _, liaison in liaisons.iterrows():
-        villes = " – ".join(
-            html.escape(str(v))
-            for v in (liaison["ville_depart"], liaison["ville_arrivee"])
-            if not pd.isna(v)
-        )
-        duree = vols.duree(liaison["duree_min"]) or "-"
-        largeur = 100 * int(liaison["vols"]) / plus_haut
+    for li in liaisons.itertuples():
+        duree = vols.duree(li.duree_min)
         lignes.append(
-            f"<tr><td class='etape'>{html.escape(liaison['depart'])} → {html.escape(liaison['arrivee'])}</td>"
-            f"<td class='villes'>{villes}</td>"
-            f"<td class='barre'><span style='width:{largeur:.0f}%'></span></td>"
-            f"<td class='nombre'>{nombre(liaison['vols'])} vols</td>"
-            f"<td class='nombre'>{html.escape(duree)}</td></tr>"
+            Barre(
+                f"{_ville(li.ville_un, li.un)} – {_ville(li.ville_deux, li.deux)}",
+                li.vols,
+                f"{nombre(li.vols)} vols",
+                note=f"{li.un}, {li.deux}" + (f", {duree} de vol" if duree else ""),
+            )
         )
-    st.markdown(f"<table class='liaisons'>{''.join(lignes)}</table>", unsafe_allow_html=True)
-
-    total, complets = int(bilan["vols"].iloc[0]), int(bilan["complets"].iloc[0])
-    st.caption(
-        f"{nombre(total)} vols reconstitués sur les {LIAISONS_JOURS} derniers jours, dont "
-        f"{nombre(complets)} ({round(100 * complets / total) if total else 0} %) avec départ "
-        "et arrivée identifiés. Un relevé toutes les demi-heures environ ne surprend pas "
-        "chaque avion près d'un aéroport : ce classement compte les vols *observés* de bout "
-        "en bout, et favorise les régions bien couvertes (Australie, Amérique du Nord, "
-        "Europe). La durée est la médiane, du milieu de la fourchette de décollage au "
-        "milieu de celle d'atterrissage."
+    part = 100 * bilan["complets"] / max(bilan["vols"], 1)
+    st.html(
+        f"<section><h2>{dessins.texte(lignes[0].nom)}, la liaison la plus fréquentée</h2>"
+        f'<p class="doux">Vols vus de bout en bout ces {JOURS} derniers jours, les deux sens réunis. '
+        f"Un relevé par heure ne voit le décollage et l'atterrissage que de {part:.0f}\u00a0% des "
+        f"{nombre(bilan['vols'])} vols : les régions bien couvertes ressortent plus.</p>"
+        f"{dessins.classement(lignes, 'Vols par liaison')}</section>"
     )
 
 

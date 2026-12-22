@@ -74,9 +74,12 @@ def lien_de_page(nom: str, contenu: str, classe: str = "") -> str:
 #: Où mène la fin de chaque page, et ce qu'elle promet. Le copilote n'en a
 #: pas : sa conversation tient le bas de l'écran.
 SUITES = {
-    "Aujourd'hui": ("Trafic", "Et demain, combien d'avions ?"),
-    "Trafic": ("Carbone", "Et qui émet le moins de CO₂ ?"),
-    "Carbone": ("Copilote IA", "Une autre question ? Posez-la en français"),
+    "Aujourd'hui": ("Trafic", "Et demain, combien d'avions\u00a0?"),
+    "Trafic": ("Carbone", "Et qui émet le moins de CO<sub>2</sub>\u00a0?"),
+    "Carbone": (
+        "Copilote IA",
+        "Une autre question\u00a0? <span class='uni'>Posez-la</span> en français",
+    ),
     "Coulisses": ("Architecture", "Le schéma complet, du collecteur au site"),
     "Données ouvertes": ("Coulisses", "Comment ces données sont collectées"),
     "Architecture": ("Données ouvertes", "Les tables, à télécharger ou à interroger"),

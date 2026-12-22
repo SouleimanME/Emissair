@@ -225,7 +225,7 @@ def pied_de_page() -> str:
     return (
         '<footer class="pied">'
         '<div><p class="pied-titre">Sources</p><p>OpenSky Network (Schäfer et al., IPSN 2014), '
-        "adsb.lol (ODbL), OurAirports, Open-Météo, OpenFlights, EMEP/EEA (© EUROCONTROL).</p></div>"
+        "adsb.lol (ODbL), OurAirports, Open-Meteo, OpenFlights, EMEP/EEA (© EUROCONTROL).</p></div>"
         '<div><p class="pied-titre">Fraîcheur</p>'
         f"<p>Dernier relevé le {moment_lisible(dernier_releve())}.</p></div>"
         f'<div><p class="pied-titre">Projet</p><p>{vers}'

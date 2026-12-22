@@ -8,7 +8,7 @@ import copilote
 import donnees
 import hall
 import liens
-from socle.graphes import graphique, theme_copilote
+from socle.graphes import theme_copilote
 from socle.reglages import SETTINGS
 from vues import accueil, rubriques
 from vues.architecture import page_architecture
@@ -53,7 +53,7 @@ def page_schema() -> None:
 
 
 def page_donnees() -> None:
-    donnees.page_donnees(ENTREPOT, PROJET_DBT, theme_copilote(), graphique)
+    donnees.page_donnees(ENTREPOT, PROJET_DBT)
     finir_la_page()
 
 

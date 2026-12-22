@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import streamlit as st
 
+import hall
 from emissair.stats import estimate
 from socle.entrepot import load, par_version
 from socle.texte import decimal, virgule
+from vues import dessins
 
 
 @par_version
@@ -37,72 +39,6 @@ def air_quality_uncertainty() -> dict | None:
     }
 
 
-def render_uncertainty() -> None:
-    """Ce que vaut le resultat phare, au-dela du nombre.
-
-    Un coefficient publie nu ne dit pas s'il est distinguable du hasard.
-    Deux precautions sont imposees par la structure du panel : les heures
-    d'un meme aeroport ne sont pas independantes, et il n'y a qu'une
-    quinzaine d'aeroports. L'intervalle et le test raisonnent donc tous deux
-    par AEROPORT : l'un les reechantillonne, l'autre inverse le signe de
-    leur contribution.
-    """
-    mesure = air_quality_uncertainty()
-    if mesure is None:
-        return
-
-    st.markdown("**Ce que vaut ce chiffre**")
-
-    gauche, milieu, droite = st.columns(3)
-    gauche.metric(
-        "IC à 95 %",
-        f"[{virgule(mesure['bas'], 2, '+')} ; {virgule(mesure['haut'], 2, '+')}]",
-        help=(
-            "Bootstrap par grappes : on retire des AÉROPORTS avec remise, pas "
-            "des heures. Les heures d'un même aéroport se ressemblent trop "
-            "pour compter comme des témoignages indépendants."
-        ),
-    )
-    milieu.metric(
-        "p (par aéroport)",
-        virgule(mesure["p"], 3) if mesure["p"] >= 0.001 else "< 0,001",
-        help=(
-            "Chaque aéroport apporte sa part du lien. Sans lien réel, cette "
-            "part serait aussi souvent positive que négative : on inverse son "
-            "signe pour toutes les combinaisons d'aéroports, et on compte "
-            "celles qui font au moins aussi fort que la donnée réelle. Les "
-            "heures d'un même aéroport ne comptent pas comme des témoins "
-            "indépendants : le NO2 d'une heure ressemble trop à celui de la "
-            "suivante."
-        ),
-    )
-    droite.metric("Grappes", int(mesure["grappes"]))
-
-    significatif = mesure["p"] < 0.05
-    if mesure["exclut_zero"] and significatif:
-        verdict = (
-            "L'intervalle **exclut zéro** et le hasard reproduit rarement un "
-            "lien aussi marqué : l'inversion de signe n'est pas un accident "
-            "d'échantillonnage."
-        )
-    elif not mesure["exclut_zero"] and not significatif:
-        verdict = (
-            "L'intervalle **contient zéro** et le test le confirme : à ce stade "
-            "de la collecte, on ne peut pas distinguer ce lien du hasard."
-        )
-    else:
-        verdict = (
-            "**Résultat à la limite** : l'intervalle et le test ne tranchent pas "
-            "dans le même sens. On ne conclut pas."
-        )
-    st.caption(
-        f"{verdict} Sur {int(mesure['observations'])} heures-aéroport réparties "
-        f"en {int(mesure['grappes'])} aéroports. **La limite à garder en tête** : "
-        f"{int(mesure['grappes'])} grappes, c'est peu, et un intervalle calculé "
-        "sur si peu de groupes est lui-même incertain."
-    )
-
-
 def render_air_quality() -> None:
     """Deuxième source : le trafic se lit-il dans le NO2 au sol ?"""
     liens = load(
@@ -126,10 +62,6 @@ def render_air_quality() -> None:
         """
     ).iloc[0]
     if not liens["n"] or liens["n"] < 100:
-        st.info(
-            "Pas encore assez de données croisées trafic / qualité de l'air. "
-            "La deuxième source (Open-Météo) se remplit avec le pipeline.",
-        )
         return
 
     # Les heures de chaque aéroport, rangées des plus calmes aux plus chargées :
@@ -156,39 +88,62 @@ def render_air_quality() -> None:
     st.html(
         f"""
         <section class="deux"><div><h2>Le trafic aérien explique
-        {"moins de 1" if part < 1 else decimal(part, 0)}\u00a0% des variations du NO₂</h2>
+        {"moins de 1" if part < 1 else decimal(part, 0)}\u00a0% des variations du NO<sub>2</sub></h2>
         <p class="doux">Le dioxyde d'azote mesuré au sol près des aéroports, selon le nombre
         d'avions vus dans l'heure. Les heures de chaque aéroport sont rangées des plus calmes aux
         plus chargées.</p></div><ul class="modeles">{barres}</ul></section>
         """
     )
-    with st.expander("La statistique, et ce qu'elle vaut"):
-        gauche, droite = st.columns(2)
-        gauche.metric(
-            "r brut",
-            virgule(liens["r_naive"], 2, "+"),
-            help=(
-                "Coefficient de corrélation de Pearson entre le nombre "
-                "d'avions et le NO2, par heure. Sans unité, de -1 à +1 "
-                "(0 = aucun lien). Le NO2 est mesuré en µg/m³."
-            ),
-        )
-        droite.metric(
-            "r intra-aéroport",
-            virgule(liens["r_within"], 2, "+"),
-            help=(
-                "Même coefficient, après retrait de la moyenne de chaque "
-                "aéroport. La corrélation brute, positive, tombe à presque "
-                "rien : elle venait surtout des différences entre aéroports."
-            ),
-        )
-        st.caption(
-            "r : coefficient de corrélation de Pearson (sans unité, -1 à +1). Le cycle jour/nuit "
-            "et l'effet du jour ne sont pas retirés ici ; ils le sont dans l'analyse complète, "
-            "`docs/analyse_trafic_qualite_air.md`."
-        )
-        render_uncertainty()
+    with st.expander("Comment ce chiffre est obtenu"):
+        _statistique(float(liens["r_naive"]), float(liens["r_within"]))
 
+
+def _statistique(brut: float, corrige: float) -> None:
+    """La corrélation, brute puis corrigée, et sa marge d'erreur."""
+    mesures = [
+        (
+            "Corrélation brute",
+            virgule(brut, 2, "+"),
+            "Entre avions et NO₂, heure par heure. 0 : aucun lien ; 1 : lien parfait",
+        ),
+        (
+            "À l'intérieur d'un aéroport",
+            virgule(corrige, 2, "+"),
+            "Une fois retirée la moyenne de chacun : c'est le chiffre du titre, au carré",
+        ),
+    ]
+    mesure = air_quality_uncertainty()
+    conclusion = ""
+    if mesure is not None:
+        mesures += [
+            (
+                "Intervalle à 95\u00a0%",
+                f"{virgule(mesure['bas'], 2, '+')} à {virgule(mesure['haut'], 2, '+')}",
+                f"En retirant des aéroports au hasard, parmi {int(mesure['grappes'])}",
+            ),
+            (
+                "Probabilité d'un hasard",
+                virgule(mesure["p"], 3) if mesure["p"] >= 0.001 else "< 0,001",
+                "Test par inversion de signe, aéroport par aéroport",
+            ),
+        ]
+        conclusion = _conclusion(mesure)
+    st.html(
+        dessins.cartes(*mesures)
+        + f"<p>{conclusion} Le cycle du jour et de la nuit n'est pas retiré ici. Il l'est dans "
+        f'<a href="{ANALYSE}">l\'analyse complète</a>.</p>'
+    )
+
+
+def _conclusion(mesure: dict) -> str:
+    if mesure["exclut_zero"] and mesure["p"] < 0.05:
+        return "Le lien est faible, mais le hasard seul le produirait rarement."
+    if not mesure["exclut_zero"] and mesure["p"] >= 0.05:
+        return "Rien ne distingue ce lien du hasard."
+    return "L'intervalle et le test se contredisent : on ne peut pas conclure."
+
+
+ANALYSE = f"{hall.CODE_SOURCE}/blob/main/docs/analyse_trafic_qualite_air.md"
 
 #: Les quarts d'heures d'un aéroport, du plus calme au plus chargé.
 QUARTS = (
