@@ -6,14 +6,15 @@ Ce que montre chaque vue, et d'où viennent ses chiffres.
 
 | Page | La question à laquelle elle répond |
 |---|---|
-| **Radar** | Où sont les avions, là, maintenant ? Le globe, puis en descendant quatre scènes : une journée de trafic, les lignes les plus suivies, l'indice carbone, un avion de près |
+| **Radar** | Où sont les avions, là, maintenant ? Le globe, le radar de votre ville sur demande, puis en descendant quatre scènes : une journée de trafic, les lignes les plus suivies, l'indice carbone, un avion de près |
 | **Aujourd'hui** | Quels aéroports sortent de l'ordinaire ? Puis le journal du ciel |
 | **Trafic** | Combien d'avions demain à la même heure ? Puis la carte à filtrer et les liaisons |
 | **Carbone** | Qui émet le moins de CO₂, à avion et distance comparables ? Puis les flottes et la qualité de l'air |
 | **Copilote** | La vôtre, en français : Claude écrit le SQL et répond |
 | **Coulisses** | Le pipeline tient-il ? Ses passages, ses contrôles, ses pannes |
 
-La molette choisit la scène, le globe la joue à son rythme ; les repères, sur le côté, mènent
+La molette choisit la scène, le globe la joue à son rythme, et se
+laisse tourner à tout moment ; les repères, sur le côté, mènent
 à l'une d'elles ou passent le tout. Sur les autres pages, un sommaire reste sous la barre.
 
 Les *données ouvertes* et l'*architecture* s'ouvrent depuis les Coulisses, le pied de
