@@ -217,16 +217,19 @@ FAITS: tuple[Fait, ...] = (
     ),
     Fait(
         "ecarts",
-        "Aéroports nettement hors de leur normale, et la météo sur place",
+        "Nombre d'avions autour des aéroports nettement hors de leur normale, et la météo sur place",
+        # Le nom des colonnes dit l'unité : « presence : 28,3 » était devenu
+        # « présent dans 28,3 % des relevés » dans l'édition du 21 décembre 2026.
         # La météo est une coïncidence dans le temps, pas une preuve :
         # `meteo_explique_probablement` ne vaut que pour une baisse (sans
         # tomber à zéro) accompagnée d'un phénomène gênant.
         """
         select airport_label as aeroport, airport_municipality as ville,
                airport_iso_country as pays,
-               round(presence_moyenne, 1) as presence_du_jour,
-               round(presence_normale, 1) as presence_normale,
+               round(presence_moyenne, 1) as avions_en_moyenne_par_releve,
+               round(presence_normale, 1) as avions_en_temps_normal,
                round(100 * ecart_relatif)::int as ecart_pct,
+               case when ecart_relatif > 0 then 'au-dessus' else 'en dessous' end as sens,
                phenomene as meteo_phenomene,
                phenomene_debut_h as meteo_debut_h_utc,
                phenomene_fin_h + 1 as meteo_fin_h_utc,
