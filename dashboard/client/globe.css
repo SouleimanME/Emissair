@@ -223,12 +223,13 @@ button:focus-visible, input:focus-visible{ outline:2px solid #FF78A9; outline-of
 }
 
 /* -- Le radar de la ville : une vue a part, ouverte par son bouton -------- */
-.b-radar{ margin-top:14px; pointer-events:auto; background:#F2F4F1; color:#0B1218; border-color:#F2F4F1;
-  font-size:.9375rem; padding:9px 16px; }
+.choix{ display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
+.choix button{ pointer-events:auto; font-size:.9375rem; padding:9px 16px; }
+.b-radar{ background:#F2F4F1; color:#0B1218; border-color:#F2F4F1; }
 @media (hover:hover){ .b-radar:hover{ background:#fff; } }
-.ciel.suit .b-radar{ visibility:hidden; }
+.ciel.suit .choix{ visibility:hidden; }
 .ciel.radar .suite{ max-width:11em; text-wrap:balance; }
-.ciel.radar :is(.haut, .couches, .chercher, .plus-bas, .temps-bouton){ display:none; }
+.ciel.radar :is(.haut, .couches, .chercher, .plus-bas, .temps-bouton, .b-visite){ display:none; }
 /* Le tableau des entrees et l'heure n'ont de sens que la ou ils servent. */
 .ciel:not(.radar) .passages, .ciel:not(.en-temps) .horloge{ display:none; }
 
@@ -243,7 +244,7 @@ button:focus-visible, input:focus-visible{ outline:2px solid #FF78A9; outline-of
 .ciel.suit .plus-bas, .ciel.cockpit .plus-bas{ opacity:0; }
 .ciel[data-scene]:not([data-scene="libre"]) .ombre{ opacity:1; }
 .ciel[data-scene]:not([data-scene="libre"])
-  :is(.haut, .coin, .zoom, .actions, .frise, .aide, .proche, .b-radar, .passages, .indice, .f-boutons, .plus-bas, .teintes){
+  :is(.haut, .coin, .zoom, .actions, .frise, .aide, .proche, .choix, .passages, .indice, .f-boutons, .plus-bas, .teintes){
   opacity:0; visibility:hidden; }
 .ciel[data-scene]:not([data-scene="libre"], [data-scene="temps"]) :is(.bas, .cles){ opacity:0; }
 .ciel[data-scene]:not([data-scene="libre"]){ --sol:40px; }

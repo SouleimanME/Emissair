@@ -1,14 +1,17 @@
-// LE VOYAGE. Sur l'accueil, le globe tient l'ecran et la page defile devant
-// lui. La molette ne fait que choisir la scene : chaque `.etape[data-s]`
-// (ecrites par vues/accueil.py) occupe un morceau de defilement. Dans une
-// scene, le globe bouge tout seul, a son rythme, jusqu'a ce qu'on le prenne. Tout en haut, la scene
-// `libre` rend les commandes au visiteur, telles qu'il les avait laissees.
+// LA VISITE GUIDEE. Par defaut, l'accueil est une page ordinaire : un ecran de
+// globe (la scene `libre`), et la molette descend vers la suite. Le bouton
+// « Visite guidee » deplie les etapes (`.etape[data-s]`, ecrites par
+// vues/accueil.py) : le globe colle alors a l'ecran, et l'on passe d'une scene a
+// l'autre avec « Suivant », les reperes ou la molette. Dans une scene, il bouge a
+// son rythme, jusqu'a ce qu'on le prenne. En partir rend au visiteur le globe tel
+// qu'il l'avait laisse.
 //
 // Lu avant globe.js, dans le meme module. `regie` survit aux rejeux de la
 // page, comme `memoire` : le globe y lit ou se placer, image par image.
 const JOURNEE_S = 16;                              // vingt-quatre heures de trafic
 const regie = {
   scene: 'libre',
+  visite: false,      // les etapes sont depliees
   actif: false,                                    // la page tient la camera
   vers: { lon: 0, lat: 0, zoom: 1, dx: 0, dy: 0 }, // ou elle la veut
   dx: 0, dy: 0,       // decalage du globe a l'ecran, en part de l'ecran
@@ -66,8 +69,12 @@ function avancerLaRegie(dt, globe, calme, pret) {
 function suivreLaPage(racine, globe, calme) {
   // Relues a chaque fois : les textes peuvent arriver apres le globe.
   const lesEtapes = () => [...document.querySelectorAll('.etape[data-s]')];
+  const html = document.documentElement;
+  const lesPages = () => document.querySelector('[data-testid="stMain"]');
+  const deplier = (oui) => { regie.visite = oui; html.toggleAttribute('data-visite', oui); };
   let saut = null;     // un repere clique : les scenes traversees ne se jouent pas
   const lire = () => {
+    if (!regie.visite) return ['libre', 0];
     const seuil = window.innerHeight * 0.5;
     let ici = null, u = 0;
     for (const e of lesEtapes()) {
@@ -90,7 +97,17 @@ function suivreLaPage(racine, globe, calme) {
       else e.removeAttribute('aria-current');
     }
   };
+  // Le visiteur a depasse la derniere scene : les etapes se replient au-dessus
+  // de lui, et ce qu'il lit ne bouge pas.
+  const replierDerriere = () => {
+    const voyage = document.querySelector('.st-key-voyage'), zone = lesPages();
+    if (!regie.visite || saut || !voyage || !zone || voyage.getBoundingClientRect().bottom > 0) return;
+    const suite = voyage.getBoundingClientRect().bottom;
+    deplier(false);
+    zone.scrollTo({ top: zone.scrollTop + voyage.getBoundingClientRect().bottom - suite, behavior: 'instant' });
+  };
   const defiler = (reprise) => {
+    replierDerriere();
     let [scene, u] = lire();
     if (scene !== 'libre' && !CADRES[scene]) scene = 'libre';
     if (saut) {
@@ -114,27 +131,44 @@ function suivreLaPage(racine, globe, calme) {
   const demander = () => {
     if (!prevu) prevu = requestAnimationFrame(() => { prevu = 0; defiler(); });
   };
-  // Un repere clique : la page y va d'un trait. Celui de la journee la rejoue.
+  // `libre` quitte la visite ; une scene la lance s'il le faut, et y va d'un
+  // trait. Celle de la journee, redemandee, la rejoue.
   const aller = (e) => {
-    const cible = String(e.detail || ''), zone = document.querySelector('[data-testid="stMain"]');
-    const etape = lesEtapes().find((x) => x.dataset.s === cible);
-    const voyage = document.querySelector('.st-key-voyage');
-    if (!zone || !voyage || (!etape && cible !== 'fin')) return;
+    const cible = String(e.detail || ''), zone = lesPages();
+    if (!zone) return;
+    if (cible === 'libre') {
+      saut = null;
+      deplier(false);
+      zone.scrollTo({ top: 0, behavior: 'instant' });
+      defiler();
+      return;
+    }
+    if (!CADRES[cible]) return;
     if (cible === regie.scene && cible === 'temps') { regie.temps = 0; return; }
-    const haut = etape ? etape.getBoundingClientRect().top - window.innerHeight * (cible === 'libre' ? 0 : 0.35)
-      : voyage.getBoundingClientRect().bottom - 64;
+    if (!regie.visite) deplier(true);
+    const etape = lesEtapes().find((x) => x.dataset.s === cible);
+    if (!etape) return;
     saut = { scene: cible, jusqua: performance.now() + 1500 };
     setTimeout(demander, 1520);
+    const haut = etape.getBoundingClientRect().top - window.innerHeight * 0.35;
     zone.scrollTo({ top: Math.max(0, zone.scrollTop + haut), behavior: calme ? 'auto' : 'smooth' });
+    demander();
   };
+  const echapper = (e) => { if (e.key === 'Escape' && regie.actif) aller({ detail: 'libre' }); };
+  clearTimeout(regie.oubli);
+  html.toggleAttribute('data-visite', regie.visite);
+  document.addEventListener('keydown', echapper);
   document.addEventListener('emissair:scene', aller);
   document.addEventListener('scroll', demander, { capture: true, passive: true });
   window.addEventListener('resize', demander, { passive: true });
   defiler(true);
   // Les textes arrivent parfois apres le globe : leur scene se rallume.
-  const tard = setInterval(() => { if (document.querySelector('.reperes') && !document.querySelector('.reperes [aria-current]')) demander(); }, 300);
+  const tard = setInterval(() => { if (document.querySelector('.reperes') && !document.querySelector('.ecran > .ici')) demander(); }, 300);
   return () => {
     clearInterval(tard);
+    // Un simple rejeu de la page garde la visite ; une autre page l'oublie.
+    regie.oubli = setTimeout(() => deplier(false), 2500);
+    document.removeEventListener('keydown', echapper);
     cancelAnimationFrame(prevu);
     document.removeEventListener('emissair:scene', aller);
     document.removeEventListener('scroll', demander, { capture: true });

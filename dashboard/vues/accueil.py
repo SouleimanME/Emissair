@@ -88,9 +88,8 @@ def phrase_liaisons(routes: list[dict]) -> str:
     return phrase
 
 
-#: Les scènes, dans l'ordre du défilement, et leur nom sur les repères.
+#: Les scènes de la visite guidée, dans l'ordre, et leur nom sur les repères.
 SCENES = (
-    ("libre", "Radar"),
     ("temps", "24 heures"),
     ("routes", "Lignes"),
     ("carbone", "Carbone"),
@@ -102,31 +101,46 @@ def _lien_de_scene(scene: str, contenu: str, reste: str = "") -> str:
     return f'<a href="#" data-hall="scene" data-cible="{scene}"{reste}>{contenu}</a>'
 
 
+def _suites(*liens: str) -> str:
+    return f'<div class="suites">{"".join(liens)}</div>'
+
+
 def _textes(routes: list[dict]) -> str:
-    """Ce que dit chaque scène. Un seul texte à la fois : le voyage choisit lequel."""
+    """Ce que dit chaque scène. Un seul texte à la fois : la visite choisit lequel."""
     textes = (
         (
             "temps",
             "Le trafic suit le soleil",
             "<p>Vingt-quatre heures passent sous vos yeux. Le ciel se vide quand l'Amérique dort, "
             "et se remplit dès qu'elle se lève.</p>"
-            + _lien_de_scene("temps", "Rejouer la journée", ' class="bouton"'),
+            + _suites(
+                _lien_de_scene("routes", "Suivant : les lignes", ' class="bouton"'),
+                _lien_de_scene("temps", "Rejouer la journée", ' class="bouton creux"'),
+            ),
         ),
-        ("routes", "Les lignes les plus suivies", f"<p>{phrase_liaisons(routes)}</p>"),
+        (
+            "routes",
+            "Les lignes les plus suivies",
+            f"<p>{phrase_liaisons(routes)}</p>"
+            + _suites(_lien_de_scene("carbone", "Suivant : le carbone", ' class="bouton"')),
+        ),
         (
             "carbone",
             "Tous n'émettent pas autant",
             "<p>Chaque avion prend la couleur de sa compagnie, comparée aux autres à distance et "
             'catégorie égales.</p><ul class="codes"><li class="sobre">moins de CO₂ que la moyenne'
             '</li><li class="emetteur">plus de CO₂ que la moyenne</li></ul>'
-            + hall.lien_de_page("Carbone", "Voir le classement", "bouton"),
+            + _suites(
+                _lien_de_scene("suivi", "Suivant : les avions", ' class="bouton"'),
+                hall.lien_de_page("Carbone", "Voir le classement", "bouton creux"),
+            ),
         ),
         (
             "suivi",
             "À vous de choisir un avion",
             "<p>Touchez-le, et sa fiche s'ouvre : compagnie, altitude, vitesse, et même la vue "
-            'depuis son cockpit.</p><a class="bouton" href="#" data-hall="haut">'
-            "Prendre les commandes du globe</a>",
+            "depuis son cockpit.</p>"
+            + _lien_de_scene("libre", "Prendre les commandes du globe", ' class="bouton"'),
         ),
     )
     return "".join(
@@ -140,8 +154,8 @@ def _reperes() -> str:
     liens = "".join(
         _lien_de_scene(scene, f"<span>{nom}</span>", f' data-s="{scene}"') for scene, nom in SCENES
     )
-    passer = _lien_de_scene("fin", "<span>Passer</span>", ' class="passer"')
-    return f'<nav class="reperes" aria-label="Les scènes du globe">{liens}{passer}</nav>'
+    quitter = _lien_de_scene("libre", "<span>Quitter</span>", ' class="passer"')
+    return f'<nav class="reperes" aria-label="La visite guidée">{liens}{quitter}</nav>'
 
 
 def _acces() -> str:
@@ -196,7 +210,7 @@ def _chiffre_des_coulisses() -> str | None:
 
 
 def render_voyage() -> None:
-    """Le globe, et les étapes qui défilent devant lui."""
+    """Le globe, et les étapes de la visite guidée."""
     en_vol = load(
         """
         select count(*) as n from marts.fct_aircraft_positions

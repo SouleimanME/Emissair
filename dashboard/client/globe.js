@@ -2335,6 +2335,8 @@ export default function (component) {
     majMode();
   };
   boutonRadar.addEventListener('click', basculerRadar);
+  const visiter = () => document.dispatchEvent(new CustomEvent('emissair:scene', { detail: 'temps' }));
+  $('.b-visite').addEventListener('click', visiter);
   const zoomer = (facteur) => {
     interrompre();
     // Depuis le zoom du suivi, le premier clic part de ce qu'on voit.
@@ -2639,6 +2641,7 @@ export default function (component) {
     curseur.removeEventListener('input', glisserFrise);
     recentrer.removeEventListener('click', revenir);
     boutonRadar.removeEventListener('click', basculerRadar);
+    $('.b-visite').removeEventListener('click', visiter);
     $('.rapprocher').removeEventListener('click', rapprocher);
     $('.eloigner').removeEventListener('click', eloigner);
     fiche.querySelector('.f-fermer').removeEventListener('click', fermer);

@@ -7,6 +7,8 @@ chaque lien doit mener a une page que `vues/pages.py` sait dessiner.
 from __future__ import annotations
 
 import re
+from itertools import pairwise
+from pathlib import Path
 
 import ciel
 import hall
@@ -60,10 +62,21 @@ def test_chaque_scene_a_son_repere_son_texte_et_son_cadre():
     reperes, textes = accueil._reperes(), accueil._textes([])
     for scene, nom in accueil.SCENES:
         assert f'data-s="{scene}"><span>{nom}</span>' in reperes
-        if scene != "libre":
-            assert f'class="dit" data-s="{scene}"' in textes
-            assert re.search(rf"^  {scene}: \(", ciel.JS, re.M), "scene inconnue de voyage.js"
-    assert 'data-cible="fin"' in reperes, "on doit pouvoir passer le voyage"
+        assert f'class="dit" data-s="{scene}"' in textes
+        assert re.search(rf"^  {scene}: \(", ciel.JS, re.M), "scene inconnue de voyage.js"
+    # On avance d'un bouton, et on quitte la visite de n'importe ou.
+    for (scene, _), (suivante, _) in pairwise(accueil.SCENES):
+        texte = textes.split(f'data-s="{scene}"')[1].split("</section>")[0]
+        assert f'data-cible="{suivante}"' in texte
+    assert 'data-cible="libre"' in reperes
+
+
+def test_la_molette_descend_dans_la_page_sauf_pendant_la_visite():
+    """Le globe prenait 32 crans de molette avant le premier mot de la page."""
+    css = (Path(accueil.__file__).parents[1] / "client" / "accueil.css").read_text(encoding="utf-8")
+    assert "html:not([data-visite]) :is(.etape, .reperes){ display:none; }" in css
+    assert "if (!regie.visite) return ['libre', 0];" in ciel.JS
+    assert "visite: false," in ciel.JS, "la visite ne se lance que sur demande"
 
 
 def test_le_globe_s_ouvre_au_visiteur_sans_rien_lui_imposer():

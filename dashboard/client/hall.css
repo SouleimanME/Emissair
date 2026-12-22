@@ -108,7 +108,7 @@ html[data-sous-ciel] .enseigne.p-radar{ background:linear-gradient(rgba(8,14,20,
   html[data-sous-ciel] .enseigne.p-radar .menu{ background:none; }
   html[data-sous-ciel] .enseigne.p-radar{ background:linear-gradient(rgba(8,14,20,.92), rgba(8,14,20,.8)); }
   html[data-sous-ciel] .enseigne.p-radar .menu{ background:linear-gradient(rgba(8,14,20,.8), rgba(8,14,20,0)); }
-  html[data-descend] .menu{ transform:translateY(-110%); opacity:0; visibility:hidden; }
+  html:is([data-descend], [data-visite]:has(.p-radar)) .menu{ transform:translateY(-110%); opacity:0; visibility:hidden; }
   .palette{ padding-top:24px; }
   .palette li{ grid-template-columns:minmax(0,1fr) auto; }
   .palette .p-voir{ grid-column:1 / -1; grid-row:2; white-space:normal; }
