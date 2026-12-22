@@ -14,6 +14,8 @@ html[data-emissair="dark"]{ --azur:#17385A; }
 [data-testid="stHeader"]{ background:transparent !important; border:0; backdrop-filter:none; pointer-events:none;
   z-index:999993; height:var(--barre); }
 [data-testid="stHeader"] :is(div, span){ pointer-events:none; }
+/* En ligne, le proprietaire voit « Share » et un crayon par-dessus la recherche. */
+[data-testid="stToolbarActions"]{ display:none !important; }
 [data-testid="stHeader"] :is(button, button *){ pointer-events:auto; }
 [data-testid="stHeader"] :is(button, button *){ color:#fff; }
 html:has(.enseigne:is(.p-carbone, .p-donnees)) [data-testid="stHeader"] :is(button, button *){ color:var(--ink); }

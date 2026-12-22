@@ -76,8 +76,6 @@ canvas:focus-visible{ box-shadow:inset 0 0 0 2px #FF78A9; }
 .teintes li[hidden], .teintes[hidden]{ display:none; }
 .teintes i{ width:10px; height:10px; border-radius:50%; }
 .c0{ background:#FF78A9; } .c1{ background:#7DAAE3; } .c2{ background:#DDAA4E; }
-.cn{ background:#33475A; box-shadow:inset 0 0 0 1px rgba(242,244,241,.25); }
-.ca{ background:#FFD08A; box-shadow:0 0 6px 2px rgba(255,190,100,.7); }
 .k0{ background:#45C989; } .k1{ background:#A9D36B; } .k2{ background:#F2A65A; }
 .k3{ background:#EA6A3A; } .k4{ background:#56636D; }
 .actions{ display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
@@ -224,10 +222,15 @@ button:focus-visible, input:focus-visible{ outline:2px solid #FF78A9; outline-of
   .actions button{ flex:1 1 auto; min-height:44px; }
 }
 
-/* -- L'arrivee : rien que le radar et le compte des avions ---------------- */
-.ciel.arrivee :is(.haut, .coin, .zoom, .cles, .aide, .proche, .passages, .plus-bas){ opacity:0; pointer-events:none; }
-.ciel.arrivee canvas{ opacity:0; }
-.ciel.arrivee.leve canvas{ opacity:1; transition:opacity .7s ease-out; }
+/* -- Le radar de la ville : une vue a part, ouverte par son bouton -------- */
+.b-radar{ margin-top:14px; pointer-events:auto; background:#F2F4F1; color:#0B1218; border-color:#F2F4F1;
+  font-size:.9375rem; padding:9px 16px; }
+@media (hover:hover){ .b-radar:hover{ background:#fff; } }
+.ciel.suit .b-radar{ visibility:hidden; }
+.ciel.radar .suite{ max-width:11em; text-wrap:balance; }
+.ciel.radar :is(.haut, .couches, .chercher, .plus-bas, .temps-bouton){ display:none; }
+/* Le tableau des entrees et l'heure n'ont de sens que la ou ils servent. */
+.ciel:not(.radar) .passages, .ciel:not(.en-temps) .horloge{ display:none; }
 
 /* -- Les scenes : la page raconte, les commandes s'effacent (voyage.js) --- */
 .ombre{ position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .6s;
@@ -238,10 +241,9 @@ button:focus-visible, input:focus-visible{ outline:2px solid #FF78A9; outline-of
 .plus-bas svg{ width:18px; height:18px; animation:pointe 2.2s ease-in-out 3; }
 @keyframes pointe{ 50%{ transform:translateY(6px); } }
 .ciel.suit .plus-bas, .ciel.cockpit .plus-bas{ opacity:0; }
-.ciel[data-scene]:not([data-scene="libre"]){ pointer-events:none; }
 .ciel[data-scene]:not([data-scene="libre"]) .ombre{ opacity:1; }
 .ciel[data-scene]:not([data-scene="libre"])
-  :is(.haut, .coin, .zoom, .actions, .frise, .aide, .proche, .passages, .indice, .f-boutons, .plus-bas, .teintes){
+  :is(.haut, .coin, .zoom, .actions, .frise, .aide, .proche, .b-radar, .passages, .indice, .f-boutons, .plus-bas, .teintes){
   opacity:0; visibility:hidden; }
 .ciel[data-scene]:not([data-scene="libre"], [data-scene="temps"]) :is(.bas, .cles){ opacity:0; }
 .ciel[data-scene]:not([data-scene="libre"]){ --sol:40px; }
@@ -252,11 +254,10 @@ button:focus-visible, input:focus-visible{ outline:2px solid #FF78A9; outline-of
 .ciel[data-scene="suivi"] .fiche{ right:calc(var(--bord) + 60px); top:96px; }
 /* Un ordinateur portable a l'ecran bas : l'essentiel d'abord. */
 @media (min-width:761px) and (max-height:780px){
-  .passages{ display:none; }
   .volets{ font-size:clamp(3.4rem, 14svh, 8.9cqi); }
 }
 @media (max-width:1100px){ .plus-bas, .indice{ display:none; } }
-@media (max-width:760px) and (max-height:720px){ .proche, .ciel[data-scene="libre"] .horloge{ display:none; } }
+@media (max-width:760px) and (max-height:720px){ .proche{ display:none; } }
 @media (max-width:760px){
   .ciel[data-scene="temps"] .cles{ right:var(--bord); }
   .ciel[data-scene]:not([data-scene="libre"]){ --sol:60px; }

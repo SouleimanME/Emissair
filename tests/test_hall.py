@@ -66,6 +66,16 @@ def test_chaque_scene_a_son_repere_son_texte_et_son_cadre():
     assert 'data-cible="fin"' in reperes, "on doit pouvoir passer le voyage"
 
 
+def test_le_globe_s_ouvre_au_visiteur_sans_rien_lui_imposer():
+    """L'arrivee de sept secondes masquait les commandes : le radar se demande."""
+    assert "radar: false" in ciel.JS and "arrivee" not in ciel.CSS
+    assert re.search(r"boutonRadar\.addEventListener\('click', basculerRadar\)", ciel.JS)
+    assert ciel.JS.count("memoire.radar = true") == 1, "seul le bouton ouvre le radar"
+    # Dans une scene, le globe tire par le visiteur n'est plus repris.
+    assert "regie.tenu = regie.actif" in ciel.JS
+    assert not re.search(r'data-scene="libre"\]\)\{ pointer-events:none', ciel.CSS)
+
+
 def test_l_accueil_donne_acces_aux_pages_meme_sans_donnees(monkeypatch):
     def panne():
         raise OSError("entrepot absent")

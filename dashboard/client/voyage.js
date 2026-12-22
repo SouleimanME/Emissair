@@ -1,7 +1,7 @@
 // LE VOYAGE. Sur l'accueil, le globe tient l'ecran et la page defile devant
 // lui. La molette ne fait que choisir la scene : chaque `.etape[data-s]`
 // (ecrites par vues/accueil.py) occupe un morceau de defilement. Dans une
-// scene, le globe bouge tout seul, a son rythme. Tout en haut, la scene
+// scene, le globe bouge tout seul, a son rythme, jusqu'a ce qu'on le prenne. Tout en haut, la scene
 // `libre` rend les commandes au visiteur, telles qu'il les avait laissees.
 //
 // Lu avant globe.js, dans le meme module. `regie` survit aux rejeux de la
@@ -17,6 +17,7 @@ const regie = {
   estompe: 1,         // les avions, derriere les liaisons
   classes: false,     // seulement les compagnies classees
   vitrine: -1,        // l'avion presente par la derniere scene
+  tenu: false,        // le visiteur a pris le globe : la scene ne le reprend pas
   avant: null,        // ce que le visiteur regardait avant de defiler
 };
 
