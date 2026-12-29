@@ -126,6 +126,36 @@ def _copier_la_serie_observee(connexion) -> None:
         )
 
 
+def _tables_du_pipeline(connexion, passages, incidents) -> tuple[list, list]:
+    """`pipeline.passages` et `pipeline.incidents`, toujours creees, meme vides."""
+    from emissair import passages as journal_des_passages
+
+    colonnes = ", ".join(f"{nom} {genre}" for nom, genre in journal_des_passages.COLONNES)
+    connexion.execute("create schema pipeline")
+    connexion.execute(f"create table pipeline.passages ({colonnes})")
+    lignes = [
+        ligne
+        for passage in passages or []
+        if (ligne := journal_des_passages.ligne(passage)) is not None
+    ]
+    if lignes:
+        # Seuls des `?` sont assembles : les valeurs passent en parametres.
+        marques = ", ".join("?" for _ in journal_des_passages.COLONNES)
+        requete = f"insert into pipeline.passages values ({marques})"  # noqa: S608
+        connexion.executemany(requete, lignes)
+    from emissair.astreinte import incidents as astreinte
+
+    colonnes = ", ".join(f"{nom} {genre}" for nom, genre in astreinte.COLONNES)
+    connexion.execute(f"create table pipeline.incidents ({colonnes})")
+    enquetes = [ligne for i in incidents or [] if (ligne := astreinte.ligne(i)) is not None]
+    if enquetes:
+        # Seuls des `?` sont assembles : les valeurs passent en parametres.
+        marques = ", ".join("?" for _ in astreinte.COLONNES)
+        requete = f"insert into pipeline.incidents values ({marques})"  # noqa: S608
+        connexion.executemany(requete, enquetes)
+    return lignes, enquetes
+
+
 def construire(
     source: Path,
     cible: Path,
@@ -133,6 +163,7 @@ def construire(
     editions: list[dict] | None = None,
     passages: list[dict] | None = None,
     previsions: list[dict] | None = None,
+    incidents: list[dict] | None = None,
 ) -> dict:
     """Ecrit dans `cible` un entrepot de service tire de `source`. Rend un resume.
 
@@ -140,6 +171,7 @@ def construire(
     `journal.editions` (une ligne par journee, l'edition en JSON).
     `passages` : les passages de la collecte, mis a plat dans `pipeline.passages`.
     `previsions` : les previsions archivees, de la plus ancienne a la plus recente.
+    `incidents` : les issues de l'agent d'astreinte, dans `pipeline.incidents`.
 
     `source` n'est ouvert qu'en lecture. Les noms de tables viennent du
     catalogue de DuckDB, pas d'une entree exterieure ; ils sont tout de meme
@@ -195,21 +227,7 @@ def construire(
                 "insert or replace into journal.editions values (?, ?)",
                 [edition["jour"], json.dumps(edition, ensure_ascii=False)],
             )
-        from emissair import passages as journal_des_passages
-
-        colonnes = ", ".join(f"{nom} {genre}" for nom, genre in journal_des_passages.COLONNES)
-        connexion.execute("create schema pipeline")
-        connexion.execute(f"create table pipeline.passages ({colonnes})")
-        lignes = [
-            ligne
-            for passage in passages or []
-            if (ligne := journal_des_passages.ligne(passage)) is not None
-        ]
-        if lignes:
-            # Seuls des `?` sont assembles : les valeurs passent en parametres.
-            marques = ", ".join("?" for _ in journal_des_passages.COLONNES)
-            requete = f"insert into pipeline.passages values ({marques})"  # noqa: S608
-            connexion.executemany(requete, lignes)
+        lignes, enquetes = _tables_du_pipeline(connexion, passages, incidents)
         colonnes = ", ".join(f"{nom} {genre}" for nom, genre in prevision.POINTS)
         connexion.execute(f"create table prevision.points ({colonnes})")
         points = prevision.lignes_points(previsions or [])
@@ -237,6 +255,7 @@ def construire(
         "editions_journal": len(editions or []),
         "passages": len(lignes),
         "previsions": len(previsions or []),
+        "incidents": len(enquetes),
     }
 
 
@@ -293,18 +312,20 @@ def publier(
 
 
 def _supplements(settings: Settings) -> list[list[dict]]:
-    """Editions du journal, passages de la collecte, previsions ; vide si l'archive est illisible.
+    """Editions du journal, passages, previsions, incidents ; vide si une source est illisible.
 
     Des supplements : leur absence ne doit jamais empecher de publier les donnees.
     """
     from emissair import passages, prevision
     from emissair.agent import journal
+    from emissair.astreinte import incidents
 
     trouves = []
     for nom, lire in (
         ("Editions du journal", journal.lire_editions),
         ("Passages", passages.lire),
         ("Previsions", prevision.lire),
+        ("Incidents", lambda _: incidents.lire()),
     ):
         try:
             trouves.append(lire(settings))

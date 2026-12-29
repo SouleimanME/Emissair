@@ -18,10 +18,12 @@ on:
   workflow_dispatch: {} # declenchement manuel depuis l'onglet Actions
 
 permissions:
-  # Le jeton du workflow ne sert qu'a recuperer le code. Sans cette
-  # declaration il herite du reglage du depot, qui peut permettre l'ecriture :
-  # une dependance compromise pourrait alors pousser un commit.
+  # Le jeton du workflow ne fait que lire : le code, et les issues de
+  # l'astreinte que publie l'entrepot de service. Sans cette declaration il
+  # herite du reglage du depot, qui peut permettre l'ecriture : une dependance
+  # compromise pourrait alors pousser un commit.
   contents: read
+  issues: read
 
 concurrency:
   group: collecte
@@ -165,6 +167,9 @@ jobs:
         # les tables agregees, et les positions detaillees des 7 derniers
         # jours), verifie son empreinte et le met en place d'un coup. Voir
         # src/emissair/warehouse/service.py.
+        env:
+          # Les enquetes de l'astreinte (pipeline.incidents), lues sur GitHub.
+          GITHUB_TOKEN: ${{ github.token }}
         run: emissair publier-entrepot
 
       - name: Sauvegarde de l'entrepot

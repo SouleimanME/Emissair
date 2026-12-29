@@ -28,7 +28,7 @@ d'hébergement.
 | Positions collectées | 41 millions |
 | Appareils distincts | 212 455 |
 | Contrôles de données à chaque passage | 198 |
-| Tests Python | 1 323 |
+| Tests Python | 1 367 |
 
 ## Trois résultats
 
@@ -76,6 +76,9 @@ flowchart LR
 - **Copilote** : Claude lit le catalogue dbt, écrit le SQL et corrige ses
   erreurs. Chaque requête s'exécute dans un processus isolé, en lecture seule,
   sans fichier ni réseau, avec délai et mémoire plafonnés.
+- **Astreinte** : quand la collecte échoue, un agent Claude lit le journal,
+  l'historique et le code, puis ouvre une issue avec la cause probable et des
+  extraits vérifiés mot pour mot. L'issue se ferme au retour du succès.
 - **Exploitation** : fraîcheur surveillée, migration testée en CI, et une page
   *Coulisses* qui montre aussi les pannes.
 
@@ -87,6 +90,7 @@ flowchart LR
 | Reconstruire des vols à partir de relevés | [`fct_flights.sql`](dbt/emissair/models/marts/fct_flights.sql) |
 | Bac à sable SQL du copilote | [`agent/sql.py`](src/emissair/agent/sql.py), [`agent/isole.py`](src/emissair/agent/isole.py) |
 | Vérifier chaque chiffre écrit par l'IA | [`agent/journal.py`](src/emissair/agent/journal.py) |
+| Diagnostiquer une panne, preuves vérifiées | [`astreinte/enquete.py`](src/emissair/astreinte/enquete.py) |
 | Construire la table de faits à mémoire bornée | [`warehouse/tranches.py`](src/emissair/warehouse/tranches.py) |
 | Publier sans jamais servir un fichier à moitié écrit | [`warehouse/service.py`](src/emissair/warehouse/service.py) |
 
@@ -111,7 +115,7 @@ comptes facultatifs et Dagster.
 |---|---|
 | [Architecture](docs/architecture.md) | Flux, partitionnement, modèle de données, structure du dépôt |
 | [Analyses](docs/analyses.md) | Carbone, NO2, flottes, vols, écarts, prévision |
-| [Copilote IA](docs/copilote-ia.md) | Outils, évaluations, serveur MCP, Journal du ciel |
+| [Copilote IA](docs/copilote-ia.md) | Outils, évaluations, serveur MCP, astreinte, Journal du ciel |
 | [Tableau de bord](docs/tableau-de-bord.md) | Ce que montre chaque vue, liens partageables, limites connues |
 | [Sécurité](docs/securite.md) | Ce qu'un visiteur peut toucher, et ce qui l'arrête |
 | [Exploitation](docs/exploitation.md) | Qualité, orchestration, [autonomie](docs/autonomie.md), [mise en ligne](docs/deploiement.md) |

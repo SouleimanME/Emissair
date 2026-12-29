@@ -22,8 +22,9 @@ depot :
     dans un fichier separe. `anti-inactivite.yml` pousse un commit ; il le fait
     par le remote standard, donc par le chemin que ce changement preserve.
   * checkout v7 : le retrait d'une PR issue d'un fork est bloque pour
-    `pull_request_target` et `workflow_run`. Aucun workflow d'ici n'utilise ces
-    deux declencheurs - le test le verrouille ci-dessous.
+    `pull_request_target` et `workflow_run`. Aucun workflow n'utilise le
+    premier. Le second sert a l'astreinte, qui ne retire que `main` : le test
+    le verrouille ci-dessous.
   * setup-python v7 : l'entree `pip-install` est supprimee. Aucun workflow ne
     s'en sert - verrouille aussi.
 
@@ -53,7 +54,7 @@ PLANCHERS = {
 
 #: Declencheurs pour lesquels `checkout@v7` refuse de retirer la tete d'une PR
 #: de fork. Les employer demanderait de revoir la montee, pas de la subir.
-DECLENCHEURS_INCOMPATIBLES = ("pull_request_target", "workflow_run")
+DECLENCHEURS_INCOMPATIBLES = ("pull_request_target",)
 
 _USES = re.compile(r"uses:\s*([\w.-]+/[\w.-]+)@v(\d+)")
 
@@ -104,22 +105,13 @@ def test_une_action_porte_la_meme_version_partout():
 
 @pytest.mark.parametrize("declencheur", DECLENCHEURS_INCOMPATIBLES)
 def test_aucun_declencheur_incompatible_avec_checkout_v7(declencheur):
-    """`checkout@v7` bloque le retrait d'une PR de fork sur ces deux declencheurs.
+    """`checkout@v7` bloque le retrait d'une PR de fork sur ce declencheur.
 
-    Aucun workflow n'en utilise aujourd'hui. En ajouter un sans le savoir
+    Aucun workflow ne l'utilise aujourd'hui. En ajouter un sans le savoir
     donnerait un retrait de code refuse, symptome qui ne nomme pas sa cause.
     """
     for chemin in sorted(WORKFLOWS.glob("*.yml")):
-        contenu = yaml.safe_load(chemin.read_text(encoding="utf-8")) or {}
-        # `on` est lu par YAML comme le booleen vrai : c'est la regle YAML 1.1,
-        # et l'oublier ferait passer ce test sans rien regarder.
-        declencheurs = contenu.get("on", contenu.get(True)) or {}
-        if isinstance(declencheurs, dict):
-            declencheurs = set(declencheurs)
-        elif isinstance(declencheurs, str):
-            declencheurs = {declencheurs}
-        else:
-            declencheurs = set(declencheurs)
+        declencheurs = _declencheurs(yaml.safe_load(chemin.read_text(encoding="utf-8")) or {})
 
         assert declencheur not in declencheurs, (
             f"{chemin.name} utilise `{declencheur}`, que `checkout@v7` traite "
@@ -135,3 +127,36 @@ def test_lentree_supprimee_en_setup_python_v7_nest_pas_utilisee():
         assert "pip-install:" not in contenu, (
             f"{chemin.name} utilise `pip-install`, supprime dans setup-python v7."
         )
+
+
+def _declencheurs(contenu: dict) -> set:
+    # `on` est lu par YAML comme le booleen vrai : c'est la regle YAML 1.1,
+    # et l'oublier ferait passer ce test sans rien regarder.
+    declencheurs = contenu.get("on", contenu.get(True)) or {}
+    return {declencheurs} if isinstance(declencheurs, str) else set(declencheurs)
+
+
+def test_workflow_run_ne_retire_que_le_code_du_depot():
+    """`workflow_run` tourne avec les secrets : il ne doit jamais executer une tete etrangere.
+
+    L'astreinte s'en sert pour suivre la collecte. Elle reste sure tant que
+    chaque `checkout` retire la branche par defaut (aucun `ref`) et que les
+    jobs suivis viennent du depot lui-meme.
+    """
+    trouves = 0
+    for chemin in sorted(WORKFLOWS.glob("*.yml")):
+        texte = chemin.read_text(encoding="utf-8")
+        contenu = yaml.safe_load(texte) or {}
+        if "workflow_run" not in _declencheurs(contenu):
+            continue
+        trouves += 1
+        assert "head_repository.full_name == github.repository" in texte, chemin.name
+        for job in contenu["jobs"].values():
+            for etape in job.get("steps", []):
+                if str(etape.get("uses", "")).startswith("actions/checkout"):
+                    assert "ref" not in (etape.get("with") or {}), (
+                        f"{chemin.name} retire une autre tete que la branche par defaut"
+                    )
+                    assert (etape.get("with") or {}).get("persist-credentials") is False
+            assert job.get("permissions") is not None, "permissions explicites par job"
+    assert trouves == 1, "l'astreinte est le seul workflow sur `workflow_run`"

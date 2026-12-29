@@ -98,7 +98,7 @@ class Toolbox:
                 "description": (
                     "Execute UNE requete SQL DuckDB en lecture seule sur le schema "
                     f"`{EXPOSED_SCHEMA}` (et les tables d'exploitation pipeline.passages, "
-                    "prevision.points, prevision.observe) et rend le resultat en CSV (200 "
+                    "pipeline.incidents, prevision.points, prevision.observe) et rend le resultat en CSV (200 "
                     "lignes au plus). Toujours qualifier les tables (marts.xxx). Agreger "
                     "cote SQL plutot "
                     "que rapatrier des lignes brutes. Les horodatages sont en UTC."

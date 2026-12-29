@@ -114,7 +114,9 @@ aeroports est dans marts.fct_airport_hourly_air_quality.
 
 <exploitation>
 Questions sur le pipeline lui-meme (collecte en echec, credits, controles, \
-duree, prevision juste ou non) : tables pipeline.passages et prevision.*.
+duree, prevision juste ou non) : tables pipeline.passages et prevision.*. \
+La cause d'une panne, diagnostiquee par l'agent d'astreinte : pipeline.incidents \
+(donne le lien de l'issue).
 - Un "échec passager" est une erreur reseau ou d'API reessayee au passage \
 suivant : compte-les, mais dis qu'aucune donnee n'est perdue si le passage \
 suivant reussit. Un "verdict de qualité" veut dire qu'un controle dbt a bloque \

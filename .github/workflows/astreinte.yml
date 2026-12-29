@@ -1,0 +1,90 @@
+name: Astreinte
+
+# Quand la collecte echoue, un agent Claude enquete et ouvre une issue :
+# l'etape fautive, la cause probable, des extraits du journal et du code
+# verifies mot pour mot, une correction. Quand une collecte reussit de nouveau,
+# l'issue se ferme avec la duree de l'incident. Voir src/emissair/astreinte/.
+#
+# Cout : une enquete par panne, 0,40 $ au plus, trois par jour au plus. Les
+# echecs suivants de meme signature s'ajoutent en commentaire, sans modele.
+#
+# SECURITE. `workflow_run` s'execute avec les secrets du depot : il ne doit
+# jamais executer le code ni lire les artefacts d'une branche etrangere. Ici il
+# ne suit que la collecte de `main`, lancee par le depot lui-meme ; il recupere
+# `main`, jamais la tete de l'execution suivie, et n'en lit que le journal,
+# comme une donnee. Son jeton peut ecrire des issues, rien d'autre. Le modele
+# ne fait que rediger un texte, assaini avant publication (rapport.py).
+
+on:
+  workflow_run:
+    workflows: ["Collecte planifiee"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      execution:
+        description: Numero d'une execution de la collecte en echec (dans son adresse)
+        required: true
+
+permissions: {}
+
+# Une execution a la fois : un second echec attend la fin de l'enquete sur le
+# premier, et trouve son issue au lieu d'en ouvrir une autre.
+concurrency:
+  group: astreinte
+  cancel-in-progress: false
+
+jobs:
+  retablir:
+    if: >-
+      github.event_name == 'workflow_run'
+      && github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: src
+      - name: Fermeture des issues d'avant ce succes
+        # Bibliotheque standard seulement : rien a installer, une dizaine de secondes.
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EXECUTION: ${{ github.event.workflow_run.id }}
+          PYTHONPATH: src
+        run: python3 -m emissair.astreinte retablir --execution "$EXECUTION"
+
+  diagnostic:
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (contains(fromJSON('["failure", "timed_out"]'), github.event.workflow_run.conclusion)
+          && github.event.workflow_run.head_branch == 'main'
+          && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # L'agent lit le code tel qu'il etait au commit de l'execution fautive.
+          fetch-depth: 0
+
+      - uses: ./.github/actions/python
+        with:
+          extras: agent
+
+      - name: Enquete et issue
+        # Le numero passe par l'environnement, jamais dans le script : une
+        # saisie manuelle ne peut rien y injecter, et `--execution` exige un entier.
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          EXECUTION: ${{ github.event.workflow_run.id || inputs.execution }}
+        run: python -m emissair.astreinte diagnostiquer --execution "$EXECUTION"

@@ -58,6 +58,19 @@ EXPLOITATION: dict[str, tuple[str, dict[str, str]]] = {
             "execution": "Lien vers l'execution GitHub Actions (publique).",
         },
     ),
+    "pipeline.incidents": (
+        "Les enquetes de l'agent d'astreinte : une ligne par panne de la collecte, "
+        "diagnostiquee dans une issue GitHub publique (cause, preuves, correction).",
+        {
+            "titre": "Titre de l'issue : 'Collecte en échec : <cause probable>'.",
+            "ouvert_le": "Ouverture de l'issue, juste apres la panne (UTC).",
+            "ferme_le": "Fermeture, au premier passage reussi ; vide si la panne dure.",
+            "categorie": "'service externe', 'quota', 'qualité des données', 'code', "
+            "'infrastructure', 'configuration' ou 'indéterminée' ; vide sans diagnostic.",
+            "confiance": "'élevée', 'moyenne' ou 'faible'.",
+            "lien": "Adresse de l'issue, a donner pour le detail.",
+        },
+    ),
     "prevision.points": (
         "Les previsions du nombre d'avions en vol publiees, heure par heure, "
         "pour les 24 heures suivant chaque emission.",

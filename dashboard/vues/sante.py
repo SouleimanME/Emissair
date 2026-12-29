@@ -37,6 +37,7 @@ DETRESSES_MAX = 6
 #: Fenêtre de la page : deux semaines, pour voir une tendance et les pannes récentes.
 SANTE_JOURS = 14
 INCIDENTS_MAX = 6
+ENQUETES_MAX = 4
 
 TESTS = ("tests_avert", "tests_echec", "tests_erreur")
 
@@ -114,7 +115,8 @@ def render_pipeline_health() -> None:
     if passages.empty:
         return
     st.html(
-        f"<section><h2>La santé du pipeline</h2>{_mesures(passages)}{_incidents(passages)}</section>"
+        "<section><h2>La santé du pipeline</h2>"
+        f"{_mesures(passages)}{_incidents(passages)}{_enquetes()}</section>"
     )
     _render_cout_ia()
 
@@ -227,6 +229,51 @@ def _incidents(passages: pd.DataFrame) -> str:
         + '<p class="doux">Un passage raté ne publie rien : le site garde les données du '
         "précédent.</p>"
     )
+
+
+def cause_enquetee(titre: str) -> str:
+    """« Disque plein » pour « Collecte en échec : Disque plein »."""
+    cause = re.sub(r"^\S+ en échec\s*:\s*", "", titre)
+    return re.sub(r"^\S+ en échec à l'étape", "Panne à l'étape", cause)
+
+
+def _enquetes() -> str:
+    """Les issues de l'agent d'astreinte : une enquête par panne."""
+    try:
+        incidents = load(
+            "select titre, ouvert_le, ferme_le, lien from pipeline.incidents "
+            "order by ouvert_le desc limit ?",
+            (ENQUETES_MAX,),
+        )
+    except duckdb.Error:  # entrepôt publié avant l'astreinte
+        return ""
+    texte = (
+        "<h3>Les enquêtes de l'astreinte</h3><p>À chaque panne, un agent Claude lit le "
+        "journal, l'historique et le code, puis ouvre une issue publique : la cause "
+        "probable, des extraits vérifiés mot pour mot, une correction. L'issue se ferme "
+        "quand la collecte repart.</p>"
+    )
+    if incidents.empty:
+        return texte + '<p class="doux">Aucune panne depuis sa mise en service.</p>'
+    lignes = []
+    for i in incidents.itertuples():
+        if pd.notna(i.ferme_le):
+            minutes = (i.ferme_le - i.ouvert_le).total_seconds() / 60
+            etat = f"Résolue en {duree_lisible(max(1, round(minutes)))}"
+        else:
+            etat = "En cours"
+        lien = str(i.lien)
+        lignes.append(
+            (
+                moment_lisible(i.ouvert_le.tz_convert("UTC")),
+                cause_enquetee(str(i.titre)),
+                etat,
+                Html(f'<a href="{dessins.texte(lien)}">Lire l\'enquête</a>')
+                if lien.startswith("https://github.com/")
+                else "",
+            )
+        )
+    return texte + dessins.tableau(("Quand", "Cause probable", "État", "Enquête"), lignes)
 
 
 def _render_cout_ia() -> None:

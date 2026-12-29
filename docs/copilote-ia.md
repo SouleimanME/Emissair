@@ -1,4 +1,4 @@
-# Le copilote et la rédaction par Claude
+# Le copilote, l'astreinte et la rédaction par Claude
 
 Ce que fait le modèle, ce qu'il n'a pas le droit de faire, et comment ses
 chiffres sont vérifiés.
@@ -39,6 +39,51 @@ qui meurt avec le processus. Coût affiché pour chaque question, contenu des ta
 instruction. Sans clé d'API, la page passe en mode hors ligne et le reste
 du tableau de bord fonctionne à l'identique. Le choix d'une boucle hébergée
 plutôt qu'un agent géré est justifié dans l'[ADR 0005](adr/0005-copilote-ia.md).
+
+## Agent d'astreinte
+
+Quand la collecte échoue, un second agent enquête et ouvre une
+[issue publique](https://github.com/SouleimanME/Emissair/issues?q=label%3Aastreinte).
+Il ne répond pas à une question : il lit, puis il rend un diagnostic
+([`src/emissair/astreinte/`](../src/emissair/astreinte), workflow
+[`astreinte.yml`](../.github/workflows/astreinte.yml)).
+
+- **D'abord un dossier, sans modèle.** L'étape fautive et son journal, les
+  erreurs relevées par GitHub, la série en cours (premier échec ou sixième
+  d'affilée), les commits arrivés depuis le dernier succès. Ce dossier
+  suffit à ouvrir une issue utile : sans clé d'API, ou si le modèle échoue,
+  l'issue paraît quand même.
+- **Puis une enquête, en lecture seule.** Claude Sonnet 5.5 cherche dans le
+  journal complet, lit un fichier ou un commit tels qu'ils étaient à
+  l'exécution fautive, cherche dans le code. Ni réseau, ni écriture, ni
+  shell : les commandes `git` sont fixes et le motif cherché leur est
+  passé comme une donnée.
+- **Chaque citation est vérifiée.** Le diagnostic donne la cause, sa
+  catégorie, une confiance, une correction et des preuves : des extraits
+  du journal, du code ou des commits. Chaque extrait est recherché mot pour
+  mot dans ce que l'agent a lu ; introuvable, il est retiré, et sans preuve
+  restante la confiance tombe à « faible ». C'est le principe du Journal
+  du ciel, appliqué au code.
+- **Une panne, une enquête.** Les échecs suivants de même signature
+  (l'étape et sa dernière erreur, chiffres ôtés) s'ajoutent en commentaire,
+  sans modèle. Huit étapes et 0,40 $ au plus par enquête, trois enquêtes
+  par jour au plus. La première collecte réussie ferme l'issue, avec la
+  durée de l'incident.
+- **Un texte assaini.** L'issue est publique : le journal est caviardé
+  (clés, jetons, adresses signées, courriels), et le texte du modèle ne
+  peut ni mentionner quelqu'un, ni contenir de HTML, ni mener ailleurs que
+  le dépôt.
+
+Les enquêtes apparaissent dans la page *Coulisses* et dans la table
+`pipeline.incidents`, que le copilote peut interroger. Pour en relancer
+une sur une panne passée : onglet *Actions*, workflow *Astreinte*, *Run
+workflow*, avec le numéro de l'exécution en échec. En local, `--sec`
+affiche l'issue sans rien publier :
+
+```bash
+GITHUB_REPOSITORY=SouleimanME/Emissair GITHUB_TOKEN=... \
+  python -m emissair.astreinte diagnostiquer --execution 49023927852 --sec
+```
 
 ## Journal du ciel
 
