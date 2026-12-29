@@ -1,4 +1,4 @@
-"""Les quatre pages de données : ce que chacune montre, et dans quel ordre.
+"""Les cinq pages de données : ce que chacune montre, et dans quel ordre.
 
 La première section d'une page est son champ de couleur : la question et sa
 réponse, d'un coup d'œil. Dessous, ce qui l'explique, puis le détail.
@@ -21,6 +21,7 @@ from vues.methode import render_method
 from vues.modele import render_model_drift
 from vues.prevision import render_fiabilite, render_prevision
 from vues.radar import render_radar
+from vues.relief import render_couloirs, render_etages
 from vues.sante import (
     render_collection_punctuality,
     render_coverage,
@@ -85,6 +86,10 @@ TRAFIC = (
     Section("La carte", render_radar, "Carte"),
     Section("Les liaisons", render_liaisons, "Liaisons"),
     Section("Les classements", render_rankings, "Classements"),
+)
+RELIEF = (
+    Section("Les étages du ciel", render_etages, "Étages"),
+    Section("Les couloirs d'approche", render_couloirs, "Couloirs"),
 )
 CARBONE = (
     Section("L'indice carbone", render_carbone, "Indice carbone"),

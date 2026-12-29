@@ -30,6 +30,11 @@ PAGES = {
         "Les aéroports qui sortent de l'ordinaire, et le journal du ciel",
     ),
     "Trafic": ("trafic", "Trafic", "La prévision à 24 heures, la carte à filtrer, les liaisons"),
+    "Relief": (
+        "relief",
+        "Relief",
+        "Le ciel en trois dimensions : les étages de croisière, les couloirs d'approche",
+    ),
     "Carbone": ("carbone", "Carbone", "Qui émet le moins de CO₂, les flottes, la qualité de l'air"),
     "Copilote IA": (
         "copilote",
@@ -75,7 +80,8 @@ def lien_de_page(nom: str, contenu: str, classe: str = "") -> str:
 #: pas : sa conversation tient le bas de l'écran.
 SUITES = {
     "Aujourd'hui": ("Trafic", "Et demain, combien d'avions\u00a0?"),
-    "Trafic": ("Carbone", "Et qui émet le moins de CO<sub>2</sub>\u00a0?"),
+    "Trafic": ("Relief", "Et vu de côté, à quoi ressemble le ciel\u00a0?"),
+    "Relief": ("Carbone", "Et qui émet le moins de CO<sub>2</sub>\u00a0?"),
     "Carbone": (
         "Copilote IA",
         "Une autre question\u00a0? <span class='uni'>Posez-la</span> en français",
@@ -131,6 +137,7 @@ MOTS_CLES = {
     "Radar": "accueil globe avions ads-b",
     "Aujourd'hui": "recit resume journee ia journal ecarts inhabituel aeroports",
     "Trafic": "prevision aeroports liaisons routes jour nuit carte filtres positions",
+    "Relief": "3d trois dimensions niveaux de vol altitude approche pistes atterrissage vent",
     "Carbone": "co2 emissions empreinte climat compagnies sobriete flotte age pollution no2 air",
     "Copilote IA": "claude question sql chat ia",
     "Coulisses": "pipeline qualite tests derive monitoring collecte sante",

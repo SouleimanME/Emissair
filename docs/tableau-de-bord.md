@@ -9,6 +9,7 @@ Ce que montre chaque vue, et d'où viennent ses chiffres.
 | **Radar** | Où sont les avions, là, maintenant ? Le globe, le radar de votre ville sur demande, et une visite guidée en quatre scènes : une journée de trafic, les lignes les plus suivies, l'indice carbone, un avion de près |
 | **Aujourd'hui** | Quels aéroports sortent de l'ordinaire ? Puis le journal du ciel |
 | **Trafic** | Combien d'avions demain à la même heure ? Puis la carte à filtrer et les liaisons |
+| **Relief** | Le ciel se range-t-il en étages ? Les niveaux de croisière vus de côté, puis les couloirs d'approche d'un grand aéroport, en 3D |
 | **Carbone** | Qui émet le moins de CO₂, à avion et distance comparables ? Puis les flottes et la qualité de l'air |
 | **Copilote** | La vôtre, en français : Claude écrit le SQL et répond |
 | **Coulisses** | Le pipeline tient-il ? Ses passages, ses contrôles, ses pannes |
@@ -37,6 +38,34 @@ données. Cinq règles, tenues par `tests/test_vitesse.py` :
 - les échanges sont **compressés** (`.streamlit/config.toml`) ;
 - la feuille de style arrive avec le **premier composant** de la page : avant elle, le
   globe n'a pas de hauteur et tout saute quand il apparaît.
+
+## Le relief
+
+Deux scènes en trois dimensions ([`relief.py`](../dashboard/vues/relief.py)), tirées des
+positions de la semaine. Rien n'y bouge seul : on choisit un angle (de côté, en
+perspective, de dessus) ou on fait tourner la scène.
+
+**Les étages de croisière.** Entre FL 290 et FL 410, chaque sens de vol a ses niveaux :
+impairs dans un demi-cercle de caps, pairs dans l'autre. Aux États-Unis la frontière
+passe nord-sud ; la France, l'Espagne, le Portugal et l'Italie la tracent est-ouest.
+Personne ne l'a dit aux données, elles le montrent : sur un mois de relevés (août et
+septembre 2026), 97 % des avions en croisière au-dessus de la France suivent la règle
+est-ouest, contre 53 % pour la règle nord-sud ; dans l'est des États-Unis, 95 % suivent
+la règle nord-sud. Vue de côté, la semaine se range en couches ocre et bleues qui
+alternent. Le titre de la section donne la part mesurée sur la semaine affichée.
+
+**Les couloirs d'approche.** Sous 3 000 m et à moins de 45 km d'un grand aéroport, une
+semaine de relevés dessine les axes d'arrivée, l'éventail des départs et les paliers
+d'attente. Le sens d'atterrissage s'en déduit : en descente, à moins de 18 km et de
+900 m du terrain, un avion est aligné sur sa piste ; le cap le plus fréquent, à 30° près,
+donne la part des atterrissages dans ce sens. Roissy atterrissait face à l'ouest
+99 % du temps sur ce mois-là, Francfort au cap 250, Dubaï au cap 300.
+
+Pourquoi pas une carte inclinée : deck.gl plafonne son inclinaison à 60°, et des étages
+distants de 300 m ne s'y séparent jamais. Les scènes utilisent une vue en orbite
+(`OrbitView`) sur des coordonnées projetées en kilomètres, orthographique pour que chaque
+étage devienne un trait vu de côté. La hauteur est dilatée, et la légende le dit. Au plus
+40 000 points partent vers le navigateur (16 000 sur un téléphone), tirés au hasard.
 
 ## La carte et les fiches
 

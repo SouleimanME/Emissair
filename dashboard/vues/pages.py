@@ -35,6 +35,10 @@ def page_trafic() -> None:
     composer(rubriques.TRAFIC)
 
 
+def page_relief() -> None:
+    composer(rubriques.RELIEF)
+
+
 def page_carbone() -> None:
     composer(rubriques.CARBONE)
 
@@ -62,6 +66,7 @@ RENDUS = {
     "Radar": page_accueil,
     "Aujourd'hui": page_aujourdhui,
     "Trafic": page_trafic,
+    "Relief": page_relief,
     "Carbone": page_carbone,
     "Copilote IA": page_copilote,
     "Coulisses": page_coulisses,

@@ -47,6 +47,7 @@ def test_le_sommaire_mene_a_chaque_partie_de_la_page(monkeypatch):
     for nom, sections in {
         "Aujourd'hui": rubriques.AUJOURDHUI,
         "Trafic": rubriques.TRAFIC,
+        "Relief": rubriques.RELIEF,
         "Carbone": rubriques.CARBONE,
         "Coulisses": rubriques.COULISSES,
     }.items():
