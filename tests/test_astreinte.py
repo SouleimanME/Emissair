@@ -325,10 +325,12 @@ def test_lire_fichier_reste_dans_le_depot(enqueteur):
         assert enqueteur.lire_fichier(chemin, 1, 5) == "Fichier inconnu au commit de l'exécution."
 
 
-def test_chercher_code_traite_le_motif_comme_une_donnee(enqueteur):
+def test_chercher_code_traite_le_motif_comme_une_donnee(enqueteur, tmp_path):
     assert "pyproject.toml" in enqueteur.chercher_code("[project]")
-    texte, erreur = enqueteur.executer("chercher_code", {"motif": "--output=/tmp/x"})
-    assert not erreur and "Aucun fichier" in texte
+    # Lu comme une option, ce motif ferait écrire git dans un fichier.
+    cible = tmp_path / "sortie"
+    _, erreur = enqueteur.executer("chercher_code", {"motif": f"--output={cible}"})
+    assert not erreur and not cible.exists()
 
 
 def test_voir_commit_se_limite_aux_commits_du_dossier(enqueteur):
