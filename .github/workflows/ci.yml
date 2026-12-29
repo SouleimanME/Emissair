@@ -64,8 +64,10 @@ jobs:
         # une alerte sur des dependances jamais installees serait sans objet.
         if: matrix.python-version == '3.12'
         # A chaque commit : une faille publiee demain fera rougir la CI. La mise a
-        # jour hebdomadaire (dependances.yml) apporte le correctif.
-        run: pip-audit --progress-spinner off
+        # jour hebdomadaire (dependances.yml) apporte le correctif. Une faille
+        # sans correctif peut etre toleree, motif a l'appui, jusqu'a ce qu'il
+        # paraisse : voir le script.
+        run: python scripts/auditer_dependances.py
 
       - name: Tests unitaires
         run: pytest --cov=emissair --cov-report=term-missing

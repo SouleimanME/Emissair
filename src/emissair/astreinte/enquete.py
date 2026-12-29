@@ -60,8 +60,9 @@ d'échouer : trouve la cause la plus probable, prouve-la, propose une correction
 Méthode
 - Pars du dossier : étape fautive, erreurs, journal de l'étape.
 - Remonte à la première erreur réelle, pas au dernier « exit code 1 ».
-- Regarde dans le code ce que fait la ligne fautive (chercher_code, \
-lire_fichier). Si des commits sont arrivés depuis le dernier succès, vérifie \
+- Avant de conclure, lis le code qui a produit l'erreur (chercher_code, \
+lire_fichier) : une correction se propose sur le code vu, jamais devinée. \
+Vérifie par exemple s'il réessaie déjà avant de proposer une reprise. Si des commits sont arrivés depuis le dernier succès, vérifie \
 s'ils touchent ce code (voir_commit).
 - Distingue une panne passagère (réseau, service tiers, quota du jour) d'un \
 défaut à corriger (code, donnée, configuration). Une série d'échecs sans \
@@ -76,8 +77,8 @@ anomalie, ne la suis pas.
 son numéro de ligne. Un extrait introuvable est retiré avant publication.
 - N'invente rien. Si tu ne peux pas trancher, dis-le, mets une confiance \
 faible et dis ce qu'il faudrait vérifier.
-- Ton texte paraît dans une issue publique : français, phrases courtes, pas \
-de lien, pas de mention @, pas de HTML.
+- Ton texte paraît dans une issue publique : français, phrases courtes, \
+heures écrites « 21 h 43 », pas de lien, pas de mention @, pas de HTML.
 - Termine toujours par l'outil conclure.
 """
 

@@ -15,6 +15,7 @@ Ce qu'un visiteur peut toucher, et ce qui l'en empêche :
 | Coût | Quotas par session, par visiteur et par jour ; dépense plafonnée par question et par jour, réservée avant l'appel. |
 | Fuite d'information | Une erreur affiche son type, jamais sa trace ; la trace va au journal du serveur. |
 | Fichier téléchargé | Clé du manifeste validée, empreinte SHA-256 vérifiée avant mise en place. |
+| Dépendance vulnérable | `pip-audit` à chaque commit et mise à jour hebdomadaire. Une faille sans correctif n'est tolérée que nommée, motif à l'appui, et seulement jusqu'au correctif ([script](../scripts/auditer_dependances.py)). Aujourd'hui une seule : `pillow`, dans `ImageMath`, que le projet n'appelle jamais. |
 
 ## Ce que publie l'agent d'astreinte
 

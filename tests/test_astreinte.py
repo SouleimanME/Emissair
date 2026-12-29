@@ -35,6 +35,8 @@ JOURNAL = "\n".join(
         "2026-12-12T20:48:10.2000000Z duckdb.IOException: IO Error: No space left on device (42 Go)",
         "2026-12-12T20:48:11.0000000Z envoi vers https://compte.r2.example.com/lac?X-Amz-Signature=abc123",
         "2026-12-12T20:48:35.0000000Z ##[error]Process completed with exit code 1.",
+        "2026-12-12T20:48:35.1000000Z Post job cleanup.",
+        "2026-12-12T20:48:35.2000000Z [command]/usr/bin/git config --local --unset-all x",
     ]
 )
 
@@ -140,6 +142,8 @@ def test_le_dossier_isole_l_etape_et_compte_la_serie(dossier):
     extrait = dossier.journal[debut:fin]
     assert extrait[0].startswith("##[group]Run emissair publier-entrepot")
     assert "prevision ecrite" not in extrait
+    # Le nettoyage du job, dans la même seconde, n'est pas l'étape.
+    assert extrait[-1] == "##[error]Process completed with exit code 1."
     assert dossier.erreurs == ["Process completed with exit code 1."]
     # 5 et 4 en échec, 3 annulée (ne compte pas), 2 réussie.
     assert dossier.echecs_consecutifs == 2

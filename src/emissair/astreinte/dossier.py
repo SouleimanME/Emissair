@@ -184,7 +184,12 @@ def _decouper(
         if moment and debut and fin and debut <= moment <= fin:
             dans.append(n)
     if dans:
-        return lignes, dans[0], dans[-1] + 1
+        # Le nettoyage du job tombe dans la même seconde que la fin de l'étape.
+        debut_etape, fin_etape = dans[0], dans[-1] + 1
+        for n in range(debut_etape + 1, fin_etape):
+            if lignes[n].startswith(("Post job cleanup.", "##[group]Run ")):
+                return lignes, debut_etape, n
+        return lignes, debut_etape, fin_etape
     return lignes, max(0, len(lignes) - (TETE + QUEUE)), len(lignes)
 
 
