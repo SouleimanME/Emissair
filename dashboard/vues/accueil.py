@@ -18,6 +18,7 @@ import streamlit as st
 import couches
 import hall
 import horizon
+from emissair import ecarts
 from socle.cadre import section, status_chip
 from socle.entrepot import load
 from socle.reglages import logger
@@ -236,6 +237,12 @@ def _porte_du_jour() -> tuple[str, str]:
     if lus is None or lus[0].empty:
         return "Le ciel suit son rythme habituel cette semaine", ""
     e = lus[0].iloc[0]
+    # L'accueil n'annonce qu'un écart vérifié. Sans verdict (entrepôt plus ancien), comme avant.
+    if isinstance(e.get("verdict"), str) and e["verdict"] != ecarts.CONFIRME:
+        n = len(lus[0])
+        s = "s" if n > 1 else ""
+        sortent = "sortent" if n > 1 else "sort"
+        return f"{n} aéroport{s} {sortent} de l'ordinaire cette semaine", ""
     ville = dessins.ville(e, "Un aéroport")
     vus, normale = float(e["presence_moyenne"]), float(e["presence_normale"])
     combien = dessins.fois(vus, normale)

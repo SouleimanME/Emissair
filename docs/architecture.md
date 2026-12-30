@@ -336,6 +336,7 @@ différents et deux dimensions conformes.
 | `fct_airport_daily_deviation` | 1 aéroport × 1 jour | Écart à la normale |
 | `fct_flights` | 1 vol d'un appareil | Fait reconstitué - **incrémental** |
 | `fct_ecarts_meteo` | 1 aéroport × 1 jour inhabituel | Écart et météo sur place |
+| `fct_ecarts_verifies` | 1 aéroport × 1 jour inhabituel récent | Verdict : trafic ou antenne |
 | `fct_efficacite_compagnies` | 1 compagnie × 1 catégorie d'avion | Indice carbone estimé |
 | `fct_vols_co2` | 1 vol complet de passagers | CO₂ estimé du vol |
 | `dim_aircraft` | 1 appareil (adresse OACI 24 bits) | Dimension |

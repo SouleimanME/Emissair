@@ -270,7 +270,41 @@ La page *Radar* liste les écarts de la semaine et trace la série d'un
 aéroport face à sa normale. Le copilote connaît la table, et un cas
 d'évaluation la couvre. Limite affichée en clair : un écart peut venir du
 trafic réel comme de la couverture des récepteurs, et une présence nulle
-signale le plus souvent un récepteur en panne.
+signale le plus souvent un récepteur en panne. D'où la vérification qui suit.
+
+### Les avions, ou les antennes ?
+
+Fin décembre 2026, la page annonçait « Tianjin, 97 % d'avions en moins » et
+« Mumbai, 5,9 fois plus ». Rien ne s'était passé : un récepteur bénévole
+s'était tu, un autre s'était allumé. À côté, « Dublin, 95 % de moins » le
+25 décembre était vrai : l'aéroport ferme ce jour-là. Vus de l'aéroport, les
+trois se ressemblent.
+
+`fct_ecarts_verifies` les sépare en suivant **les vols de l'aéroport loin de
+lui**, à plus de 500 km, là où son antenne ne porte pas. S'il ferme, ses vols
+manquent partout. Si l'antenne se tait, ils continuent et on les voit
+ailleurs.
+
+- **Une baisse suit les habitués**, les indicatifs vus près du sol au moins
+  deux jours sur 28, comparés à leur médiane.
+- **Une hausse suit les vols présents ce jour-là** : volaient-ils déjà ? Les
+  habitués ne verraient pas des vols nouveaux. La comparaison se fait au même
+  jour des semaines précédentes, pour ne pas compter les vols hebdomadaires.
+- **Quatre verdicts** : confirmé, antenne, incertain, invérifiable. La page
+  replie les fausses alertes et dit pourquoi, l'accueil n'annonce qu'un écart
+  confirmé, le Journal du ciel ne lit que ceux-là.
+- **Essai sur septembre 2026.** Sur 14 écarts réels, 11 venaient des
+  antennes. Heathrow passait de 4 à 17 avions alors que ses vols étaient à
+  0,97 fois leur normale ; Hanoï tombait à zéro, à 1,06. Sur 26 aéroports sans
+  écart, la mesure des hausses donne 1,11 en médiane et 1,34 au plus : une
+  hausse n'est confirmée qu'à partir de 1,5.
+
+Aucun modèle de langage n'intervient : c'est une requête SQL à chaque
+collecte. Limites : si toutes les antennes d'un pays se taisent ensemble, ses
+vols intérieurs manquent aussi partout, et l'écart paraît confirmé. L'aviation
+légère vole trop près de son terrain pour être suivie au loin : ses écarts
+restent « non vérifiés ». Les fermetures à date fixe sont dans
+`fermetures_connues.csv`, avec leur source.
 
 ### Et la météo, ce jour-là ?
 

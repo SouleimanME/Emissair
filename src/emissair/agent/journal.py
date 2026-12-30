@@ -217,12 +217,15 @@ FAITS: tuple[Fait, ...] = (
     ),
     Fait(
         "ecarts",
-        "Nombre d'avions autour des aéroports nettement hors de leur normale, et la météo sur place",
+        "Nombre d'avions autour des aéroports nettement hors de leur normale (écarts vérifiés), et la "
+        "météo sur place",
         # Le nom des colonnes dit l'unité : « presence : 28,3 » était devenu
         # « présent dans 28,3 % des relevés » dans l'édition du 21 décembre 2026.
         # La météo est une coïncidence dans le temps, pas une preuve :
         # `meteo_explique_probablement` ne vaut que pour une baisse (sans
         # tomber à zéro) accompagnée d'un phénomène gênant.
+        # SEULS LES ÉCARTS VÉRIFIÉS : l'édition du 29 décembre 2026 racontait
+        # « une hausse de 496 % » à Mumbai, où une antenne venait de s'allumer.
         """
         select airport_label as aeroport, airport_municipality as ville,
                airport_iso_country as pays,
@@ -234,8 +237,12 @@ FAITS: tuple[Fait, ...] = (
                phenomene_debut_h as meteo_debut_h_utc,
                phenomene_fin_h + 1 as meteo_fin_h_utc,
                rafale_max_kmh, neige_cm, precipitation_mm as pluie_mm,
-               meteo_explique_probablement
+               meteo_explique_probablement, fermeture as raison_connue
         from marts.fct_ecarts_meteo
+        inner join (
+            select airport_id, jour, fermeture from marts.fct_ecarts_verifies
+            where verdict = 'confirme'
+        ) using (airport_id, jour)
         where jour = cast({debut} as date)
         order by abs(score_ecart) desc, 1 limit 3
         """,

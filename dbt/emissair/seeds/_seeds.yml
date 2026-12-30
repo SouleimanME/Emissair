@@ -139,3 +139,15 @@ seeds:
         description: Roues par jambe principale ; sur 747 et A380, celles des jambes de fuselage.
       - name: roues_centre
         description: Roues de la jambe centrale de l'A340 ; 0 ailleurs.
+
+  - name: fermetures_connues
+    description: >
+      Aeroports qui ferment chaque annee a date fixe, avec la source. Une
+      ligne ne s'ajoute que sur une annonce de l'aeroport lui-meme.
+    columns:
+      - name: airport_icao
+        data_tests: [not_null]
+      - name: motif
+        data_tests: [not_null]
+      - name: source
+        data_tests: [not_null]

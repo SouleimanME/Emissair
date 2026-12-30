@@ -243,6 +243,41 @@ models:
         data_tests:
           - not_null
 
+  - name: fct_ecarts_verifies
+    description: >
+      Les ecarts a la normale des dix derniers jours, verifies : viennent-ils
+      des avions ou des antennes ? Les vols de l'aeroport sont suivis a plus
+      de 500 km de lui. S'ils volent comme d'habitude, l'ecart
+      vient du reseau de recepteurs, pas du trafic.
+    columns:
+      - name: airport_id
+        data_tests:
+          - not_null
+      - name: indicatifs
+        description: >
+          Vols suivis. Pour une baisse, les habitues (vus pres du sol au moins
+          deux jours sur 28) ; pour une hausse, les vols vus ce jour-la.
+      - name: vols_normale
+        description: >
+          Leurs positions a plus de 500 km, par releve : mediane des 28 jours
+          precedents (baisse) ou des memes jours de semaine (hausse).
+      - name: vols_du_jour
+        description: La meme mesure le jour de l'ecart.
+      - name: ecart_vols
+        description: vols_du_jour / vols_normale - 1 (0 = ses vols volaient normalement).
+      - name: fermeture
+        description: Motif, si l'aeroport ferme chaque annee ce jour-la (seed fermetures_connues).
+      - name: verdict
+        description: >
+          confirme (les vols ont bouge aussi, ou fermeture connue), antenne
+          (les vols etaient normaux : ne pas parler de trafic), incertain, ou
+          inverifiable (trop peu de vols suivis au loin).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['confirme', 'antenne', 'incertain', 'inverifiable']
+
   # ---------------------------------------------------------------------
   # Dimensions
   # ---------------------------------------------------------------------

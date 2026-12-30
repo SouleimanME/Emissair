@@ -40,6 +40,10 @@ def texte(valeur, sinon: str = "") -> str:
 
 def ville(ligne, sinon: str = "") -> str:
     """Le nom court : « Sydney » pour « Sydney (Mascot) », « Washington » pour « Washington, DC »."""
+    genre = getattr(ligne, "airport_type", None)
+    if isinstance(genre, str) and genre != "large_airport" and texte(ligne.airport_label):
+        # « Phoenix » désigne le grand aéroport, pas l'aérodrome de Deer Valley.
+        return texte(ligne.airport_label).split(" (")[0].removesuffix(" Airport")
     commune = texte(ligne.airport_municipality)
     return commune.split(" (")[0].split(",")[0] or texte(ligne.airport_label, sinon)
 
@@ -478,12 +482,14 @@ def escadrille(ligne, serie: pd.DataFrame, meteo: str = "", ouverte: bool = Fals
     if ligne.jours > 1:
         detail += f" Écart retenu {ligne.jours} jours sur sept."
     temps = f'<p class="meteo">{html.escape(meteo)}</p>' if meteo else ""
+    verdict = getattr(ligne, "verdict", None)
+    doute = ", non vérifié" if isinstance(verdict, str) and verdict != "confirme" else ""
     return (
         f'<details class="escadrille" name="escale"{" open" if ouverte else ""}><summary>'
         f"<b>{ville(ligne, code)}</b>"
         f"{_rang(mesure, normale)}"
         f'<span class="combien"><strong>{fois(mesure, normale)}</strong>'
-        f"<span>{decimal(mesure)} au lieu de {decimal(normale)}</span></span></summary>"
+        f"<span>{decimal(mesure)} au lieu de {decimal(normale)}{doute}</span></span></summary>"
         f'<div class="escale"><div><h3>{texte(ligne.airport_label, code)}</h3>'
         f'<p class="lieu">{lieu}{f" ({code})" if code else ""}</p><p>{detail}</p>{temps}</div>'
         f"<div>{histoire(serie)}</div></div></details>"

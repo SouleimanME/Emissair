@@ -176,6 +176,8 @@ sub{ position:relative; top:.24em; font-size:.62em; line-height:0; vertical-alig
 .bornes{ display:flex; justify-content:space-between; gap:12px; margin:8px 0 0 !important; }
 .suite-aeroports > summary{ display:inline-flex; align-items:center; min-height:48px; margin-top:22px; padding:0 22px; border-radius:24px; background:#fff; color:#0B1724; font-weight:650; }
 .suite-aeroports[open] > summary{ margin-bottom:22px; }
+.ecartes{ margin-top:22px; border-top:1px solid var(--line); } .ecartes > summary{ padding:18px 0; min-height:44px; color:#fff; font-weight:600; text-decoration:underline; text-underline-offset:4px; }
+.ecartes p{ max-width:62ch; margin:0 0 14px; color:var(--sur-nuit); }
 
 /* -- Carbone : des trainees de part et d'autre de la moyenne ------------- */
 .trainees{ margin-top:28px; }

@@ -60,6 +60,13 @@ seeds:
         airline_icao: varchar
         airline_name: varchar
         motif: varchar
+    fermetures_connues:
+      +column_types:
+        airport_icao: varchar
+        mois: integer
+        jour_du_mois: integer
+        motif: varchar
+        source: varchar
     compagnies_fret:
       +column_types:
         airline_icao: varchar

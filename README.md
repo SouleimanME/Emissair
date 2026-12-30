@@ -27,8 +27,8 @@ d'hébergement.
 |---|---|
 | Positions collectées | 41 millions |
 | Appareils distincts | 212 455 |
-| Contrôles de données à chaque passage | 198 |
-| Tests Python | 1 627 |
+| Contrôles de données à chaque passage | 219 |
+| Tests Python | 1 645 |
 
 ## Trois résultats
 
@@ -62,7 +62,7 @@ flowchart LR
     S["OpenSky, adsb.lol<br/>OurAirports, Open-Meteo<br/>EMEP/EEA"]
     S -->|"Python, chaque heure"| L["Lac Parquet<br/>Cloudflare R2"]
     L --> D["dbt + DuckDB<br/>staging, intermediate, marts"]
-    D -->|"198 contrôles"| E["Entrepôt de service<br/>publié sur R2"]
+    D -->|"219 contrôles"| E["Entrepôt de service<br/>publié sur R2"]
     E --> T["Tableau de bord<br/>Streamlit"]
     E --> C["Copilote Claude<br/>SQL en bac à sable"]
     G["GitHub Actions"] -.->|"en production"| L
