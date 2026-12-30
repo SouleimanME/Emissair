@@ -76,12 +76,22 @@ class Region:
     impair: str
     pair: str
     pays: str
+    #: Azimut de la caméra de côté, choisi pour que les deux sens de la règle
+    #: aillent vers la gauche et la droite de l'image : vu de face, un flux
+    #: qui s'éloigne ne se distingue pas d'un flux qui approche.
+    azimut: int
+    #: Vu de côté, le flux des niveaux impairs va-t-il vers la droite ?
+    impair_a_droite: bool
 
 
 REGIONS = {
-    "France": Region(42.5, 51.0, -4.8, 8.2, 90, "vers le sud", "vers le nord", "la France"),
+    # Le nord à droite : les avions vers le sud filent à gauche.
+    "France": Region(
+        42.5, 51.0, -4.8, 8.2, 90, "vers le sud", "vers le nord", "la France", -90, False
+    ),
+    # L'est à droite.
     "Est des États-Unis": Region(
-        33.0, 43.0, -90.0, -72.0, 0, "vers l'est", "vers l'ouest", "l'est des États-Unis"
+        33.0, 43.0, -90.0, -72.0, 0, "vers l'est", "vers l'ouest", "l'est des États-Unis", 0, True
     ),
 }
 
@@ -148,10 +158,18 @@ _IATA = re.compile(r"[A-Z0-9]{3}")
 #: Les angles proposés : (élévation, azimut) de la caméra.
 ANGLES = {
     # De profil exact : en projection orthographique, chaque étage devient un trait.
-    "cote": ("De côté", 3, 0),
+    # Presque à l'horizontale : à 3°, 1 000 km de profondeur étalent chaque
+    # étage sur la hauteur du suivant ; à 1°, il garde l'épaisseur d'une dalle.
+    "cote": ("De côté", 1, 0),
+    # L'azimut s'ajoute à celui de la région ; de dessus, le nord est en haut.
     "biais": ("En perspective", 30, -32),
     "dessus": ("De dessus", 90, 0),
 }
+#: Les étages n'ont pas de perspective : à 30°, la profondeur mêle les treize
+#: niveaux en un seul nuage. La scène se fait tourner à la main.
+ANGLES_ETAGES = ("cote", "dessus")
+#: Largeur d'une altitude écrite (« ← 12 500 m ») ou d'un point cardinal, en pixels.
+MARGE_ETIQUETTES = 85
 
 
 # -- Géométrie ---------------------------------------------------------------
@@ -318,14 +336,22 @@ def _couleur(teinte: str) -> list[int]:
     return list(rgb(teinte))
 
 
-def cadrage(angle: str, boite_km: tuple[float, float, float], ecran: tuple[float, float]) -> float:
+def orientation(angle: str, base: int = 0) -> tuple[int, int]:
+    """(élévation, azimut) de la caméra pour cet angle, autour d'un azimut de base."""
+    _, elevation, azimut = ANGLES[angle]
+    return (elevation, 0) if angle == "dessus" else (elevation, base + azimut)
+
+
+def cadrage(
+    angle: str, boite_km: tuple[float, float, float], ecran: tuple[float, float], base: int = 0
+) -> float:
     """Le zoom qui fait tenir une boîte (largeur, profondeur, hauteur) à l'écran.
 
     Son emprise est calculée telle que la voit une caméra orthographique,
     tournée de l'azimut puis inclinée de l'élévation de l'angle choisi ; une
     perspective en reste proche au centre de l'image.
     """
-    _, elevation, azimut = ANGLES[angle]
+    elevation, azimut = orientation(angle, base)
     e, a = math.radians(elevation), math.radians(azimut)
     largeur, profondeur, hauteur = boite_km
     vu_x = largeur * abs(math.cos(a)) + profondeur * abs(math.sin(a))
@@ -335,19 +361,31 @@ def cadrage(angle: str, boite_km: tuple[float, float, float], ecran: tuple[float
     return math.log2(min(largeur_px / (vu_x * 1.12), hauteur_px / (vu_y * 1.12)))
 
 
-def coin_a_droite(angle: str, demi_x: float, demi_y: float) -> tuple[float, float]:
+def a_l_ecran(x: float, y: float, azimut: float) -> float:
+    """Abscisse à l'écran d'un point du sol, pour une caméra tournée de cet azimut."""
+    a = math.radians(azimut)
+    return x * math.cos(a) - y * math.sin(a)
+
+
+def au_loin(x: float, y: float, azimut: float) -> float:
+    """Profondeur d'un point du sol : positive derrière le centre de la scène."""
+    a = math.radians(azimut)
+    return x * math.sin(a) + y * math.cos(a)
+
+
+def coin_a_droite(angle: str, demi_x: float, demi_y: float, base: int = 0) -> tuple[float, float]:
     """Le coin de la boîte qui tombe le plus à droite de l'image, sous cet angle.
 
     Les niveaux s'y écrivent : posés sur un autre coin, ils tombaient au
     milieu du nuage dès que la caméra tournait.
     """
-    a = math.radians(ANGLES[angle][2])
+    azimut = orientation(angle, base)[1]
     coins = [(sx * demi_x, sy * demi_y) for sx in (-1, 1) for sy in (-1, 1)]
-    return max(coins, key=lambda c: (c[0] * math.cos(a) - c[1] * math.sin(a), -c[1]))
+    return max(coins, key=lambda c: (round(a_l_ecran(*c, azimut), 6), -c[1], -c[0]))
 
 
-def _vue(angle: str, zoom: float, cible_z: float, orthographique: bool) -> tuple:
-    _, elevation, azimut = ANGLES[angle]
+def _vue(angle: str, zoom: float, cible_z: float, orthographique: bool, base: int = 0) -> tuple:
+    elevation, azimut = orientation(angle, base)
     vue = pdk.View(type="OrbitView", controller=True, orthographic=orthographique)
     etat = {
         "target": [0, 0, round(cible_z, 1)],
@@ -372,14 +410,23 @@ def _trait(chemins: list, teinte: str) -> pdk.Layer:
     )
 
 
-def _texte(data: list, taille: int, ancre: str = "start") -> pdk.Layer:
+def altitude_m(niveau: int) -> str:
+    """« 10 700 m » pour le niveau 35 (35 000 pieds), à la centaine près."""
+    # Espaces insécables : un nombre ne se coupe pas en fin de ligne.
+    return f"{round(niveau * 1000 * 0.3048, -2):,.0f}\u00a0m".replace(",", "\u00a0")
+
+
+def _texte(data: list, taille: int, ancre: str = "start", nom: str = "textes") -> pdk.Layer:
     return pdk.Layer(
         "TextLayer",
+        id=nom,
         data=data,
         get_position="pos",
         get_text="t",
         get_color="c",
         get_size=taille,
+        # Un écart en pixels, s'il y en a un : il reste le même à tout zoom.
+        get_pixel_offset=f"o || {[0, 0]}",
         get_text_anchor=f'"{ancre}"',
         get_alignment_baseline='"center"',
         # Entre guillemets : pydeck lit toute chaîne qui en contient comme
@@ -388,6 +435,9 @@ def _texte(data: list, taille: int, ancre: str = "start") -> pdk.Layer:
         background=True,
         get_background_color=[*_couleur(ENCRES["eau"]), 210],
         background_padding=[4, 2],
+        # Le jeu de caractères déduit des textes : celui par défaut, ASCII,
+        # n'a ni flèches ni accents. Entre guillemets, pour la même raison.
+        character_set='"auto"',
         # Par-dessus les points : une étiquette cachée par un nuage n'aide personne.
         parameters={"depthCompare": "always"},
         pickable=False,
@@ -399,7 +449,9 @@ def scene_etages(nom: str, scene: pd.DataFrame, angle: str, ecran: tuple[float, 
     region = REGIONS[nom]
     lon0, lat0 = (region.ouest + region.est) / 2, (region.sud + region.nord) / 2
     demi_x, demi_y = projeter(region.est, region.nord, lon0, lat0)
-    pas = max(demi_x, demi_y) / 10  # un étage de 1 000 pieds, dilaté
+    # Un étage de 1 000 pieds, dilaté ; deux fois plus sur un écran étroit,
+    # plus haut que large, où treize altitudes écrites doivent tenir.
+    pas = max(demi_x, demi_y) / (10 if ecran[0] >= 600 else 5)
     impair, pair = _couleur(IMPAIR), _couleur(PAIR)
     haut = (NIVEAU_HAUT - NIVEAU_BAS + 1) * pas
     coins = [[-demi_x, -demi_y], [demi_x, -demi_y], [demi_x, demi_y], [-demi_x, demi_y]]
@@ -420,20 +472,75 @@ def scene_etages(nom: str, scene: pd.DataFrame, angle: str, ecran: tuple[float, 
             pickable=False,
         ),
     ]
+    azimut = orientation(angle, region.azimut)[1]
+    muet = _couleur(ENCRES["muted"])
+    a = math.radians(azimut)
+    if angle == "dessus":
+        # Chaque point cardinal posé au milieu d'un bord, écarté de quelques pixels.
+        cardinaux = [
+            ("Est", demi_x, 0, 1, 0),
+            ("Ouest", -demi_x, 0, -1, 0),
+            ("Nord", 0, demi_y, 0, -1),
+            ("Sud", 0, -demi_y, 0, 1),
+        ]
+    else:
+        # De côté, sous les deux bouts du sol ; ceux qui tomberaient au milieu
+        # de l'image, ou derrière le nuage, se taisent.
+        cardinaux = [
+            (nom_, x, y, math.copysign(1, a_l_ecran(x, y, azimut)), 1)
+            for nom_, x, y in (
+                ("Est", demi_x, 0),
+                ("Ouest", -demi_x, 0),
+                ("Nord", 0, demi_y),
+                ("Sud", 0, -demi_y),
+            )
+            if abs(a_l_ecran(x, y, azimut)) > 0.5 * max(demi_x, demi_y)
+            and au_loin(x, y, azimut) < 1e-6
+        ]
+    calques.append(
+        _texte(
+            [
+                {
+                    "t": nom_,
+                    "pos": [round(x, 1), round(y, 1), 0],
+                    "c": muet,
+                    "o": [round(sx * (4 * len(nom_) + 10)), sy * 14],
+                }
+                for nom_, x, y, sx, sy in cardinaux
+            ],
+            13,
+            "middle",
+            "cardinaux",
+        )
+    )
+    centre = [0.0, 0.0]
+    marge = MARGE_ETIQUETTES / 2
     # Vus de dessus, les treize niveaux tomberaient au même point.
     if angle != "dessus":
-        x, y = coin_a_droite(angle, demi_x, demi_y)
+        marge = MARGE_ETIQUETTES
+        x, y = coin_a_droite(angle, demi_x, demi_y, region.azimut)
+        droite = {True: "→", False: "←"}
         niveaux = [
             {
-                "t": f"FL {n * 10}",
-                "pos": [round(x * 1.04, 1), round(y, 1), round((n - 28.5) * pas, 1)],
+                # La flèche dit le sens de vol de l'étage, tel qu'on le voit de côté.
+                "t": f"{droite[(n % 2 == 1) == region.impair_a_droite]} {altitude_m(n)}",
+                "pos": [round(x, 1), round(y, 1), round((n - 28.5) * pas, 1)],
                 "c": impair if n % 2 else pair,
+                "o": [10, 0],
             }
             for n in range(NIVEAU_BAS, NIVEAU_HAUT + 1)
         ]
-        calques.append(_texte(niveaux, 12))
-    zoom = cadrage(angle, (2.3 * demi_x, 2 * demi_y, haut), ecran)
-    vue, etat = _vue(angle, zoom, haut / 2, True)
+        calques.append(_texte(niveaux, 12, nom="niveaux"))
+    # Les étiquettes gardent leur taille en pixels : leur place se réserve en
+    # pixels, sinon elles débordent d'un écran de téléphone.
+    reste = (ecran[0] - 2 * marge, ecran[1])
+    zoom = cadrage(angle, (2 * demi_x, 2 * demi_y, haut), reste, region.azimut)
+    if angle != "dessus":
+        # Le bloc et ses altitudes, ensemble, au milieu de l'image.
+        km = (MARGE_ETIQUETTES / 2) / 2**zoom
+        centre = [round(km * math.cos(a), 1), round(-km * math.sin(a), 1)]
+    vue, etat = _vue(angle, zoom, haut / 2, True, region.azimut)
+    etat["target"][:2] = centre
     return Carte(
         views=[vue], initial_view_state=etat, layers=calques, map_style=f"{FOND_URL}/style.json"
     )
@@ -486,7 +593,7 @@ def scene_couloirs(code: str, scene: pd.DataFrame, angle: str, ecran: tuple[floa
                 point_size=2,
                 pickable=False,
             ),
-            _texte(reperes, 13, "middle"),
+            _texte(reperes, 13, "middle", "reperes"),
         ],
         map_style=f"{FOND_URL}/style.json",
     )
@@ -511,6 +618,10 @@ def _cles(entrees: list[tuple[str, str]]) -> str:
     )
 
 
+def _altitudes(niveaux: range) -> str:
+    return ", ".join(altitude_m(n).removesuffix("\u00a0m") for n in niveaux) + "\u00a0m"
+
+
 def render_etages() -> None:
     """Chaque sens de vol a ses étages : la règle des niveaux, vue de côté."""
     ecran = _ecran()
@@ -519,49 +630,49 @@ def render_etages() -> None:
     poche = "poche" if is_handheld() else "bureau"
     scene, conformite = etages(nom, POINTS_MAX[poche])
     region = REGIONS[nom]
-    titre = (
-        f"{round(100 * conformite)} % des avions volent à l'étage de leur direction"
-        if conformite is not None
-        else "Chaque direction a ses étages"
-    )
-    regle = (
-        "En France, la frontière passe est-ouest : vers le sud, un avion en croisière "
-        "vole à un niveau impair (31 000, 33 000 pieds…), vers le nord à un niveau pair."
+    part = f"{round(100 * conformite)} % des" if conformite is not None else "les"
+    partage = (
+        "en France, il oppose le sud au nord ; aux États-Unis, l'est à l'ouest"
         if region.axe == 90
-        else "Aux États-Unis, la frontière passe nord-sud : vers l'est, un avion en croisière "
-        "vole à un niveau impair (31 000, 33 000 pieds…), vers l'ouest à un niveau pair."
+        else "aux États-Unis, il oppose l'est à l'ouest ; en France, le sud au nord"
     )
     st.html(
-        f"<section><h2>{titre}</h2>"
-        f'<p class="doux">{regle} Deux avions qui se croisent sont ainsi séparés d\'au moins '
-        f"300 m. Sur les sept derniers jours, au-dessus de {region.pays}, entre FL 290 et FL 410."
-        "</p></section>"
+        "<section><h2>Le ciel est rangé en étages à sens unique</h2>"
+        f'<p class="doux">Au-dessus de {region.pays}, {part} avions en croisière cette semaine '
+        f"volaient à une altitude réservée à leur sens : {region.impair} à "
+        f"{_altitudes(range(31, 36, 2))}…, {region.pair} à {_altitudes(range(32, 37, 2))}… "
+        "Deux avions qui se croisent ont ainsi toujours au moins 300\u00a0m d'écart. Chaque pays "
+        f"choisit son partage : {partage}.</p></section>"
     )
     gauche, droite = st.columns(2)
     with gauche:
         choix_obligatoire("Région", {n: n for n in REGIONS}, key="relief_region")
     with droite:
         angle = choix_obligatoire(
-            "Angle", {k: v[0] for k, v in ANGLES.items()}, key="relief_angle_etages"
+            "Angle", {k: ANGLES[k][0] for k in ANGLES_ETAGES}, key="relief_angle_etages"
         )
     if scene.empty:
         st.info("Pas encore de croisière relevée dans cette région cette semaine.")
         return
+    # La légende avant la scène : on sait ce que disent les couleurs avant de regarder.
+    st.html(
+        _cles(
+            [
+                (IMPAIR, f"Avions {region.impair}"),
+                (PAIR, f"Avions {region.pair}"),
+            ]
+        )
+    )
     with st.container(key="relief_scene_etages"):
         st.pydeck_chart(
             scene_etages(nom, scene, angle, ecran), height=int(ecran[1]), key=f"relief_etages_{nom}"
         )
     st.html(
-        _cles(
-            [
-                (IMPAIR, f"Cap {region.impair}, niveaux impairs"),
-                (PAIR, f"Cap {region.pair}, niveaux pairs"),
-            ]
-        )
-        + f'<p class="doux petit">{nombre(len(scene))} positions de croisière tirées au hasard. '
-        "La hauteur est dilatée : un étage de 1 000 pieds (305 m) y prend un dixième de la "
-        "largeur. Faites glisser pour tourner autour du bloc ; vu de dessus, chaque couleur "
-        "dessine ses routes.</p>"
+        '<p class="doux petit">Chaque point est un avion relevé dans la semaine, chaque bande '
+        "une altitude ; la flèche donne le sens de vol de la bande, vu de côté. La hauteur est "
+        "dilatée pour séparer des étages distants de 300 m. Faites glisser pour tourner autour "
+        "du bloc ; vu de dessus, chaque couleur dessine ses routes. "
+        f"{nombre(len(scene))} positions tirées au hasard.</p>"
     )
 
 

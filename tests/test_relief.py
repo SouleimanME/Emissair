@@ -77,13 +77,21 @@ def test_le_cadrage_suit_la_taille_de_l_ecran_et_l_angle():
     dessus = relief.cadrage("dessus", boite, (2000, 400))
     assert dessus == pytest.approx(math.log2(400 / (800 * 1.12)), abs=1e-6)
     cote = relief.cadrage("cote", boite, (5000, 400))
-    hauteur_vue = 800 * math.sin(math.radians(3)) + 600 * math.cos(math.radians(3))
+    e = math.radians(relief.ANGLES["cote"][1])
+    hauteur_vue = 800 * math.sin(e) + 600 * math.cos(e)
     assert cote == pytest.approx(math.log2(400 / (hauteur_vue * 1.12)), abs=1e-6)
 
 
 def test_les_niveaux_s_ecrivent_a_droite_de_l_image():
     assert relief.coin_a_droite("cote", 500, 400)[0] == 500
     assert relief.coin_a_droite("biais", 500, 400) == (500, 400)
+    # La France est vue de l'est, le nord à droite.
+    assert relief.coin_a_droite("cote", 500, 400, base=-90)[1] == 400
+
+
+def test_les_altitudes_s_ecrivent_en_metres_sans_se_couper():
+    assert relief.altitude_m(35) == "10\u00a0700\u00a0m"
+    assert relief.altitude_m(29) == "8\u00a0800\u00a0m"
 
 
 def _positions(n: int, axe: int, conformes: float) -> pd.DataFrame:
@@ -177,7 +185,13 @@ def test_un_aeroport_inconnu_ne_dessine_rien(monkeypatch):
 
 def _calques(carte) -> dict:
     description = json.loads(carte.to_json())
-    return description, {c["@@type"]: c for c in description["layers"]}
+    return description, {c.get("id", c["@@type"]): c for c in description["layers"]} | {
+        c["@@type"]: c for c in description["layers"] if c["@@type"] != "TextLayer"
+    }
+
+
+def _textes(calques: dict, nom: str) -> list[str]:
+    return [d["t"] for d in calques[nom]["data"]] if nom in calques else []
 
 
 def test_la_scene_des_etages_est_une_orbite_orthographique():
@@ -187,11 +201,16 @@ def test_la_scene_des_etages_est_une_orbite_orthographique():
         {"@@type": "OrbitView", "controller": True, "orthographic": True}
     ]
     assert description["initialViewState"]["rotationX"] == relief.ANGLES["cote"][1]
-    texte = calques["TextLayer"]
+    texte = calques["niveaux"]
     # Une liste de polices nue serait évaluée comme une expression, et le
     # calque de texte disparaîtrait sans erreur.
     assert texte["fontFamily"] == "Archivo, system-ui, sans-serif"
-    assert [d["t"] for d in texte["data"]][:2] == ["FL 290", "FL 300"]
+    # Sans jeu de caractères déduit des textes, les flèches ne s'affichent pas.
+    assert texte["characterSet"] == "auto"
+    # En France, le nord est à droite : les niveaux impairs (vers le sud) vont à gauche.
+    assert _textes(calques, "niveaux")[:2] == ["← 8\u00a0800\u00a0m", "→ 9\u00a0100\u00a0m"]
+    # Vus de l'est, l'est et l'ouest tomberaient au milieu de l'image.
+    assert set(_textes(calques, "cardinaux")) == {"Sud", "Nord"}
     impair, pair = relief.rgb(relief.IMPAIR), relief.rgb(relief.PAIR)
     assert calques["PointCloudLayer"]["getColor"] == f"@@=s ? {list(impair)} : {list(pair)}"
 
@@ -199,7 +218,15 @@ def test_la_scene_des_etages_est_une_orbite_orthographique():
 def test_vus_de_dessus_les_niveaux_ne_s_ecrivent_pas():
     scene = pd.DataFrame({"x": [0.0], "y": [0.0], "z": [3.0], "s": [1]})
     _, calques = _calques(relief.scene_etages("France", scene, "dessus", (1180, 560)))
-    assert "TextLayer" not in calques
+    assert "niveaux" not in calques
+    assert set(_textes(calques, "cardinaux")) == {"Nord", "Sud", "Est", "Ouest"}
+
+
+def test_aux_etats_unis_l_est_est_a_droite():
+    scene = pd.DataFrame({"x": [0.0], "y": [0.0], "z": [3.0], "s": [1]})
+    _, calques = _calques(relief.scene_etages("Est des États-Unis", scene, "cote", (1180, 560)))
+    assert _textes(calques, "niveaux")[0].startswith("→")
+    assert set(_textes(calques, "cardinaux")) == {"Est", "Ouest"}
 
 
 def test_la_scene_des_couloirs_n_ecrit_que_des_codes_et_des_distances(monkeypatch):
@@ -226,10 +253,10 @@ def test_la_scene_des_couloirs_n_ecrit_que_des_codes_et_des_distances(monkeypatc
     scene = pd.DataFrame({"x": [0.0], "y": [0.0], "z": [1.0], "p": [1]})
     description, calques = _calques(relief.scene_couloirs("LFPG", scene, "biais", (1180, 560)))
     assert description["views"][0]["orthographic"] is False
-    textes = [d["t"] for d in calques["TextLayer"]["data"]]
+    textes = [d["t"] for d in calques["reperes"]["data"]]
     assert textes == ["10 km", "20 km", "40 km", "CDG", "ORY"]
     _, calques = _calques(relief.scene_couloirs("LFPG", scene, "cote", (1180, 560)))
-    assert [d["t"] for d in calques["TextLayer"]["data"]] == ["CDG", "ORY"]
+    assert [d["t"] for d in calques["reperes"]["data"]] == ["CDG", "ORY"]
 
 
 def test_les_requetes_lient_leurs_valeurs():
