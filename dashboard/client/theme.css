@@ -71,7 +71,7 @@
 /* ------------------------------------------------------------------ */
 /* Les images qui vont d'un bord a l'autre debordent de la colonne : ce qui
    depasse ne doit pas defiler. */
-[data-testid="stMain"]{ overflow-x:hidden; }
+.stMain{ overflow-x:hidden; }
 .block-container{
   max-width:none; padding:var(--barre) var(--droite) 0 var(--gauche); gap:var(--s-4); background:var(--ciel);
 }
@@ -80,7 +80,7 @@
   html:has(.sommaire){ --droite:calc(var(--gauche) + 136px); }
 }
 ::selection{ background:var(--accent); color:#0B1218; }
-[data-testid="stMain"]{ scrollbar-color:rgba(200,221,242,.36) transparent; }
+.stMain{ scrollbar-color:rgba(200,221,242,.36) transparent; }
 .block-container > [data-testid="stVerticalBlock"]{ gap:var(--s-4); }
 
 /* ------------------------------------------------------------------ */
@@ -341,6 +341,14 @@ p.turn-meta{ color:var(--dim); font-family:var(--instrument); font-size:.75rem !
 [data-testid="stChatInput"]:focus-within{
   border-color:var(--ink) !important; box-shadow:var(--ombre-2);
 }
+/* `.stMain`, pas son data-testid : Streamlit le renomme des que la saisie est
+   epinglee en bas, donc des la premiere question. */
+/* Le ciel tient l'ecran, pas le texte : une conversation courte ou longue ne
+   laisse pas de bande noire, et le champ du bas cache ce qui passe dessous. */
+.stMain:has([data-testid="stChatInput"]){ background:var(--ciel); }
+.stMain:has([data-testid="stChatInput"]) .block-container{ background:none; }
+[data-testid="stBottom"]{ background:linear-gradient(transparent, #1B3860 36px); }
+[data-testid="stBottom"] > div{ background:none; }
 [data-testid="stBottomBlockContainer"]{ background:transparent; max-width:none; padding-inline:var(--gauche); }
 
 /* Demarche de l'agent : une suite reelle d'actions, donc numerotee. */
@@ -413,5 +421,5 @@ p.turn-meta{ color:var(--dim); font-family:var(--instrument); font-size:.75rem !
   /* Une cible assez haute pour un doigt. */
   .page-note a, .panel p a, .pied a{ display:inline-block; padding:5px 0; }
   .tableau a{ display:inline-block; padding:5px 0; margin:-5px 0; }
-  [data-testid="stMain"] [data-testid="stButtonGroup"] :is([role="radiogroup"], [role="group"]){ flex-wrap:wrap; overflow:visible; -webkit-mask-image:none; mask-image:none; }
+  .stMain [data-testid="stButtonGroup"] :is([role="radiogroup"], [role="group"]){ flex-wrap:wrap; overflow:visible; -webkit-mask-image:none; mask-image:none; }
 }

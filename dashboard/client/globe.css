@@ -22,8 +22,8 @@ canvas:focus-visible{ box-shadow:inset 0 0 0 2px #FF78A9; }
 .ciel.tourne canvas{ cursor:grabbing; }
 .voile{ position:absolute; inset:0; pointer-events:none;
   background:
-    linear-gradient(90deg, rgba(5,11,22,.78) 0%, rgba(5,11,22,.45) 30%, rgba(5,11,22,0) 50%),
-    linear-gradient(180deg, rgba(5,11,22,0) 66%, #091322 99%); }
+    linear-gradient(180deg, rgba(9,19,34,0) 66%, #091322 99%),
+    linear-gradient(90deg, rgba(5,11,22,.78) 0%, rgba(5,11,22,.45) 30%, rgba(5,11,22,0) 50%); }
 .bas, .coin, .zoom, .cles, .aide, .proche{ transition:opacity .6s ease; }
 /* Suivre un avion, c'est regarder lui seul : le titre s'efface. */
 .ciel.suit .bas{ opacity:0; }
@@ -181,7 +181,7 @@ button:focus-visible, input:focus-visible{ outline:2px solid #FF78A9; outline-of
 @media (max-width: 760px){
   .ciel{ --bord:20px; --sol:84px; }
   .voile{ background:linear-gradient(180deg, rgba(5,11,22,.35) 0%, rgba(5,11,22,0) 18%,
-    rgba(5,11,22,0) 46%, rgba(5,11,22,.9) 64%); }
+    rgba(5,11,22,0) 46%, rgba(5,11,22,.9) 64%, #091322 99%); }
   .desc, .aide, .teintes, .indice{ display:none; }
   /* Au-dessus des commandes, quelle que soit leur hauteur (mesuree par le script). */
   .bas{ right:var(--bord); bottom:calc(var(--cles, 64px) + var(--sol) + 14px); max-width:none; }

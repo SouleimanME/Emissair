@@ -186,6 +186,11 @@ def figure_for(artifact: Artifact, theme: Theme):
         fig = px.scatter(frame, x=x, y=y, color=couleur, color_discrete_sequence=palette)
         theme.style_fig(fig, height=340)
 
+    # Les axes portent des noms de colonnes : « avions_en_vol » se lit « avions en vol ».
+    for axe in (*fig.select_xaxes(), *fig.select_yaxes()):
+        if axe.title.text:
+            axe.title.text = axe.title.text.replace("_", " ")
+
     if spec.get("title"):
         fig.update_layout(
             title={"text": spec["title"], "x": 0, "xanchor": "left", "y": 0.98},

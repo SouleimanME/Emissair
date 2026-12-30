@@ -83,6 +83,7 @@ html:not([data-visite]) :is(.etape, .reperes){ display:none; }
 .mini-avions i{ width:clamp(34px, 4.6vw, 68px); aspect-ratio:1; background:#DCE7F2; -webkit-mask:var(--vu) center/contain no-repeat;
   mask:var(--vu) center/contain no-repeat; transition:transform .5s var(--pose); }
 .mini-avions .plus{ background:var(--rose); }
+.mini-avions .moins{ opacity:.26; }
 .porte:hover .mini-avions i{ transform:translateY(-8px); }
 .mini-courbe{ display:block; width:100%; height:clamp(150px, 15vw, 230px); transform-origin:bottom; transition:transform .5s var(--pose); }
 .porte:hover :is(.mini-courbe, .mini-passages){ transform:scaleY(1.05); }

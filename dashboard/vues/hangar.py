@@ -279,8 +279,10 @@ def cartouche(g: Gabarit, code: str, categorie: str | None) -> str:
 def titre(g: Gabarit, ligne: pd.Series | None) -> str:
     if ligne is None:
         return f"{dessins.texte(g.nom)}, à la cote"
+    # Le caractère invisible après le trait garde « 737-800 » sur une seule ligne.
+    nom = dessins.texte(g.nom).replace("-", "-\u2060")
     return (
-        f"{dessins.texte(g.nom)} : {decimal(ligne['g_co2_siege_km'], 0)}\u00a0g de CO<sub>2</sub> "
+        f"{nom} : {decimal(ligne['g_co2_siege_km'], 0)}\u00a0g de CO<sub>2</sub> "
         "par siège et par kilomètre"
     )
 
@@ -307,6 +309,14 @@ def chapeau(ligne: pd.Series | None, rapport: float | None, categorie: str | Non
     return texte
 
 
+def tonnage(tonnes: float) -> tuple[str, str]:
+    """« 1 544 969 t » sortait de sa colonne : au-delà du million, on compte en millions."""
+    if tonnes >= 1e6:
+        millions = decimal(tonnes / 1e6, 1)
+        return f"{millions}\u00a0million{'s' if tonnes >= 2e6 else ''}", "de tonnes de CO₂ émises"
+    return f"{nombre(tonnes)}\u00a0t", "de CO₂ émises sur ces vols"
+
+
 def bilan_du_type(ligne: pd.Series) -> str:
     """Quatre chiffres, du plus parlant au plus large."""
     chiffres = [
@@ -315,7 +325,7 @@ def bilan_du_type(ligne: pd.Series) -> str:
             f"de CO₂ par siège, sur un vol moyen de {nombre(ligne['distance_moyenne_km'])}\u00a0km",
         ),
         (nombre(ligne["vols"]), "vols complets observés"),
-        (f"{nombre(ligne['co2_tonnes'])}\u00a0t", "de CO₂ émises sur ces vols"),
+        tonnage(float(ligne["co2_tonnes"])),
     ]
     return (
         '<ul class="bilan-type">'

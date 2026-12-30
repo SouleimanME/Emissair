@@ -259,7 +259,8 @@ def _enquetes() -> str:
     for i in incidents.itertuples():
         if pd.notna(i.ferme_le):
             minutes = (i.ferme_le - i.ouvert_le).total_seconds() / 60
-            etat = f"Résolue en {duree_lisible(max(1, round(minutes)))}"
+            # Ouverte et refermée dans la foulée : la collecte était déjà repartie.
+            etat = "Déjà repartie" if minutes < 5 else f"Résolue en {duree_lisible(round(minutes))}"
         else:
             etat = "En cours"
         lien = str(i.lien)
@@ -273,7 +274,7 @@ def _enquetes() -> str:
                 else "",
             )
         )
-    return texte + dessins.tableau(("Quand", "Cause probable", "État", "Enquête"), lignes)
+    return texte + dessins.tableau(("Enquête ouverte", "Cause probable", "État", "Enquête"), lignes)
 
 
 def _render_cout_ia() -> None:

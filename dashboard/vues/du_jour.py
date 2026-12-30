@@ -139,7 +139,7 @@ def render_aeroports_du_jour() -> None:
         )
     if n:
         st.caption(
-            f"Sept jours complets, jusqu'au {jour_lisible(dernier)}. L'habitude est la médiane des "
-            "28 jours d'avant. Un aéroport sans aucun avion a le plus souvent perdu son récepteur : "
+            f"Sept jours complets, jusqu'au {jour_lisible(dernier).rstrip('.')}. L'habitude est la "
+            "médiane des 28 jours d'avant. Un aéroport sans aucun avion a le plus souvent perdu son récepteur : "
             "il n'est pas fermé pour autant."
         )

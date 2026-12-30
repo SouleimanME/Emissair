@@ -39,9 +39,9 @@ def texte(valeur, sinon: str = "") -> str:
 
 
 def ville(ligne, sinon: str = "") -> str:
-    """Le nom court d'un aéroport : « Sydney », pas « Sydney (Mascot) »."""
+    """Le nom court : « Sydney » pour « Sydney (Mascot) », « Washington » pour « Washington, DC »."""
     commune = texte(ligne.airport_municipality)
-    return commune.split(" (")[0] or texte(ligne.airport_label, sinon)
+    return commune.split(" (")[0].split(",")[0] or texte(ligne.airport_label, sinon)
 
 
 def entier(valeur: float) -> str:
@@ -571,12 +571,15 @@ def passages(par_jour: pd.DataFrame) -> str:
 # Les vignettes des portes
 # ---------------------------------------------------------------------------
 def mini_avions(mesure: float, normale: float) -> str:
+    """Un avion par avion : en blanc l'habitude, en rose le surplus, en creux ce qui manque."""
     vus = min(round(mesure), 24)
-    communs = min(round(normale), vus)
+    attendus = min(round(normale), 24)
+    communs = min(attendus, vus)
     return (
         '<span class="mini-avions" aria-hidden="true">'
         + "<i></i>" * communs
         + '<i class="plus"></i>' * (vus - communs)
+        + '<i class="moins"></i>' * (attendus - communs)
         + "</span>"
     )
 

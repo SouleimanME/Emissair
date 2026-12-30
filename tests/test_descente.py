@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import tomllib
 from pathlib import Path
+from types import SimpleNamespace
 from urllib.parse import unquote
 from xml.etree import ElementTree
 
@@ -16,10 +17,12 @@ import pandas as pd
 import pytest
 
 import client
+import copilote
 import hall
 import horizon
+from emissair.agent.tools import Artifact
 from socle import theme
-from vues import accueil, dessins, filaire, reseau
+from vues import accueil, dessins, filaire, hangar, reseau, sante
 from vues.dessins import Barre
 
 DEPOT = Path(__file__).parents[1]
@@ -149,6 +152,57 @@ def test_l_accueil_se_lit_sans_ses_dessins_3d(monkeypatch):
     assert accueil._porte_du_relief()[1] == ""
 
 
+# -- Les chiffres extremes ------------------------------------------------------
+
+
+def test_un_aeroport_vide_garde_son_dessin():
+    """Dublin, le 25 décembre : presque aucun avion, et l'accueil ne montrait rien."""
+    assert dessins.mini_avions(0.4, 7.4).count('<i class="moins">') == 7
+    plein = dessins.mini_avions(9, 3)
+    assert (plein.count("<i></i>"), plein.count("plus"), plein.count("moins")) == (3, 6, 0)
+
+
+def test_un_nom_de_ville_reste_court():
+    def nom(commune):
+        return dessins.ville(SimpleNamespace(airport_municipality=commune, airport_label="X"))
+
+    assert nom("Manchester, Greater Manchester") == "Manchester"
+    assert nom("Sydney (Mascot)") == "Sydney"
+
+
+def test_un_grand_tonnage_tient_dans_sa_colonne():
+    assert hangar.tonnage(1_544_969) == ("1,5\u00a0million", "de tonnes de CO₂ émises")
+    assert hangar.tonnage(2_300_000)[0] == "2,3\u00a0millions"
+    assert hangar.tonnage(11_328) == ("11\u00a0328\u00a0t", "de CO₂ émises sur ces vols")
+
+
+@pytest.mark.parametrize(("minutes", "etat"), [(0, "Déjà repartie"), (90, "Résolue en 1 h 30")])
+def test_une_enquete_refermee_aussitot_ne_dit_pas_une_panne_d_une_minute(
+    monkeypatch, minutes, etat
+):
+    debut = pd.Timestamp("2026-12-29 15:32", tz="UTC")
+    incident = pd.DataFrame(
+        {
+            "titre": ["Collecte en échec : dbt"],
+            "ouvert_le": [debut],
+            "ferme_le": [debut + pd.Timedelta(minutes=minutes)],
+            "lien": ["https://github.com/x/y/issues/1"],
+        }
+    )
+    monkeypatch.setattr(sante, "load", lambda *_: incident)
+    assert etat in sante._enquetes()
+
+
+def test_les_axes_du_copilote_se_lisent():
+    """La colonne `avions_en_vol` s'affichait telle quelle sur l'axe."""
+    frame = pd.DataFrame({"heure_utc": [1, 2], "avions_en_vol": [3, 4]})
+    spec = {"chart_type": "line", "x": "heure_utc", "y": "avions_en_vol"}
+    style = SimpleNamespace(palette=["#fff"], tokens={}, style_fig=lambda *_, **__: None)
+    figure = copilote.figure_for(Artifact("chart", frame=frame, spec=spec), style)
+    assert figure.layout.yaxis.title.text == "avions en vol"
+    assert figure.layout.xaxis.title.text == "heure utc"
+
+
 # -- Un seul ciel ----------------------------------------------------------------
 
 
@@ -187,3 +241,9 @@ def test_aucun_has_dans_un_has(feuille):
             profondeur += {"(": 1, ")": -1}.get(css[fin], 0)
             fin += 1
         assert ":has(" not in css[debut:fin], css[debut - 60 : fin]
+
+
+@pytest.mark.parametrize("feuille", theme.FEUILLES)
+def test_la_page_se_vise_par_sa_classe(feuille):
+    """`data-testid="stMain"` disparaît dès la première question au copilote."""
+    assert 'data-testid="stMain"' not in client.lire(feuille)
