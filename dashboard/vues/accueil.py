@@ -2,8 +2,8 @@
 
 Une arrivée au-dessus de la ville du visiteur, puis quatre étapes qui font
 jouer le globe : la journée, les liaisons, le carbone, un avion suivi
-(`client/voyage.js` place la caméra). Dessous, cinq portes vers les autres
-pages. Chaque chiffre vient de l'entrepôt, chaque phrase s'y accorde.
+(`client/voyage.js` place la caméra). Dessous, six portes vers les autres
+pages, puis l'horizon. Chaque chiffre vient de l'entrepôt, chaque phrase s'y accorde.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ import streamlit as st
 
 import couches
 import hall
+import horizon
 from socle.cadre import section, status_chip
 from socle.entrepot import load
 from socle.reglages import logger
@@ -26,6 +27,7 @@ from vues.carbone import CATEGORIES_CARBONE, charger_indice_carbone, extremes_ca
 from vues.composition import Section, dernier_releve
 from vues.dessins import PARIS, entier, texte
 from vues.du_jour import charger_ecarts
+from vues.filaire import fil_de_fer, file_d_approche
 from vues.globe import render_ciel
 from vues.prevision import derniere_prevision
 from vues.sante import passages_par_jour
@@ -158,58 +160,6 @@ def _reperes() -> str:
     return f'<nav class="reperes" aria-label="La visite guidée">{liens}{quitter}</nav>'
 
 
-def _acces() -> str:
-    """Les pages dès le premier écran, chacune avec son chiffre du jour."""
-    calculs = {
-        "Aujourd'hui": _chiffre_du_jour,
-        "Trafic": _chiffre_du_trafic,
-        "Relief": lambda: "Les avions en 3D",
-        "Carbone": _chiffre_du_carbone,
-        "Copilote IA": lambda: "Une question ? Il répond",
-        "Coulisses": _chiffre_des_coulisses,
-    }
-    liens = "".join(
-        hall.lien_de_page(
-            page,
-            f"<b>{hall.PAGES[page][1]}</b><span>{sans_faillir(calcul) or 'Ouvrir la page'}</span>",
-        )
-        for page, calcul in calculs.items()
-    )
-    return f'<nav class="acces" aria-label="Les pages du site">{liens}</nav>'
-
-
-def _chiffre_du_jour() -> str | None:
-    lus = charger_ecarts()
-    n = 0 if lus is None else len(lus[0])
-    return f"{n} aéroport{'s' * (n > 1)} inhabituel{'s' * (n > 1)}" if n else None
-
-
-def _chiffre_du_trafic() -> str | None:
-    lue = derniere_prevision()
-    if lue is None:
-        return None
-    dernier = lue.points.iloc[-1]
-    quand = quand_a_paris(dernier["heure"], datetime.now(UTC))
-    return f"{entier(dernier['prevision'])} avions {quand[0].lower()}{quand[1:]}"
-
-
-def _chiffre_du_carbone() -> str | None:
-    indice = charger_indice_carbone()
-    extremes = extremes_carbone(indice) if indice is not None else None
-    return None if extremes is None else f"{len(extremes[1])} compagnies classées"
-
-
-def _chiffre_des_coulisses() -> str | None:
-    par_jour = passages_par_jour()
-    if par_jour.empty:
-        return None
-    semaine = par_jour.tail(7)
-    # Un passage réussi avec des avertissements reste réussi.
-    bons = [colonne for colonne in semaine if colonne.startswith("réussi")]
-    reussis, tous = int(semaine[bons].to_numpy().sum()), int(semaine.to_numpy().sum())
-    return f"{reussis} passages réussis sur {tous}"
-
-
 def render_voyage() -> None:
     """Le globe, et les étapes de la visite guidée."""
     en_vol = load(
@@ -225,13 +175,13 @@ def render_voyage() -> None:
         st.fragment(section)("Le globe", render_ciel, int(en_vol["n"].iloc[0]), dernier_releve())
         etapes = "".join(f'<div class="etape" data-s="{scene}"></div>' for scene, _ in SCENES)
         st.html(
-            f'<div class="etapes"><div class="ecran">{_acces()}{_textes(routes)}{_reperes()}</div>'
+            f'<div class="etapes"><div class="ecran">{_textes(routes)}{_reperes()}</div>'
             f'<div class="pas" aria-hidden="true">{etapes}</div></div>'
         )
 
 
 # ---------------------------------------------------------------------------
-# Le bilan et les portes
+# Les portes et le bilan
 # ---------------------------------------------------------------------------
 def _alerte_de_fraicheur(releve: pd.Timestamp) -> None:
     """Ne dit rien tant que la collecte est à l'heure."""
@@ -271,13 +221,14 @@ def render_bilan() -> None:
     # la table détaillée n'en garde que les derniers jours sur la démo.
     positions = load("select sum(position_count) as n from marts.fct_traffic_hourly")["n"].iloc[0]
     controles = sans_faillir(controles_du_dernier_passage)
-    verifie = f"<b>{controles}</b> contrôles à chaque passage, " if controles else ""
+    verifie = f"{controles} contrôles à chaque passage, " if controles else ""
     st.html(
-        f'<div class="bilan"><p><b>{en_millions(float(positions or 0))}</b> de positions collectées, '
-        f"{verifie}un ciel remis à jour <b>toutes les heures</b>.</p></div>"
+        f'<section class="suivante bilan"><b>{en_millions(float(positions or 0))} de positions '
+        f"collectées, {verifie}un ciel remis à jour toutes les heures</b>"
+        f"<p>{hall.lien_de_page('Architecture', 'Voir comment c’est fait', 'bouton')}"
+        f'<a class="bouton creux" href="{hall.CODE_SOURCE}" target="_blank" rel="noopener">'
+        f'Lire le code</a></p><img alt="" src="{horizon.piste()}"></section>'
     )
-    with st.container(key="fraicheur"):
-        _alerte_de_fraicheur(dernier_releve())
 
 
 def _porte_du_jour() -> tuple[str, str]:
@@ -321,18 +272,30 @@ def _porte_du_trafic() -> tuple[str, str]:
     )
 
 
+def _avion_du_hangar() -> str:
+    """L'A320neo du hangar, en fil de fer. Le reste de la porte se lit sans lui."""
+    image = sans_faillir(lambda: fil_de_fer("A20N")[0])
+    return f'<img class="hangar" alt="" src="{image}">' if image else ""
+
+
+def _porte_du_relief() -> tuple[str, str]:
+    image = sans_faillir(file_d_approche)
+    dessin = f'<img class="file" alt="" src="{image}">' if image else ""
+    return "Les avions en trois dimensions, alignés vers la piste", dessin
+
+
 def _porte_du_carbone() -> tuple[str, str]:
     indice = charger_indice_carbone()
     extremes = extremes_carbone(indice) if indice is not None else None
     if extremes is None:
-        return "Qui émet le moins de CO<sub>2</sub>, à distance égale", dessins.mini_trainees()
+        return "Qui émet le moins de CO<sub>2</sub>, à distance égale", _avion_du_hangar()
     categorie, ici = extremes
     rapport = 100 * (ici.iloc[-1]["indice_efficacite"] / ici.iloc[0]["indice_efficacite"] - 1)
     avions = CATEGORIES_CARBONE.get(categorie, categorie).lower()
     return (
         f"À distance égale, entre {avions}, une compagnie peut émettre {decimal(rapport, 0)}\u00a0% "
         "de CO<sub>2</sub> de plus qu'une autre",
-        dessins.mini_trainees(),
+        _avion_du_hangar(),
     )
 
 
@@ -340,37 +303,43 @@ def _porte_des_coulisses() -> tuple[str, str]:
     return "Ce qui a marché, ce qui est tombé en panne", dessins.mini_passages(passages_par_jour())
 
 
-def render_portes() -> None:
-    """Cinq portes, chacune avec ce qu'on trouvera derrière."""
+def portes() -> str:
+    """Six portes, chacune avec ce qu'on trouvera derrière."""
     # Une question longue à écrire : la porte du copilote la tape sous nos yeux.
     question = "Quelles compagnies ont le plus d'avions en vol ?"
-    portes = (
-        ("Aujourd'hui", "jour", "Les aéroports du jour", _porte_du_jour),
-        ("Trafic", "trafic", "La prévision à 24 heures", _porte_du_trafic),
-        ("Carbone", "carbone", "L'indice carbone", _porte_du_carbone),
-        (
-            "Copilote IA",
-            "copilote",
-            "Le copilote répond en français",
-            lambda: (f'<span class="frappe" data-t="{question}">{question}</span>', ""),
+    calculs = {
+        "Aujourd'hui": _porte_du_jour,
+        "Trafic": _porte_du_trafic,
+        "Carbone": _porte_du_carbone,
+        "Relief": _porte_du_relief,
+        "Copilote IA": lambda: (
+            "Le copilote écrit le SQL et répond en français",
+            f'<span class="champ-question"><span class="frappe" data-t="{question}">{question}'
+            "</span></span>",
         ),
-        ("Coulisses", "coulisses", "Les coulisses du pipeline", _porte_des_coulisses),
-    )
+        "Coulisses": _porte_des_coulisses,
+    }
     liens = []
-    for page, classe, theme, calcul in portes:
+    for page, calcul in calculs.items():
         titre, dessin = sans_faillir(calcul, (hall.PAGES[page][2], ""))
         liens.append(
             hall.lien_de_page(
                 page,
-                f'<span class="theme">{theme}</span><b>{titre}</b>{dessin}',
-                f"porte d-{classe}",
+                f'<b>{titre}</b>{dessin}<span class="ouvrir">Ouvrir {hall.PAGES[page][1]}</span>',
+                f"porte d-{hall.PAGES[page][0]}",
             )
         )
-    st.html(f'<nav class="portes" aria-label="Explorer le site">{"".join(liens)}</nav>')
+    return f'<nav class="portes" aria-label="Explorer le site">{"".join(liens)}</nav>'
+
+
+def render_portes() -> None:
+    with st.container(key="portes"):
+        _alerte_de_fraicheur(dernier_releve())
+        st.html(portes())
 
 
 SECTIONS = (
     Section("Le globe", render_voyage),
-    Section("Le bilan", render_bilan),
     Section("Les portes", render_portes),
+    Section("Le bilan", render_bilan),
 )

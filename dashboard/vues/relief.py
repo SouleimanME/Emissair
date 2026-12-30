@@ -49,7 +49,7 @@ from pydeck.types import String as Litteral
 from socle.cadre import choix_obligatoire
 from socle.entrepot import load, par_version
 from socle.texte import nombre, pluriel
-from socle.theme import PALETTE_NUIT, TOKENS_NUIT, is_handheld, rgb
+from socle.theme import PALETTE, TOKENS, is_handheld, rgb
 from vues import modeles, radar
 from vues.fond import FOND_URL, Carte
 
@@ -382,12 +382,12 @@ def preparer(avions: pd.DataFrame, lon0: float, lat0: float) -> pd.DataFrame:
 #: Les encres des scènes : celles de la nuit, quel que soit le thème de la
 #: page. Une scène 3D se lit comme un écran radar ; sur le bleu pâle du thème
 #: clair, ses nuages de points perdaient leur relief.
-ENCRES = TOKENS_NUIT
+ENCRES = TOKENS
 #: Demi-cercle des niveaux impairs, et des pairs : l'ocre et le bleu, que
 #: distinguent aussi les daltonismes rouge-vert.
-IMPAIR, PAIR = PALETTE_NUIT[2], PALETTE_NUIT[1]
+IMPAIR, PAIR = PALETTE[2], PALETTE[1]
 #: Les phases dans les couleurs du radar, en version nuit.
-PHASES = {"descente": PALETTE_NUIT[2], "montee": PALETTE_NUIT[1], "croisiere": PALETTE_NUIT[0]}
+PHASES = {"descente": PALETTE[2], "montee": PALETTE[1], "croisiere": PALETTE[0]}
 
 
 def teinte_rgb(teinte: str) -> list[int]:
@@ -686,8 +686,8 @@ def scene_etages(
 
 
 def taille_ecran() -> tuple[float, float]:
-    """Taille supposée de la scène, en pixels, selon l'appareil."""
-    return (350, 320) if is_handheld() else (1180, 560)
+    """Taille supposée de la scène, en pixels : elle va d'un bord à l'autre de l'écran."""
+    return (390, 360) if is_handheld() else (1440, 680)
 
 
 def legende(entrees: list[tuple[str, str]]) -> str:
@@ -754,7 +754,7 @@ def render_etages() -> None:
             ]
         )
     )
-    with st.container(key="relief_scene_etages"):
+    with st.container(key="plein_scene_etages"):
         st.pydeck_chart(
             scene_etages(nom, scene, angle, ecran, avions),
             height=int(ecran[1]),

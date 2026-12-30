@@ -94,18 +94,18 @@ RELIEF = (
     Section("Les étages du ciel", render_etages, "Étages"),
 )
 CARBONE = (
-    Section("L'indice carbone", render_carbone, "Indice carbone"),
+    Section("L'indice carbone", render_carbone, "Indice"),
     Section("Le hangar", render_hangar, "Hangar"),
-    Section("La flotte", render_fleet, "Compagnies et flottes"),
-    Section("La qualité de l'air", render_air_quality, "Qualité de l'air"),
+    Section("La flotte", render_fleet, "Flottes"),
+    Section("La qualité de l'air", render_air_quality, "Air"),
 )
 COULISSES = (
     Section("Les passages du pipeline", render_passages, "Passages"),
     Section("La chaîne", render_chaine, "Chaîne"),
     Section("La santé du pipeline", render_pipeline_health, "Santé"),
     Section("La ponctualité de la collecte", render_collection_punctuality, "Ponctualité"),
-    Section("Le signal et les détresses", render_signal_section, "Signal"),
     Section("La couverture du réseau", render_coverage, "Couverture"),
+    Section("Le signal et les détresses", render_signal_section, "Signal"),
     Section("Le modèle", render_model_drift, "Modèle"),
     Section("La méthode", render_method, "Méthode"),
 )

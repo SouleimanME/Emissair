@@ -27,6 +27,7 @@ import streamlit as st
 from socle.cadre import choix_obligatoire
 from socle.entrepot import load, par_version
 from socle.texte import nombre, pluriel
+from vues import dessins
 from vues.fond import FOND_URL, Carte
 from vues.relief import (
     ENCRES,
@@ -375,9 +376,9 @@ def scene_approche(
             ),
         ]
     # Cadré sur le cœur de la scène : l'anneau des 30 km peut déborder.
-    zoom = cadrage(angle, (1.5 * RAYON_KM, 1.5 * RAYON_KM, hauteur), ecran, base, ANGLES_APPROCHE)
+    zoom = cadrage(angle, (1.3 * RAYON_KM, 1.3 * RAYON_KM, hauteur), ecran, base, ANGLES_APPROCHE)
     if not avions.empty:
-        taille = (34 if ecran[0] >= 600 else 24) / 2**zoom
+        taille = (44 if ecran[0] >= 600 else 24) / 2**zoom
         calques += maquettes(en_vol, taille, couleur)
     calques.append(etiquettes(reperes, 13, "middle", "reperes"))
     # La perspective donne sa profondeur à la scène ; de côté ou de dessus,
@@ -441,8 +442,9 @@ def render_approche() -> None:
             "Pas assez d'arrivées relevées cette semaine pour retrouver le plan de descente des "
             "pistes ; les avions, eux, sont là."
         )
-    st.html(f'<section><h2>{titre}</h2><p class="doux">{texte}</p></section>')
-    gauche, droite = st.columns(2)
+    with st.container(key="champ_relief"):
+        st.html(dessins.champ("Relief", titre))
+    gauche, droite, _ = st.columns([2, 3, 2])
     with gauche:
         st.selectbox("Aéroport", list(options), format_func=options.get, key="relief_aeroport")
     with droite:
@@ -452,25 +454,25 @@ def render_approche() -> None:
     if avions.empty and not plans:
         st.info("Aucun avion en vol autour de cet aéroport pour l'instant.")
         return
-    st.html(
-        legende(
-            [
-                (PHASES["descente"], "En descente, et le plan de descente"),
-                (PHASES["montee"], "En montée"),
-                (PHASES["croisiere"], "En palier"),
-            ]
-        )
-    )
-    with st.container(key="relief_scene_approche"):
+    with st.container(key="plein_scene_approche"):
         st.pydeck_chart(
             scene_approche(code, avions, plans, angle, ecran),
-            height=int(ecran[1] * 1.15),
+            height=int(ecran[1] * 1.1),
             key=f"relief_approche_{code}",
         )
+    couleurs = legende(
+        [
+            (PHASES["descente"], "En descente, et le plan de descente"),
+            (PHASES["montee"], "En montée"),
+            (PHASES["croisiere"], "En palier"),
+        ]
+    )
     st.html(
-        f'<p class="doux petit">{pluriel(len(avions), "avion")} en vol {quand}, à moins de '
+        f'<section class="deux"><div>{couleurs}<p class="doux petit">'
+        f"{pluriel(len(avions), 'avion')} en vol {quand}, à moins de "
         f"{RAYON_KM}\u00a0km et de {nombre(PLAFOND_M)}\u00a0m au-dessus du terrain, chacun "
         "avec la silhouette de sa catégorie, son cap et sa pente. Un fil le relie à son ombre "
         "au sol. Les hauteurs sont multipliées par quatre et les avions grossis. Survolez un "
-        "avion pour lire son vol, faites glisser pour tourner autour.</p>"
+        "avion pour lire son vol, faites glisser pour tourner autour.</p></div>"
+        f'<div class="recit"><p>{texte}</p></div></section>'
     )

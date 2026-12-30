@@ -19,7 +19,7 @@ from socle.cadre import choix_obligatoire, section
 from socle.entrepot import load
 from socle.reglages import SETTINGS
 from socle.texte import nombre, phase_label, pluriel, pourcent
-from socle.theme import couleurs_phases, is_handheld, jetons, rgb_phases
+from socle.theme import TOKENS, couleurs_phases, is_handheld, rgb_phases
 from vues import dessins
 from vues.dessins import Barre
 from vues.fiche import AVION_SQL, premier_appareil, render_aircraft_card
@@ -28,6 +28,7 @@ from vues.fond import (
     AIRCRAFT_ICON_ATLAS,
     AIRCRAFT_ICON_MAPPING,
     AIRCRAFT_ICON_SIZE,
+    CARTE_ZOOM_MIN,
     FOND_URL,
     FOND_ZOOM_MAX,
     ICON_NAME,
@@ -260,14 +261,14 @@ def _cadrage(plotted: pd.DataFrame, handheld: bool) -> tuple[float, float]:
 
     Cadrer sur la donnée réelle plutôt qu'à un zoom fixe garde la page lisible
     que la zone soit la France ou le monde. Le plancher dépend de la largeur
-    disponible : une tuile deck.gl fait 512 pixels, donc au zoom 1 le globe en
-    occupe 1 024. Cela tient sur un écran de bureau, mais déborde des 343
-    pixels d'un téléphone, où l'on ne voyait que les Amériques.
+    disponible : une tuile deck.gl fait 512 pixels au zoom 0. Plus loin que
+    `CARTE_ZOOM_MIN`, le monde ne couvrirait plus la carte d'un grand écran ; ce
+    même zoom, dans les 343 pixels d'un téléphone, ne montrait que les Amériques.
     """
     lat_span = plotted["lat"].max() - plotted["lat"].min()
     lon_span = plotted["lon"].max() - plotted["lon"].min()
     span = max(lat_span, lon_span / 1.8, 1.0)
-    zoom_floor = -0.6 if handheld else 1.0
+    zoom_floor = -0.6 if handheld else CARTE_ZOOM_MIN
     return max(zoom_floor, min(6.5, 7.2 - math.log2(span))), zoom_floor
 
 
@@ -312,7 +313,7 @@ def _calque_avions(plotted: pd.DataFrame) -> pdk.Layer:
 
 
 def _infobulle() -> dict:
-    encres = jetons()
+    encres = TOKENS
     return {
         "html": (
             "<b>{vol}</b><br/>{pays}<br/>{alt}, {vit}<br/><span style='opacity:.7'>{phase}</span>"
@@ -393,7 +394,7 @@ def _render_carte(latest: pd.DataFrame, ecartees: int, direct: live.Direct | Non
     st.html(MOLETTE_JS, unsafe_allow_javascript=True)
     st.pydeck_chart(
         deck,
-        height=400 if handheld else 560,
+        height=400 if handheld else 640,
         on_select="rerun",
         selection_mode="single-object",
         key=cle_carte,
@@ -402,31 +403,25 @@ def _render_carte(latest: pd.DataFrame, ecartees: int, direct: live.Direct | Non
     render_aircraft_card(avion, trajet, coherent, depart=depart, contredit=contredit)
 
 
-def _render_phases(latest_all: pd.DataFrame, latest: pd.DataFrame) -> None:
-    """Les phases de vol, dans les couleurs de la carte, et deux médianes."""
+def _render_phases(latest_all: pd.DataFrame) -> None:
+    """Les phases de vol, dans les couleurs de la carte : la légende et le compte."""
     # Sans le filtre de phase : la barre choisie garde les autres à côté d'elle.
     comptes = apply_filters(latest_all, sauf="flight_phase")["flight_phase"].value_counts()
     choisie = active_filters().get("flight_phase")
     couleurs = couleurs_phases()
     total = max(int(comptes.sum()), 1)
     st.html(
-        "<h3>Phases de vol</h3>"
-        + dessins.classement(
+        dessins.bande(
             [
                 Barre(
-                    phase_label(phase).capitalize(),
+                    f"{phase_label(phase).capitalize()}, {pluriel(int(n), 'avion')}",
                     int(n),
                     pourcent(n / total),
-                    note=pluriel(int(n), "avion"),
-                    couleur=couleurs.get(phase, "") if choisie in (None, phase) else "var(--line)",
+                    couleur=couleurs.get(phase, "") if choisie in (None, phase) else "#2E4666",
                 )
                 for phase, n in comptes.items()
             ],
             "Avions par phase de vol",
-        )
-        + dessins.cartes(
-            ("Altitude médiane", f"{nombre(latest['barometric_altitude_ft'].median())} ft", ""),
-            ("Vitesse médiane", f"{nombre(latest['ground_speed_kt'].median())} kt", ""),
         )
     )
 
@@ -447,19 +442,15 @@ def render_radar() -> None:
     render_filters(latest_all)
     latest = apply_filters(latest_all)
 
-    map_column, phase_column = st.columns([3, 1])
-    with map_column:
-        if latest.empty:
-            st.info(
-                "Aucun avion de ce relevé ne correspond à ces filtres. "
-                "« Retirer les filtres » remet tout le trafic sur la carte."
-                if active_filters()
-                else "Aucune position dans ce relevé."
-            )
-        else:
-            _render_carte(latest, ecartees, direct)
-    with phase_column:
-        if not latest.empty:
-            _render_phases(latest_all, latest)
+    if latest.empty:
+        st.info(
+            "Aucun avion de ce relevé ne correspond à ces filtres. "
+            "« Retirer les filtres » remet tout le trafic sur la carte."
+            if active_filters()
+            else "Aucune position dans ce relevé."
+        )
+    else:
+        _render_phases(latest_all)
+        _render_carte(latest, ecartees, direct)
 
     section("Les habitudes", render_habitudes, latest_all, direct is not None)

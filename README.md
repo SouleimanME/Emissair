@@ -7,7 +7,7 @@ en français aux questions, avec le SQL qu'il a exécuté.
 [![CI](https://github.com/SouleimanME/Emissair/actions/workflows/ci.yml/badge.svg)](https://github.com/SouleimanME/Emissair/actions/workflows/ci.yml)
 [![Collecte](https://github.com/SouleimanME/Emissair/actions/workflows/collect.yml/badge.svg)](https://github.com/SouleimanME/Emissair/actions/workflows/collect.yml)
 
-[![L'accueil d'Émissair : le globe des avions en vol, le radar au-dessus de Paris, puis vingt-quatre heures de trafic](docs/img/demo.webp)](https://emissair.streamlit.app/~/+/)
+[![L'accueil d'Émissair : le globe des avions en vol, le radar au-dessus de Paris, puis la descente jusqu'à la piste](docs/img/demo.webp)](https://emissair.streamlit.app/~/+/)
 
 **[Ouvrir la démo](https://emissair.streamlit.app/~/+/)**, ou aller droit à une vue :
 [les avions d'Air France](https://emissair.streamlit.app/~/+/?cherche=Air+France),
@@ -28,7 +28,7 @@ d'hébergement.
 | Positions collectées | 41 millions |
 | Appareils distincts | 212 455 |
 | Contrôles de données à chaque passage | 198 |
-| Tests Python | 1 586 |
+| Tests Python | 1 616 |
 
 ## Trois résultats
 

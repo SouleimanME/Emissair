@@ -1,8 +1,8 @@
-"""L'habillage de la page : jetons de couleur, feuille de style, thème clair ou sombre.
+"""L'habillage de la page : jetons de couleur et feuille de style.
 
-Le thème dépend du LECTEUR, pas du processus : les couleurs se demandent donc
-par une fonction (`jetons()`, `palette()`), jamais par une constante de module,
-qui resterait celle du premier visiteur."""
+Un seul thème, le ciel du globe : chaque page descend de la stratosphère, en
+haut, jusqu'à la piste, en bas. Il n'y a pas de version claire, pour que tout
+le site se lise comme la suite de son premier écran."""
 
 from __future__ import annotations
 
@@ -10,126 +10,60 @@ import streamlit as st
 
 import client
 
-#: Les mêmes jetons que la feuille de style, côté Python. Plotly et deck.gl
-#: rendent sans voir les variables CSS : sans cette table, les graphes
-#: garderaient leur propre palette et dériveraient du reste de la page. Toute
-#: modification ici doit se refléter dans le bloc `:root` de THEME_CSS et dans
-#: `.streamlit/config.toml`, et réciproquement.
-TOKENS_CARTE = {
-    "bg": "#FFFFFF",
-    "surface": "#F3F7FA",
-    "raised": "#FFFFFF",
-    "text": "#0F1C28",
-    "muted": "#4A5864",
-    "dim": "#5D6B78",
-    "line": "#D5DCE1",
-    "line_strong": "#A3AFB8",
-    # Magenta des cartes VFR : la donnée et l'élément actif, rien d'autre.
-    "accent": "#B0124F",
-    "accent_soft": "rgba(176,18,79,0.10)",
-    # Bleu OACI : ce qu'un modèle a rédigé, et la série secondaire.
-    "blue": "#174E91",
-    # Couleurs de statut : elles portent un sens, donc elles subsistent.
-    "ok": "#2E7A4E",
-    "warn": "#9A6514",
-    "err": "#B3261E",
-    # Hors de la feuille de style : grille des graphes, fond du code.
-    "grid": "#E3E9ED",
-    "code_bg": "#E9EFF3",
-    "plotly": "plotly_white",
-    # Fond de carte, dessine par deck.gl et Plotly a partir de Natural Earth
-    # (voir `fond_de_carte`). Les couleurs d'une carte OACI : mer bleu pale,
-    # terre papier, trait de cote bleu, frontieres d'un mauve discret.
-    "eau": "#D3E6F2",
-    "terre": "#FAFBFB",
-    "cote": "#8FA9B8",
-    "frontiere": "#C4A6B8",
-    "canevas": "#BCCED7",
-}
-
-#: La NUIT : les memes encres sous l'eclairage d'un poste de pilotage.
-#: Fond bleu profond plutot que noir (le noir pur fait
-#: vibrer le texte clair), papier devenu encre claire, et un magenta et un
-#: bleu remontes en luminosite pour garder leur sens. Chaque couleur de texte
-#: depasse 5,3:1 sur le fond le plus clair (`surface`).
-TOKENS_NUIT = {
-    "bg": "#0D1925",
-    "surface": "#142433",
-    "raised": "#182A3B",
-    "text": "#EEF2F4",
-    "muted": "#A9B6C0",
-    "dim": "#8E9CA8",
-    "line": "#2A3A48",
-    "line_strong": "#465866",
+#: Les couleurs du site. La feuille de style les reçoit en variables CSS ;
+#: Plotly et deck.gl, qui ne voient pas ces variables, les lisent ici. Toute
+#: modification doit se refléter dans `.streamlit/config.toml`, que Streamlit
+#: lit avant que Python ne démarre. Chaque couleur de texte garde un contraste
+#: d'au moins 4,5:1 jusqu'au bleu le plus clair du bas de page (#1D3B63).
+TOKENS = {
+    "bg": "#091322",
+    "surface": "#10203A",
+    "raised": "#13263F",
+    "text": "#F1F4F6",
+    "muted": "#B0BFCD",
+    "dim": "#9FB0C0",
+    "line": "#2A405B",
+    "line_strong": "#4C6684",
+    # Le rose des avions les plus hauts : la donnée, et l'élément actif.
     "accent": "#FF78A9",
     "accent_soft": "rgba(255,120,169,0.16)",
+    # Le bleu : ce qu'un modèle a rédigé, et la série secondaire.
     "blue": "#8FBDF5",
+    # Couleurs de statut : elles portent un sens, donc elles subsistent.
     "ok": "#6CC08F",
-    "warn": "#DDAA4E",
+    "warn": "#E8B45C",
     "err": "#F2837A",
-    "grid": "#223240",
-    "code_bg": "#182A3B",
+    # Hors de la feuille de style : grille des graphes, fond du code.
+    "grid": "#22364F",
+    "code_bg": "#13263F",
     "plotly": "plotly_dark",
-    "eau": "#08131D",
-    "terre": "#172838",
-    "cote": "#3A5A70",
-    "frontiere": "#4E4458",
-    "canevas": "#1B2C39",
+    # Fond de carte, dessiné par deck.gl et Plotly à partir de Natural Earth
+    # (voir `fond_de_carte`).
+    "eau": "#060E1A",
+    "terre": "#15273D",
+    "cote": "#3A5A78",
+    "frontiere": "#4E4A66",
+    "canevas": "#13233A",
 }
 
-#: Lit dans le navigateur le fond REELLEMENT affiche : `st.context.theme` est faux
-#: pendant un changement (issue Streamlit 11920). Elle pose `data-emissair`, que la
-#: feuille de style suit aussitot, et previent le serveur si son theme differe,
-#: pour que Plotly et deck.gl, qui ne lisent pas le CSS, suivent aussi.
-SONDE_THEME_JS = client.lire("sonde_theme.js")
-
-
-def mode_nuit() -> bool:
-    """Vrai si la page affiche le theme sombre (choix du lecteur ou du systeme).
-
-    La sonde fait foi des qu'elle a parle ; avant, au tout premier rendu,
-    `st.context.theme` donne une premiere estimation que la sonde corrige.
-    """
-    sonde = st.session_state.get("sonde_theme") or {}
-    if sonde.get("theme") in {"dark", "light"}:
-        return sonde["theme"] == "dark"
-    try:
-        return st.context.theme.type == "dark"
-    except Exception:  # noqa: BLE001 - hors contexte de requete
-        return False
-
-
-#: Ordre des couleurs des graphes : les deux encres de sens d'abord, puis des
+#: Les couleurs des séries, dans l'ordre : les deux encres de sens, puis des
 #: teintes de carte (ocre du relief, vert des terrains, ardoise).
-PALETTE_CARTE = ["#B0124F", "#174E91", "#B0761A", "#2E7A4E", "#66727C", "#D9799E", "#7FA3CC"]
-PALETTE_NUIT = ["#FF78A9", "#8FBDF5", "#DDAA4E", "#6CC08F", "#8C98A2", "#FFB8D0", "#C4DAF5"]
-
-
-def jetons() -> dict[str, str]:
-    """Les encres du thème que voit CE lecteur."""
-    return TOKENS_NUIT if mode_nuit() else TOKENS_CARTE
-
-
-def palette() -> list[str]:
-    """Les couleurs des séries, dans l'ordre, pour le thème de ce lecteur."""
-    return PALETTE_NUIT if mode_nuit() else PALETTE_CARTE
+PALETTE = ["#FF78A9", "#8FBDF5", "#E8B45C", "#6CC08F", "#93A4B5", "#FFB8D0", "#C4DAF5"]
 
 
 def couleurs_phases() -> dict[str, str]:
     """Une phase de vol = une couleur.
 
-    La croisière, phase majoritaire, prend le magenta : c'est elle qui dessine
-    les couloirs aériens sur la carte. Montée et descente se distinguent aussi
-    par la luminosité (bleu sombre, ocre clair), donc restent lisibles pour un
-    daltonisme rouge-vert.
+    La croisière, phase majoritaire, prend le rose : c'est elle qui dessine
+    les couloirs aériens sur la carte. La montée est bleue et la descente ocre,
+    deux teintes que distingue aussi un daltonisme rouge-vert.
     """
-    teintes = palette()
     return {
-        "croisiere": teintes[0],
-        "montee": teintes[1],
-        "descente": teintes[2],
-        "sol": teintes[4],
-        "inconnu": "#566370" if mode_nuit() else "#AEB7BC",
+        "croisiere": PALETTE[0],
+        "montee": PALETTE[1],
+        "descente": PALETTE[2],
+        "sol": PALETTE[4],
+        "inconnu": "#5F7186",
     }
 
 
@@ -162,33 +96,18 @@ def is_handheld() -> bool:
     return any(hint in agent for hint in HANDHELD_HINTS)
 
 
-def _variables_css(tokens: dict[str, str], selecteur: str) -> str:
-    """Bloc de variables qui remplace les encres de la carte par celles d'un jeu."""
-    correspondance = {
+def _feuille_de_style() -> str:
+    """Les feuilles du site, précédées des couleurs de `TOKENS` en variables."""
+    noms = {
         "bg": "bg", "surface": "surface", "raised": "raised", "ink": "text", "text": "text",
-        "muted": "muted", "dim": "dim", "line": "line", "line-strong": "line_strong",
-        "accent": "accent", "accent-soft": "accent_soft", "ai": "blue",
-        "ok": "ok", "warn": "warn", "err": "err", "code-bg": "code_bg",
+        "muted": "muted", "dim": "dim", "accent": "accent", "accent-soft": "accent_soft",
+        "ai": "blue", "ok": "ok", "warn": "warn", "err": "err", "code-bg": "code_bg",
         "eau": "eau",
     }  # fmt: skip
-    lignes = [f"--{nom}:{tokens[cle]};" for nom, cle in correspondance.items()]
-    if tokens is TOKENS_NUIT:
-        lignes.append("--ai-soft:rgba(143,189,245,0.10);")
-        # Sur un fond sombre, l'ombre se voit à peine : un filet clair au bord
-        # de la fiche dit la hauteur à sa place.
-        filet = "0 0 0 1px rgba(227,231,225,.09)"
-        lignes.append(f"--ombre-1:{filet},0 6px 16px -8px rgba(0,0,0,.6);")
-        lignes.append(f"--ombre-2:{filet},0 30px 60px -24px rgba(0,0,0,.8);")
-    return selecteur + "{" + "".join(lignes) + "}"
-
-
-def _feuille_de_style() -> str:
-    # Les encres de nuit dependent de l'attribut pose par la sonde, pas du
-    # theme que le serveur croit actif : la page bascule a l'instant meme ou
-    # le lecteur change de theme, et jamais a moitie.
-    nuit = _variables_css(TOKENS_NUIT, 'html[data-emissair="dark"]')
-    cache = ".st-key-sonde_theme,.st-key-hall_navigation,.st-key-lien_partageable,.st-key-haut{display:none}"
-    return THEME_CSS + nuit + cache
+    encres = "".join(f"--{nom}:{TOKENS[cle]};" for nom, cle in noms.items())
+    cache = ".st-key-theme_du_site,.st-key-hall_navigation,.st-key-lien_partageable,.st-key-haut{display:none}"
+    # Une feuille ne s'importe qu'en tête : les variables viennent après elle.
+    return f"{THEME_CSS}:root{{{encres}}}{cache}"
 
 
 def rgb(teinte: str) -> list[int]:
@@ -196,18 +115,13 @@ def rgb(teinte: str) -> list[int]:
 
 
 def poser_le_theme() -> None:
-    """Installe la feuille de style et la sonde qui suit le choix du lecteur.
+    """Installe la feuille de style.
 
-    La feuille est portée par la sonde, premier élément de la page, et non par
-    un `st.markdown` : Streamlit ne dessine un texte qu'après avoir chargé
-    430 Ko de modules. La page s'affichait d'abord sans style, le globe haut
-    de zéro pixel, puis tout sautait d'un écran.
+    Elle est portée par un composant, premier élément de la page, et non par un
+    `st.markdown` : Streamlit ne dessine un texte qu'après avoir chargé 430 Ko
+    de modules. La page s'affichait d'abord sans style, le globe haut de zéro
+    pixel, puis tout sautait d'un écran.
     """
-    sonde = st.components.v2.component(
-        "sonde_theme", css=_feuille_de_style(), js=SONDE_THEME_JS, isolate_styles=False
-    )
-    sonde(
-        key="sonde_theme",
-        data={"serveur": "dark" if mode_nuit() else "light"},
-        on_theme_change=lambda: None,
+    st.components.v2.component("theme_du_site", css=_feuille_de_style(), isolate_styles=False)(
+        key="theme_du_site"
     )

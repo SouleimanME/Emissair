@@ -100,21 +100,24 @@ def render_carbone() -> None:
     # reste est surtout l'age des moteurs : un A320neo brule environ 14 % de
     # moins qu'un A320 sur la meme etape, d'apres la table EMEP/EEA.
     groupes = groupes_de_flottes(ici)
-    if len(groupes) > 1:
-        st.html(
-            '<section class="deux"><div><h2>Des avions récents, c\'est moins de CO<sub>2</sub></h2>'
-            '<p class="doux">Les compagnies de la catégorie, rangées par âge de leur flotte et '
-            "comparées à la moyenne, à distance égale.</p></div>"
-            f"{dessins.flottes(groupes)}</section>"
-        )
+    flottes = (
+        "<div><h2>Des avions récents, c'est moins de CO<sub>2</sub></h2>"
+        '<p class="doux">Les compagnies de la catégorie, rangées par âge de leur flotte et '
+        "comparées à la moyenne, à distance égale.</p>"
+        f"{dessins.flottes(groupes)}</div>"
+        if len(groupes) > 1
+        else ""
+    )
     debut, fin = ici["debut"].min(), ici["fin"].max()
+    tonnes = decimal(ici["co2_tonnes"].sum() / 1e6)
     st.html(
         f"""
-        <section class="deux"><div><h2>Ce que l'indice ne dit pas</h2></div>
+        <section class="paire">{flottes}<div><h2>Ce que l'indice ne dit pas</h2>
         <div class="recit"><p>Il mesure la sobriété des avions, pas un bilan complet : ni le
         remplissage, ni la densité des cabines ne sont connus.</p><p>L'estimation porte sur
         {entier(ici["vols"].sum())} vols vus de bout en bout, du {jour_lisible(debut)} au
-        {jour_lisible(fin)}, soit {decimal(ici["co2_tonnes"].sum() / 1e6)} millions de tonnes de CO₂. Il faut 300 vols dans la catégorie pour être classé.</p></div></section>
+        {jour_lisible(fin)}, soit {tonnes} millions de tonnes de CO₂. Il faut 300 vols dans la
+        catégorie pour être classé.</p></div></div></section>
         """
     )
     _detail(ici)

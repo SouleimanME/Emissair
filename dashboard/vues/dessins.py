@@ -49,7 +49,7 @@ def entier(valeur: float) -> str:
 
 
 def champ(page: str, titre: str, chapeau: str = "") -> str:
-    """L'ouverture d'une page : son titre, dans le champ de sa couleur."""
+    """L'ouverture d'une page : la question, en grand, sur le ciel."""
     dessous = f"<p>{chapeau}</p>" if chapeau else ""
     return (
         f'<div class="ouverture" data-champ="{html.escape(page)}">'
@@ -72,20 +72,51 @@ class Barre(NamedTuple):
     couleur: str = ""
 
 
-def classement(barres: Sequence[Barre], legende: str, fort: float = 0) -> str:
+def classement(barres: Sequence[Barre], legende: str, fort: float = 0, large: bool = False) -> str:
     """Des barres horizontales, chacune avec son nom et sa valeur : ni axe, ni légende.
 
     `fort` est la longueur d'une barre pleine ; deux listes voisines la partagent.
+    `large` range la liste sur deux colonnes quand elle a toute la page.
     """
     fort = fort or max((b.longueur for b in barres), default=0) or 1
     lignes = "".join(
         f'<li{f" class={b.ton}" if b.ton else ""} style="--l:{100 * b.longueur / fort:.1f}%'
         f'{f";--c:{b.couleur}" if b.couleur else ""}">'
         f'<span class="nom">{texte(b.nom)}{f"<small>{texte(b.note)}</small>" if b.note else ""}</span>'
-        f'<span class="file">{"<i></i>" if b.longueur else ""}<b>{texte(b.valeur)}</b></span></li>'
+        f"{'<i></i>' if b.longueur else ''}<b>{texte(b.valeur)}</b></li>"
         for b in barres
     )
-    return f'<ul class="classement" aria-label="{html.escape(legende)}">{lignes}</ul>'
+    rangs = f' style="--rangs:{math.ceil(len(barres) / 2)}"' if large else ""
+    return (
+        f'<ul class="classement{" large" if large else ""}"{rangs} '
+        f'aria-label="{html.escape(legende)}">{lignes}</ul>'
+    )
+
+
+#: Du plus rose au plus bleu : assez de pas pour sept parts voisines.
+TEINTES_BANDE = ("#FF78A9", "#C98BD0", "#8FBDF5", "#5F8FD0", "#456B9E", "#38577F", "#2E4666")
+
+
+def bande(parts: Sequence[Barre], legende: str) -> str:
+    """Cent pour cent, coupés en parts : une seule bande, et ce que vaut chaque morceau.
+
+    Pour des parts qui font un tout ; un classement se dessine avec `classement`.
+    """
+    parts = [p for p in parts if p.longueur > 0]
+    teintes = [p.couleur or TEINTES_BANDE[min(k, 6)] for k, p in enumerate(parts)]
+    total = sum(p.longueur for p in parts) or 1
+    morceaux = "".join(
+        f'<i style="--l:{1000 * p.longueur / total:.0f};--c:{c}"></i>'
+        for p, c in zip(parts, teintes, strict=True)
+    )
+    dits = "".join(
+        f'<li style="--c:{c}"><b>{texte(p.valeur)}</b>{texte(p.nom)}</li>'
+        for p, c in zip(parts, teintes, strict=True)
+    )
+    return (
+        f'<div class="bande"><div aria-hidden="true">{morceaux}</div>'
+        f'<ul aria-label="{html.escape(legende)}">{dits}</ul></div>'
+    )
 
 
 def cartes(*mesures: tuple[str, str, str]) -> str:
@@ -243,8 +274,8 @@ def ciel_prevu(observe: pd.DataFrame, points: pd.DataFrame) -> str:
     sommet = [vu[-1], *((x(k + 1 + i), y(v)) for i, v in enumerate(points["haut"]))]
     dessin = (
         _degrade("ciel72", instants) + '<rect width="1000" height="1000" fill="url(#ciel72)"/>'
-        f'<path d="{_ligne(vu)}V1000H0Z" fill="#0B1724"/>'
-        f'<path d="{_ligne(prevu)}V1000H{x(k):.1f}Z" fill="#0B1724" opacity=".72"/>'
+        f'<path d="{_ligne(vu)}V1000H0Z" fill="#081120"/>'
+        f'<path d="{_ligne(prevu)}V1000H{x(k):.1f}Z" fill="#081120" opacity=".72"/>'
         f'<path d="{_ligne([*sommet, *reversed(bas)])}Z" fill="#FF78A9" opacity=".5"/>'
         f'<path class="trait" d="{_ligne(prevu)}" stroke="#fff"/>'
         f'<path class="trait" d="{_ligne(vu)}" stroke="#FF78A9"/>'
@@ -293,7 +324,7 @@ def journee_moyenne(par_heure: Sequence[float], jour: pd.Timestamp) -> str:
     dessin = (
         _degrade("ciel24", [minuit + pd.Timedelta(hours=h) for h in range(25)])
         + '<rect width="1000" height="1000" fill="url(#ciel24)"/>'
-        f'<path d="{trace}V1000H0Z" fill="#0B1724"/>'
+        f'<path d="{trace}V1000H0Z" fill="#081120"/>'
         f'<path class="trait" d="{trace}" stroke="#FF78A9"/>'
     )
     creux = min(range(24), key=par_heure.__getitem__)
@@ -320,25 +351,39 @@ def _doux(t: float) -> float:
     return t * t * (3 - 2 * t)
 
 
+#: Les phases d'un vol, dans les couleurs de la carte.
+MONTEE, CROISIERE, DESCENTE = "#8FBDF5", "#FF78A9", "#E8B45C"
+
+
 def profil(montent: int, croisent: int, descendent: int, au_sol: int) -> str:
     """Un vol vu de profil, le trait épais comme le nombre d'avions qui y sont."""
     fort = max(montent, croisent, descendent, 1)
     a, b, c = (max(28.0, 320 * n / fort) for n in (montent, croisent, descendent))
     dessus, dessous = [], []
     for x in range(0, 1001, 10):
-        monte, descend = _doux((x - 60) / 210), _doux((x - 730) / 210)
-        milieu = 880 - 640 * (monte - descend)
+        monte, descend = _doux((x - 40) / 250), _doux((x - 710) / 250)
+        milieu = 840 - 620 * (monte - descend)
         e = a + (b - a) * _doux((x - 190) / 130) + (c - b) * _doux((x - 690) / 130)
         dessus.append((x, milieu - e / 2))
         dessous.append((x, milieu + e / 2))
-    traits = f'<path d="{_ligne([*dessus, *reversed(dessous)])}Z" fill="#D42A70"/>'
+    traits = (
+        '<defs><linearGradient id="phases">'
+        f'<stop offset=".2" stop-color="{MONTEE}"/><stop offset=".32" stop-color="{CROISIERE}"/>'
+        f'<stop offset=".68" stop-color="{CROISIERE}"/><stop offset=".8" stop-color="{DESCENTE}"/>'
+        f'</linearGradient></defs><path d="{_ligne([*dessus, *reversed(dessous)])}Z" '
+        'fill="url(#phases)"/>'
+    )
     legende = (
         f"{entier(montent)} avions montent, {entier(croisent)} sont en croisière, "
         f"{entier(descendent)} descendent, {entier(au_sol)} sont au sol."
     )
     dits = "".join(
-        f"<li><b>{entier(n)}</b>{mot}</li>"
-        for n, mot in ((montent, "montent"), (croisent, "en croisière"), (descendent, "descendent"))
+        f'<li style="--c:{teinte}"><b>{entier(n)}</b>{mot}</li>'
+        for n, mot, teinte in (
+            (montent, "montent", MONTEE),
+            (croisent, "en croisière", CROISIERE),
+            (descendent, "descendent", DESCENTE),
+        )
     )
     return (
         f'<div class="profil">{_toile(traits, legende)}<ul>{dits}</ul>'
@@ -544,19 +589,14 @@ def mini_courbe(vus: Sequence[float], prevus: Sequence[float]) -> str:
     points = [(1000 * i / n, 1000 * (1 - v / haut)) for i, v in enumerate([*vus, *prevus])]
     k = len(vus)
     dessin = (
-        f'<path d="{_ligne(points)}V1000H0Z" fill="#0B1724"/>'
+        '<defs><linearGradient id="c" x2="0" y2="1"><stop stop-color="#FF78A9" stop-opacity=".34"/>'
+        '<stop offset="1" stop-color="#FF78A9" stop-opacity="0"/></linearGradient></defs>'
+        f'<path d="{_ligne(points)}V1000H0Z" fill="url(#c)"/>'
         f'<path class="trait" d="{_ligne(points[:k])}" stroke="#FF78A9"/>'
         f'<path class="trait" d="{_ligne(points[k - 1 :])}" stroke="#fff" '
         'stroke-dasharray="2 8" stroke-linecap="round"/>'
     )
     return _toile(dessin, classe="mini-courbe")
-
-
-def mini_trainees() -> str:
-    return (
-        '<span class="mini-trainees" aria-hidden="true"><span style="--l:42%"><i class="trace"></i>'
-        '<i class="av"></i></span><span style="--l:88%"><i class="trace"></i><i class="av"></i></span></span>'
-    )
 
 
 def mini_passages(par_jour: pd.DataFrame) -> str:

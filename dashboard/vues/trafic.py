@@ -6,6 +6,7 @@ import duckdb
 import pandas as pd
 import streamlit as st
 
+import couches
 import pays
 from emissair import vols
 from socle.entrepot import load
@@ -13,10 +14,13 @@ from socle.texte import nombre, pourcent
 from vues import dessins
 from vues.dessins import Barre
 from vues.filtres import active_filters
+from vues.reseau import reseau
 
 #: Lignes d'un classement, et sa fenêtre : celle que garde l'entrepôt de service.
 CLASSES = 12
 JOURS = 7
+#: Liaisons tracées sur la carte du monde : assez pour y reconnaître les continents.
+LIAISONS_TRACEES = 700
 
 
 def _ville(commune, code: str) -> str:
@@ -140,12 +144,14 @@ def render_liaisons() -> None:
             )
         )
     part = 100 * bilan["complets"] / max(bilan["vols"], 1)
+    traces = load(couches.requete_liaisons(LIAISONS_TRACEES))
     st.html(
         f"<section><h2>{dessins.texte(lignes[0].nom)}, la liaison la plus fréquentée</h2>"
-        f'<p class="doux">Vols vus de bout en bout ces {JOURS} derniers jours, les deux sens réunis. '
+        f'<p class="doux">Les {nombre(len(traces))} liaisons les plus suivies, tracées '
+        f"sur le monde. Vols vus de bout en bout ces {JOURS} derniers jours, les deux sens réunis. "
         f"Un relevé par heure ne voit le décollage et l'atterrissage que de {part:.0f}\u00a0% des "
         f"{nombre(bilan['vols'])} vols : les régions bien couvertes ressortent plus.</p>"
-        f"{dessins.classement(lignes, 'Vols par liaison')}</section>"
+        f"{reseau(traces)}{dessins.classement(lignes, 'Vols par liaison', large=True)}</section>"
     )
 
 

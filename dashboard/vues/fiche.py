@@ -15,7 +15,7 @@ from emissair.photos import fetch_photo, looks_military
 from socle.entrepot import load
 from socle.graphes import graphique, style_fig
 from socle.texte import moment_lisible, nombre, phase_label, pluriel
-from socle.theme import jetons
+from socle.theme import TOKENS
 from vues import dessins
 from vues.parcours import lignes_horaires
 
@@ -96,7 +96,7 @@ def render_history(icao24: str, cle: str = "carte") -> None:
         labels={"snapshot_at": "", "barometric_altitude_ft": "Altitude (ft)"},
     )
     courbe.update_traces(
-        line={"width": 2.2, "color": jetons()["accent"]},
+        line={"width": 2.2, "color": TOKENS["accent"]},
         marker={"size": 6},
         hovertemplate="%{y:,.0f} ft<br>%{x|%d/%m %H:%M} UTC<extra></extra>",
     )

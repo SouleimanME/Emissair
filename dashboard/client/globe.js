@@ -753,7 +753,7 @@ export default function (component) {
     dpr = Math.min(window.devicePixelRatio || 1, QUALITES[memoire.qualite].densite);
     toile.width = Math.round(W * dpr); toile.height = Math.round(H * dpr);
     if (W >= 760) {
-      cxRepos = W * 0.67; cxSuivi = W * 0.36; cyRepos = cySuivi = libre * 0.5; R = Math.min(libre * 0.45, W * 0.3);
+      cxRepos = W * 0.68; cxSuivi = W * 0.36; cyRepos = cySuivi = libre * 0.5; R = Math.min(libre * 0.49, W * 0.33);
     } else {
       // Sous la recherche et les couches ; plus haut quand la fiche, en bas,
       // prend la place du titre.

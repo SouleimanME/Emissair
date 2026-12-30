@@ -5,9 +5,9 @@
 
    1. TOUT passe par un jeton. Si une taille manque, on la choisit dans
       l'echelle, on n'en invente pas une.
-   2. Deux couleurs de SENS. Le magenta marque la donnee et l'element actif ;
-      le bleu marque ce qu'un modele a REDIGE. Le lecteur distingue ainsi
-      toujours le calcule du redige.
+    2. Le ciel est la page. Son fond descend de la stratosphere, en haut,
+      jusqu'a l'horizon du bas. Le rose, le bleu et l'ambre sont ceux des
+      altitudes du globe ; ils marquent la donnee, jamais la decoration.
    3. Deux voix. Archivo, large, pour ce qui se TITRE et se lit ; B612, la
       fonte dessinee pour les ecrans de cockpit d'Airbus, pour ce qui se
       RELEVE : unites, heures, graduations.
@@ -26,7 +26,7 @@
   --t-xl:   2.25rem;
   --t-hero: 3.25rem;
   --t-inter: clamp(1.375rem, 1.1rem + .9vw, 1.75rem);                      /* intertitre d'une section */
-  --t-titre: clamp(1.75rem, 1rem + 2.1vw, 2.75rem);
+  --t-titre: clamp(1.75rem, 1.1rem + 1.7vw, 2.625rem);
 
   /* -- chasse d'Archivo (axe variable wdth) ---------------------------- */
   --wide: 125%;
@@ -41,52 +41,46 @@
   --r: 6px;
   --r-fiche: 10px;   /* les fiches */
 
-  /* -- elevation : une ombre courte au contact, une longue pour la hauteur */
-  --ombre-1: 0 1px 2px rgba(22,33,44,.07), 0 6px 16px -8px rgba(22,33,44,.18);
-  --ombre-2: 0 1px 2px rgba(22,33,44,.08), 0 30px 60px -30px rgba(22,33,44,.45);
+  /* -- elevation : un filet clair au bord, une ombre longue dessous ------ */
+  --ombre-1: 0 0 0 1px rgba(200,221,242,.10), 0 6px 16px -8px rgba(0,0,0,.6);
+  --ombre-2: 0 0 0 1px rgba(200,221,242,.12), 0 30px 60px -24px rgba(0,0,0,.8);
 
   /* -- mouvement : part vite, se pose doucement ------------------------- */
   --pose: cubic-bezier(.2,.7,.2,1);
 
-  /* -- papier et encre -------------------------------------------------- */
-  --bg:      #FFFFFF;
-  --surface: #F3F7FA;
-  --raised:  #FFFFFF;
-  --ink:     #0F1C28;
-  --text:    #0F1C28;
-  --muted:   #4A5864;
-  --dim:     #5D6B78;
-  --line:        #D5DCE1;
-  --line-strong: #A3AFB8;
+  /* -- couleurs : TOKENS (socle/theme.py) les ajoute apres cette feuille.
+        Les filets sont translucides : ils suivent le ciel qui s'eclaircit. */
+  --line:        rgba(200,221,242,.15);
+  --line-strong: rgba(200,221,242,.36);
+  --ai-soft:     rgba(143,189,245,.10);
 
-  /* -- sens -------------------------------------------------------------- */
-  --accent:      #B0124F;
-  --accent-soft: rgba(176,18,79,0.08);
-  --ai:          #174E91;
-  --ai-soft:     rgba(23,78,145,0.07);
-  --ok:   #2E7A4E;
-  --warn: #9A6514;
-  --err:  #B3261E;
-  --code-bg: #E9EFF3;
-  --eau: #D3E6F2;
+  /* -- le ciel, de haut en bas ------------------------------------------ */
+  --ciel: linear-gradient(#050B16, #091322 min(900px, 30%), #10233E 66%, #1D3B63);
+  --sol:  #050A12;
+
+  /* -- les marges : a droite, la place du repere d'altitude ------------- */
+  --gauche: max(20px, 4vw);
+  --droite: var(--gauche);
 
   /* -- un avion vu de dessus, nez en haut : le motif de tous les dessins - */
   --vu:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C10.6 0 10.2 1.6 10.2 3.2V8.6L0 15v2.6l10.2-3.2v5.4L7.4 22v1.8L12 22.6l4.6 1.2V22l-2.8-2.2v-5.4L24 17.6V15L13.8 8.6V3.2C13.8 1.6 13.4 0 12 0Z'/%3E%3C/svg%3E");
-  --trainee:#FFFFFF;
 }
 
 /* ------------------------------------------------------------------ */
 /* Fond et gabarit                                                     */
 /* ------------------------------------------------------------------ */
-/* Le fond de .stApp n'est PAS impose ici : c'est le theme de Streamlit qui le
-   pose (memes valeurs dans config.toml), et la sonde de theme le lit pour
-   savoir lequel est affiche. L'imposer, c'etait faire lire a la sonde sa
-   propre reponse. */
-/* Les champs debordent de la colonne : ce qui depasse ne doit pas defiler. */
+/* Les images qui vont d'un bord a l'autre debordent de la colonne : ce qui
+   depasse ne doit pas defiler. */
 [data-testid="stMain"]{ overflow-x:hidden; }
 .block-container{
-  max-width:min(1240px, 92vw); padding:var(--barre) 0 0; gap:var(--s-4);
+  max-width:none; padding:var(--barre) var(--droite) 0 var(--gauche); gap:var(--s-4); background:var(--ciel);
 }
+@media (min-width:1200px){
+  :root{ --gauche:max(56px, calc((100vw - 1560px) / 2 + 56px)); }
+  html:has(.sommaire){ --droite:calc(var(--gauche) + 136px); }
+}
+::selection{ background:var(--accent); color:#0B1218; }
+[data-testid="stMain"]{ scrollbar-color:rgba(200,221,242,.36) transparent; }
 .block-container > [data-testid="stVerticalBlock"]{ gap:var(--s-4); }
 
 /* ------------------------------------------------------------------ */
@@ -171,7 +165,7 @@ hr{ border:none; height:1px; background:var(--line); margin:var(--s-6) 0; }
 
 /* -- Filtres du releve, au-dessus de la carte ---------------------------
    Des pastilles a coins francs, comme les cases d'une legende de carte ;
-   la valeur choisie prend l'encre magenta de la donnee. Les listes longues
+   la valeur choisie prend l'encre rose de la donnee. Les listes longues
    sont des champs soulignes, sans boite. */
 .st-key-filtres{ gap:var(--s-3); margin-bottom:var(--s-4); }
 .st-key-filtres [data-testid="stWidgetLabel"] p{
@@ -242,9 +236,9 @@ hr{ border:none; height:1px; background:var(--line); margin:var(--s-6) 0; }
 .copilote-quota{ color:var(--muted); font-size:var(--t-sm); margin:0 0 var(--s-5); }
 
 [data-testid="stDataFrame"]{ border:1px solid var(--line); border-radius:var(--r); overflow:hidden; }
-/* La mer est le fond du conteneur, en CSS : elle bascule avec le theme a
-   l'instant meme, avant que deck.gl ne redessine les terres. */
-[data-testid="stDeckGlJsonChart"]{ border:1px solid var(--ink); background:var(--eau); }
+/* La mer est le fond du conteneur, en CSS : elle est la avant que deck.gl ne
+   dessine les terres. */
+[data-testid="stDeckGlJsonChart"]{ border:0; background:var(--eau); }
 
 .stButton>button{
   background:var(--raised); border:1px solid var(--line-strong); color:var(--ink);
@@ -255,6 +249,9 @@ hr{ border:none; height:1px; background:var(--line); margin:var(--s-6) 0; }
 .stButton>button:active{ transform:translateY(1px); }
 .stButton>button:hover{ border-color:var(--ink); color:var(--ink); background:var(--raised); }
 .stButton>button:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+/* Du blanc sur le rose ne se lit pas (2,5 pour 1) : l'encre de la nuit, si. */
+[data-testid^="stBaseButton-primary"], [data-testid^="stBaseButton-primary"]:hover{
+  background:var(--accent); border-color:var(--accent); color:#0A1526; }
 
 [data-testid="stAlert"]{ border-radius:var(--r); }
 /* Streamlit affiche ses notes a 60 % d'opacite : sous le contraste lisible. */
@@ -285,8 +282,8 @@ hr{ border:none; height:1px; background:var(--line); margin:var(--s-6) 0; }
 /* Pages Copilote et Architecture                                      */
 /* ------------------------------------------------------------------ */
 .page-note{
-  border-left:3px solid var(--line-strong); background:var(--surface);
-  padding:var(--s-3) var(--s-4); margin:0 0 var(--s-6); max-width:76ch;
+  background:rgba(200,221,242,.07); border-radius:10px;
+  padding:var(--s-4) var(--s-5); margin:0 0 var(--s-6); max-width:76ch;
   color:var(--muted); font-size:var(--t-sm);
 }
 .page-note b{ color:var(--ink); }
@@ -328,7 +325,7 @@ hr{ border:none; height:1px; background:var(--line); margin:var(--s-6) 0; }
 }
 p.turn-meta{ color:var(--dim); font-family:var(--instrument); font-size:.75rem !important; font-variant-numeric:tabular-nums;
   margin:var(--s-3) 0 var(--s-3); }
-.turn-error{ color:var(--err); border-left:3px solid var(--err); padding:var(--s-2) var(--s-3);
+.turn-error{ color:var(--err); border:1px solid var(--err); border-radius:8px; padding:var(--s-3) var(--s-4);
   margin:0 0 var(--s-3); }
 [data-testid="stChatMessage"]{ background:transparent; padding:0; gap:0; }
 [data-testid="stChatMessageAvatarUser"],
@@ -344,7 +341,7 @@ p.turn-meta{ color:var(--dim); font-family:var(--instrument); font-size:.75rem !
 [data-testid="stChatInput"]:focus-within{
   border-color:var(--ink) !important; box-shadow:var(--ombre-2);
 }
-[data-testid="stBottomBlockContainer"]{ background:var(--bg); max-width:1280px; margin:0 auto; }
+[data-testid="stBottomBlockContainer"]{ background:transparent; max-width:none; padding-inline:var(--gauche); }
 
 /* Demarche de l'agent : une suite reelle d'actions, donc numerotee. */
 .step{
@@ -359,11 +356,11 @@ p.turn-meta{ color:var(--dim); font-family:var(--instrument); font-size:.75rem !
 .thinking-label{ font-weight:600; font-size:var(--t-sm); color:var(--muted); margin-bottom:var(--s-1); }
 .thinking{
   color:var(--muted); font-size:var(--t-sm); white-space:pre-wrap; max-height:220px; overflow:auto;
-  border-left:2px solid var(--line-strong); padding-left:var(--s-3); margin-bottom:var(--s-3);
+  background:rgba(200,221,242,.05); border-radius:8px; padding:var(--s-3); margin-bottom:var(--s-3);
 }
 
 /* Architecture */
-.arch-wrap{ background:var(--raised); border-radius:var(--r-fiche); box-shadow:var(--ombre-2); padding:var(--s-5);
+.arch-wrap{ background:rgba(200,221,242,.05); border-radius:16px; padding:var(--s-5);
   margin:0 0 var(--s-7); overflow-x:auto; }
 .arch{ width:100%; min-width:1000px; height:auto; display:block; }
 .panel{ border-top:1px solid var(--ink); padding-top:var(--s-3); margin-bottom:var(--s-5); }

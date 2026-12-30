@@ -318,7 +318,7 @@ def bilan_du_type(ligne: pd.Series) -> str:
         (f"{nombre(ligne['co2_tonnes'])}\u00a0t", "de CO₂ émises sur ces vols"),
     ]
     return (
-        '<ul class="bilan">'
+        '<ul class="bilan-type">'
         + "".join(f"<li><b>{v}</b>{dessins.texte(m)}</li>" for v, m in chiffres)
         + "</ul>"
     )
@@ -346,7 +346,7 @@ def classement_de_categorie(code: str, bilan: pd.DataFrame, cat: dict[str, str])
         '<p class="doux">CO<sub>2</sub> par siège et par kilomètre, sur les vols complets '
         "observés. La distance compte : un avion qui fait surtout des vols courts paie plus "
         "souvent son décollage.</p>"
-        f"{dessins.classement(barres, 'CO₂ par siège et par kilomètre, par type')}</section>"
+        f"{dessins.classement(barres, 'CO₂ par siège et par kilomètre, par type', large=True)}</section>"
     )
 
 
@@ -376,12 +376,13 @@ def render_hangar() -> None:
     ligne = trouve.iloc[0] if not trouve.empty else None
     rapport = rapports(bilan, cat).get(code)
     ouverture.html(
-        dessins.champ("Carbone", titre(g, ligne), chapeau(ligne, rapport, cat.get(code)))
+        f"<section><h2>{titre(g, ligne)}</h2>"
+        f'<p class="doux">{chapeau(ligne, rapport, cat.get(code))}</p></section>'
     )
 
     poche = is_handheld()
-    ecran = (350, 300) if poche else (1180, 600)
-    with st.container(key="hangar_plan"):
+    ecran = (390, 320) if poche else (1440, 660)
+    with st.container(key="plein_hangar_plan"):
         st.pydeck_chart(
             scene_plan(code, angle, ecran, legender=not poche),
             height=ecran[1],
@@ -417,7 +418,7 @@ def render_hangar() -> None:
             if not bilan.empty
             else '<p class="doux petit">Sans vols observés, les maquettes restent grises.</p>'
         )
-        with st.container(key="hangar_flotte_scene"):
+        with st.container(key="plein_hangar_flotte"):
             st.pydeck_chart(scene, height=ecran[1], key="hangar_flotte_carte")
         st.html(
             '<p class="doux petit">Survolez une maquette pour lire son nom et son CO₂ par '

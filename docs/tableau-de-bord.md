@@ -9,20 +9,36 @@ Ce que montre chaque vue, et d'où viennent ses chiffres.
 | **Radar** | Où sont les avions, là, maintenant ? Le globe, le radar de votre ville sur demande, et une visite guidée en quatre scènes : une journée de trafic, les lignes les plus suivies, l'indice carbone, un avion de près |
 | **Aujourd'hui** | Quels aéroports sortent de l'ordinaire ? Puis le journal du ciel |
 | **Trafic** | Combien d'avions demain à la même heure ? Puis la carte à filtrer et les liaisons |
-| **Relief** | Le ciel se range-t-il en étages ? Les niveaux de croisière vus de côté, puis les couloirs d'approche d'un grand aéroport, en 3D |
+| **Relief** | Comment les avions s'alignent-ils vers une piste ? Les couloirs d'approche d'un grand aéroport en 3D, puis les étages de croisière vus de côté |
 | **Carbone** | Qui émet le moins de CO₂, à avion et distance comparables ? Puis le hangar (chaque type d'avion dessiné à la cote, et ce qu'il émet), les flottes et la qualité de l'air |
 | **Copilote** | La vôtre, en français : Claude écrit le SQL et répond |
 | **Coulisses** | Le pipeline tient-il ? Ses passages, ses contrôles, ses pannes |
 
 La molette descend dans la page, comme partout. La visite ne se lance que d'un bouton : on y
 avance avec « Suivant », les repères ou la molette, on la quitte à tout moment, et le globe
-s'y laisse tourner. Sur les autres pages, un sommaire reste sous la barre.
+s'y laisse tourner.
+
+**Tout le site est une descente.** Le globe est vu de l'espace ; chaque page part de la
+croisière et finit sur une piste. Le fond passe de la stratosphère au bleu, puis à un
+horizon de crépuscule où s'allume une piste vue du cockpit
+([`horizon.py`](../dashboard/horizon.py) la projette feu par feu : rampe d'approche,
+seuil vert, bords, PAPI). Cliquer dessus ouvre la page suivante. À droite, un altimètre
+sert de sommaire : il nomme les parties de la page, et l'avion y descend avec la lecture,
+aux couleurs des altitudes du globe. Sous 1 200 pixels, le même sommaire passe sur une
+ligne en haut. La barre s'efface quand on descend et revient dès qu'on remonte. Il n'y a
+qu'un thème, celui de ce ciel : avec deux, Streamlit suivrait le système du visiteur.
 
 Les *données ouvertes* et l'*architecture* s'ouvrent depuis les Coulisses, le pied de
 page ou la recherche (Ctrl K). Chaque page s'ouvre sur sa réponse, dessinée pour être lue
 sans légende : un avion dessiné vaut un avion, un bloc vaut un passage du pipeline. Ces
 dessins sont calculés par le serveur ([`dessins.py`](../dashboard/vues/dessins.py)) ;
-ils se lisent aussi bien sur un téléphone, et les classements viennent dessous.
+ils se lisent aussi bien sur un téléphone, et les classements viennent dessous. Des parts
+qui font cent pour cent se lisent sur une seule bande ; un classement écrit chaque nom
+sur sa barre. Les liaisons se tracent sur le monde
+([`reseau.py`](../dashboard/vues/reseau.py)) : une trame de points pour les terres, un
+grand cercle par liaison. L'avion en fil de fer de l'accueil sort du hangar :
+[`filaire.py`](../dashboard/vues/filaire.py) projette la maquette une fois et retire les
+arêtes cachées, sans charger de 3D.
 
 ## Ce qui le rend rapide
 
@@ -163,7 +179,7 @@ position observée (`src/emissair/routes.py`).
 Sur la carte, chaque appareil est une silhouette orientée selon son cap réel.
 Le **fond de carte** n'est pas une carte routière : terres, lacs, frontières et
 canevas des méridiens, dessinés par deck.gl à partir de Natural Earth (domaine
-public, `scripts/fond_de_carte.py`), aux couleurs du thème clair ou sombre, et
+public, `scripts/fond_de_carte.py`), aux couleurs du site, et
 servis par l'application elle-même : aucun serveur de tuiles tiers, donc ni
 quota ni panne extérieure. Les filtres (phase, constructeur, pays, compagnie)
 sont posés au-dessus de la carte qu'ils restreignent.

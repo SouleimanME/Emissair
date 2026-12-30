@@ -213,10 +213,9 @@ def test_la_feuille_de_style_arrive_avec_le_premier_composant(monkeypatch):
         markdown=lambda *_a, **_k: pytest.fail("feuille de style dans un texte"),
     )
     monkeypatch.setattr(theme, "st", faux)
-    monkeypatch.setattr(theme, "mode_nuit", lambda: False)
     theme.poser_le_theme()
     [(nom, reglages)] = poses
-    assert nom == "sonde_theme"
+    assert nom == "theme_du_site"
     assert theme.THEME_CSS in reglages["css"]
     assert reglages["isolate_styles"] is False, "isolee, elle ne toucherait pas la page"
 

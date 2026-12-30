@@ -102,18 +102,16 @@ def _constructeurs() -> None:
     )
     total = max(float(parts["positions"].sum()), 1)
     duopole = parts.loc[parts["constructeur"].isin(["Airbus", "Boeing"]), "positions"].sum()
-    choisi = active_filters().get("manufacturer_group")
     st.html(
         f"<h2>Boeing et Airbus font {100 * duopole / total:.0f}\u00a0% du trafic commercial</h2>"
         '<p class="doux">Part des positions relevées, pour les appareils rattachés à une '
         "compagnie.</p>"
-        + dessins.classement(
+        + dessins.bande(
             [
                 Barre(
                     "Autres constructeurs" if c.constructeur == "Autre" else c.constructeur,
                     float(c.positions),
                     pourcent(c.positions / total),
-                    ton="gris" if choisi and c.constructeur != choisi else "",
                 )
                 for c in parts.itertuples()
             ],
@@ -179,5 +177,5 @@ def _modeles() -> None:
         f"<section><h2>{dessins.texte(barres[0].nom)}, le modèle le plus vu</h2>"
         '<p class="doux">Appareils différents depuis le début de la collecte, aviation légère '
         "comprise.</p>"
-        f"{dessins.classement(barres, 'Appareils par modèle')}</section>"
+        f"{dessins.classement(barres, 'Appareils par modèle', large=True)}</section>"
     )

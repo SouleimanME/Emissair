@@ -47,7 +47,7 @@ limit 400
 
 #: Les liaisons les plus frequentees des sept derniers jours, les deux sens
 #: confondus. Une liaison relie deux aeroports distincts, reconnus.
-REQUETE_ROUTES = """
+_LIAISONS = """
 with vols as (
     select least(departure_airport_id, arrival_airport_id) as a,
            greatest(departure_airport_id, arrival_airport_id) as b
@@ -58,7 +58,7 @@ with vols as (
       and departure_airport_id <> arrival_airport_id
 ),
 liaisons as (
-    select a, b, count(*) as vols from vols group by a, b order by vols desc, a, b limit 30
+    select a, b, count(*) as vols from vols group by a, b order by vols desc, a, b limit {n}
 )
 select l.vols,
        da.latitude as lat_a, da.longitude as lon_a,
@@ -70,6 +70,14 @@ join marts.dim_airport da on da.airport_id = l.a
 join marts.dim_airport db on db.airport_id = l.b
 order by l.vols desc, l.a, l.b
 """
+
+
+def requete_liaisons(n: int) -> str:
+    """Les `n` liaisons les plus suivies de la semaine, avec leurs deux bouts."""
+    return _LIAISONS.replace("{n}", str(int(n)))
+
+
+REQUETE_ROUTES = requete_liaisons(30)
 
 #: Au plus autant d'avions et de lieux surlignes pour le copilote.
 SURLIGNE_MAX = 300

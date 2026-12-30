@@ -2,9 +2,9 @@
   --encre:#F2F4F1; --pale:#A9B4BC;
   --instrument:'B612','Archivo',sans-serif;
   /* Le globe tient tout l'ecran ; ses textes restent alignes sur la page. */
-  --bord:max(16px, calc((100cqi - 1240px) / 2), 4cqi);
-  /* En bas, les pages du site (accueil.css) : le reste se pose au-dessus. */
-  --sol:112px;
+  --bord:var(--gauche, max(20px, 4cqi));
+  /* En bas, le premier titre de la page depasse (accueil.css) : le reste se pose au-dessus. */
+  --sol:148px;
   /* Les tailles du titre suivent la largeur du heros (cqi), pas celle de la
      fenetre : sur un grand ecran, le heros reste borne par la page et le
      chiffre doit tenir sur une ligne dans sa colonne. */
@@ -12,7 +12,7 @@
   position:relative; overflow:hidden; isolation:isolate;
   height:100svh;
   background:
-    radial-gradient(90% 80% at 66% 50%, #1A2B3B 0%, #101B26 52%, #090F16 100%);
+    radial-gradient(70% 78% at 68% 50%, #1B3557 0%, #0D1B30 56%, #050B16 100%);
   color:var(--encre);
   font-family:'Archivo', sans-serif;
 }
@@ -22,24 +22,22 @@ canvas:focus-visible{ box-shadow:inset 0 0 0 2px #FF78A9; }
 .ciel.tourne canvas{ cursor:grabbing; }
 .voile{ position:absolute; inset:0; pointer-events:none;
   background:
-    linear-gradient(90deg, rgba(8,14,20,.78) 0%, rgba(8,14,20,.45) 30%, rgba(8,14,20,0) 50%),
-    linear-gradient(180deg, rgba(8,14,20,0) 60%, rgba(8,14,20,.55) 100%); }
-.haut{ position:absolute; top:calc(64px + 4svh); left:var(--bord); max-width:min(34%, 25rem);
-  pointer-events:none; }
-.haut, .bas, .coin, .zoom, .cles, .aide, .proche{ transition:opacity .6s ease; }
+    linear-gradient(90deg, rgba(5,11,22,.78) 0%, rgba(5,11,22,.45) 30%, rgba(5,11,22,0) 50%),
+    linear-gradient(180deg, rgba(5,11,22,0) 66%, #091322 99%); }
+.bas, .coin, .zoom, .cles, .aide, .proche{ transition:opacity .6s ease; }
 /* Suivre un avion, c'est regarder lui seul : le titre s'efface. */
-.ciel.suit .haut, .ciel.suit .bas{ opacity:0; }
+.ciel.suit .bas{ opacity:0; }
 .ciel.suit .aide{ visibility:hidden; }
 .ciel.suit .teintes, .ciel.suit .indice{ display:none; }
-.desc{ margin:0; color:var(--encre); font-size:clamp(1rem, 1.2cqi, 1.125rem);
-  line-height:1.55; text-wrap:pretty; }
+.desc{ margin:.8em 0 0; max-width:27em; color:#C6D3DF; font-size:clamp(1rem, 1.25cqi, 1.1875rem);
+  line-height:1.5; text-wrap:pretty; }
 .bas{ position:absolute; left:var(--bord); bottom:var(--sol); max-width:min(50%, 48rem);
   pointer-events:none; }
 .titre{ margin:0; }
 .volets{ display:flex; flex-wrap:nowrap; gap:.1em; font-size:clamp(3.4rem, 8.9cqi, 10.5rem);
   line-height:1; perspective:600px; }
 .volet{ position:relative; display:inline-block; min-width:.78em; padding:.08em .1em .06em;
-  text-align:center; background:#0B1218; color:var(--encre); border-radius:.07em;
+  text-align:center; background:#0A1526; color:var(--encre); border-radius:.07em;
   font-stretch:112%; font-weight:700; font-variant-numeric:tabular-nums;
   box-shadow:0 .04em 0 rgba(0,0,0,.5), inset 0 0 0 1px rgba(242,244,241,.06); }
 .volet::after{ content:""; position:absolute; left:0; right:0; top:50%; height:.02em;
@@ -66,12 +64,13 @@ canvas:focus-visible{ box-shadow:inset 0 0 0 2px #FF78A9; }
 .cles{ position:absolute; right:var(--bord); bottom:var(--sol); display:flex; flex-direction:column;
   max-width:min(44%, 34rem);
   align-items:flex-end; gap:10px; font-family:var(--instrument); font-size:.75rem; color:var(--pale);
-  text-shadow:0 1px 6px rgba(8,14,20,.9); }
+  text-shadow:0 1px 6px rgba(5,11,22,.9); }
 .horloge{ margin:0; display:flex; flex-direction:column; align-items:flex-end; gap:2px; }
+.ciel[data-scene="temps"] .horloge{ gap:10px; }
 .horloge b{ color:var(--encre); font-size:1.75rem; font-weight:650; font-stretch:112%;
   font-variant-numeric:tabular-nums; letter-spacing:-0.01em; line-height:1; }
 .teintes{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px;
-  align-items:flex-end; }
+  align-items:flex-end; padding:8px 12px; border-radius:10px; background:rgba(5,11,22,.62); }
 .teintes li{ display:flex; align-items:center; gap:8px; }
 .teintes li[hidden], .teintes[hidden]{ display:none; }
 .teintes i{ width:10px; height:10px; border-radius:50%; }
@@ -80,7 +79,7 @@ canvas:focus-visible{ box-shadow:inset 0 0 0 2px #FF78A9; }
 .k3{ background:#EA6A3A; } .k4{ background:#56636D; }
 .actions{ display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
 button{ font-family:'Archivo',sans-serif; font-size:.8125rem; line-height:1.5; font-weight:600; color:var(--encre); cursor:pointer;
-  background:rgba(14,24,33,.7); border:1px solid rgba(242,244,241,.28);
+  background:rgba(12,26,46,.7); border:1px solid rgba(242,244,241,.28);
   border-radius:5px; padding:6px 12px; text-shadow:none; transition:background-color .16s, border-color .16s; }
 button[hidden]{ display:none; }
 /* Le survol seulement avec une souris : sur un ecran tactile, l'etat de
@@ -93,7 +92,7 @@ button:focus-visible, input:focus-visible{ outline:2px solid #FF78A9; outline-of
 .frise input{ width:100%; margin:0; accent-color:#FF78A9; cursor:pointer; }
 .frise-bornes{ display:flex; justify-content:space-between; margin:0; font-size:.75rem; }
 .fiche{ position:absolute; top:84px; right:var(--bord); width:min(290px, 36cqi);
-  background:rgba(8,14,20,.86); border:1px solid #2E3D49; border-radius:8px;
+  background:rgba(5,11,22,.86); border:1px solid #2A405B; border-radius:8px;
   padding:14px 16px; backdrop-filter:blur(4px); }
 .fiche[hidden]{ display:none; }
 .zoom{ position:absolute; top:84px; right:var(--bord); display:flex; flex-direction:column; gap:6px; }
@@ -119,7 +118,7 @@ button:focus-visible, input:focus-visible{ outline:2px solid #FF78A9; outline-of
 .couches button{ font-size:.8125rem; padding:7px 12px; }
 /* Une couche active est rose, avec la croix qui la retire : on voit d'un
    coup d'oeil ce qui est allume et comment l'eteindre. */
-.couches button[aria-pressed="true"]{ background:#FF78A9; color:#0B1218; border-color:#FF78A9; }
+.couches button[aria-pressed="true"]{ background:#FF78A9; color:#0A1526; border-color:#FF78A9; }
 .couches button[aria-pressed="true"]::after{ content:"×"; content:"×" / ""; margin-left:8px;
   font-weight:700; }
 @media (hover:hover){
@@ -138,12 +137,12 @@ button:focus-visible, input:focus-visible{ outline:2px solid #FF78A9; outline-of
 .chercher{ position:relative; width:min(340px, 100%); }
 .chercher[hidden]{ display:none; }
 .ch-champ{ width:100%; box-sizing:border-box; font:inherit; font-size:.875rem; color:var(--encre);
-  background:rgba(8,14,20,.82); border:1px solid rgba(242,244,241,.28); border-radius:5px;
+  background:rgba(5,11,22,.82); border:1px solid rgba(242,244,241,.28); border-radius:5px;
   padding:9px 12px; -webkit-appearance:none; appearance:none; }
 .ch-champ::placeholder{ color:var(--pale); opacity:1; }
 .ch-champ::-webkit-search-cancel-button{ -webkit-appearance:none; appearance:none; display:none; }
 .ch-liste{ position:absolute; z-index:3; left:0; right:0; top:calc(100% + 4px); margin:0;
-  padding:4px; list-style:none; background:#0B1218; border:1px solid #2E3D49; border-radius:6px;
+  padding:4px; list-style:none; background:#0A1526; border:1px solid #2A405B; border-radius:6px;
   max-height:min(300px, 42vh); overflow:auto; font-size:.8125rem; }
 .ch-liste[hidden]{ display:none; }
 .ch-liste li{ display:flex; align-items:baseline; gap:10px; padding:8px; border-radius:4px;
@@ -154,7 +153,7 @@ button:focus-visible, input:focus-visible{ outline:2px solid #FF78A9; outline-of
 .ch-liste li.ch-vide{ color:var(--pale); cursor:default; }
 .trouve, .copilote{ width:min(340px, 100%); box-sizing:border-box;
   display:flex; align-items:flex-start; gap:12px; padding:10px 12px;
-  background:rgba(8,14,20,.86); border:1px solid #2E3D49; border-left:3px solid #FF78A9;
+  background:rgba(5,11,22,.86); border:1px solid rgba(255,120,169,.6);
   border-radius:6px; font-size:.8125rem; line-height:1.45; color:var(--pale); }
 .trouve[hidden], .copilote[hidden]{ display:none; }
 .trouve p, .copilote p{ margin:0; flex:1; min-width:0; overflow-wrap:anywhere; }
@@ -174,16 +173,16 @@ button:focus-visible, input:focus-visible{ outline:2px solid #FF78A9; outline-of
 .p-dans{ color:#FF78A9; text-align:right; }
 .indice{ margin:0; font-size:.75rem; }
 .bulle{ position:absolute; pointer-events:none; transform:translate(14px, -50%);
-  background:#0B1218; border:1px solid #2E3D49; border-radius:4px; padding:6px 10px;
+  background:#0A1526; border:1px solid #2A405B; border-radius:4px; padding:6px 10px;
   font-size:.8125rem; line-height:1.4; color:var(--pale); white-space:nowrap; }
 .bulle.gauche{ transform:translate(calc(-100% - 14px), -50%); }
 .bulle b{ display:block; color:var(--encre); font-stretch:112%; font-size:.9375rem; }
 .bulle small{ display:block; margin-top:2px; font-size:.75rem; color:#FF78A9; }
 @media (max-width: 760px){
-  .ciel{ --bord:16px; --sol:88px; }
-  .voile{ background:linear-gradient(180deg, rgba(8,14,20,.35) 0%, rgba(8,14,20,0) 18%,
-    rgba(8,14,20,0) 46%, rgba(8,14,20,.9) 64%); }
-  .haut, .aide, .teintes, .indice{ display:none; }
+  .ciel{ --bord:20px; --sol:84px; }
+  .voile{ background:linear-gradient(180deg, rgba(5,11,22,.35) 0%, rgba(5,11,22,0) 18%,
+    rgba(5,11,22,0) 46%, rgba(5,11,22,.9) 64%); }
+  .desc, .aide, .teintes, .indice{ display:none; }
   /* Au-dessus des commandes, quelle que soit leur hauteur (mesuree par le script). */
   .bas{ right:var(--bord); bottom:calc(var(--cles, 64px) + var(--sol) + 14px); max-width:none; }
   .cles{ left:var(--bord); max-width:none; flex-direction:row; align-items:center;
@@ -225,47 +224,39 @@ button:focus-visible, input:focus-visible{ outline:2px solid #FF78A9; outline-of
 /* -- Le radar de la ville : une vue a part, ouverte par son bouton -------- */
 .choix{ display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
 .choix button{ pointer-events:auto; font-size:.9375rem; padding:9px 16px; }
-.b-radar{ background:#F2F4F1; color:#0B1218; border-color:#F2F4F1; }
+.b-radar{ background:#F2F4F1; color:#0A1526; border-color:#F2F4F1; }
 @media (hover:hover){ .b-radar:hover{ background:#fff; } }
 .ciel.suit .choix{ visibility:hidden; }
 .ciel.radar .suite{ max-width:11em; text-wrap:balance; }
-.ciel.radar :is(.haut, .couches, .chercher, .plus-bas, .temps-bouton, .b-visite){ display:none; }
+.ciel.radar :is(.desc, .couches, .chercher, .temps-bouton, .b-visite){ display:none; }
 /* Le tableau des entrees et l'heure n'ont de sens que la ou ils servent. */
 .ciel:not(.radar) .passages, .ciel:not(.en-temps) .horloge{ display:none; }
 
 /* -- Les scenes : la page raconte, les commandes s'effacent (voyage.js) --- */
 .ombre{ position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .6s;
-  background:linear-gradient(90deg, rgba(8,14,20,.88), rgba(8,14,20,.65) 30%, rgba(8,14,20,0) 54%); }
-.plus-bas{ position:absolute; left:50%; bottom:104px; margin:0; transform:translateX(-50%); display:flex;
-  align-items:center; gap:8px; font-weight:600; font-size:.9375rem; pointer-events:none;
-  text-shadow:0 1px 8px #080E14; transition:opacity .6s; }
-.plus-bas svg{ width:18px; height:18px; animation:pointe 2.2s ease-in-out 3; }
-@keyframes pointe{ 50%{ transform:translateY(6px); } }
-.ciel.suit .plus-bas, .ciel.cockpit .plus-bas{ opacity:0; }
+  background:linear-gradient(90deg, rgba(5,11,22,.88), rgba(5,11,22,.65) 30%, rgba(5,11,22,0) 54%); }
 .ciel[data-scene]:not([data-scene="libre"]) .ombre{ opacity:1; }
 .ciel[data-scene]:not([data-scene="libre"])
-  :is(.haut, .coin, .zoom, .actions, .frise, .aide, .proche, .choix, .passages, .indice, .f-boutons, .plus-bas, .teintes){
+  :is(.desc, .coin, .zoom, .actions, .frise, .aide, .proche, .choix, .passages, .indice, .f-boutons, .teintes){
   opacity:0; visibility:hidden; }
 .ciel[data-scene]:not([data-scene="libre"], [data-scene="temps"]) :is(.bas, .cles){ opacity:0; }
 .ciel[data-scene]:not([data-scene="libre"]){ --sol:40px; }
 .ciel[data-scene="temps"] .bas{ max-width:none; }
 .ciel[data-scene="temps"] .cles{ right:max(var(--bord), 124px); }
-.ciel[data-scene="temps"] .horloge b{ font-size:clamp(2rem, 4.4cqi, 4rem); font-stretch:125%; font-weight:700; }
+.ciel[data-scene="temps"] .horloge b{ line-height:1; font-size:clamp(2rem, 4.4cqi, 4rem); font-stretch:125%; font-weight:700; }
 .ciel[data-scene="suivi"] .f-boutons{ display:none; }
 .ciel[data-scene="suivi"] .fiche{ right:calc(var(--bord) + 60px); top:96px; }
 /* Un ordinateur portable a l'ecran bas : l'essentiel d'abord. */
 @media (min-width:761px) and (max-height:780px){
   .volets{ font-size:clamp(3.4rem, 14svh, 8.9cqi); }
 }
-@media (max-width:1100px){ .plus-bas, .indice{ display:none; } }
+@media (max-width:1100px){ .indice{ display:none; } }
 @media (max-width:760px) and (max-height:720px){ .proche{ display:none; } }
 @media (max-width:760px){
   .ciel[data-scene="temps"] .cles{ right:var(--bord); }
   .ciel[data-scene]:not([data-scene="libre"]){ --sol:60px; }
-  .plus-bas{ display:none; }
-  .ombre{ background:linear-gradient(0deg, rgba(8,14,20,.95) 8%, rgba(8,14,20,.74) 34%, rgba(8,14,20,0) 60%); }
-  .ciel[data-scene="temps"] .ombre{ background:linear-gradient(rgba(8,14,20,.92) 22%, rgba(8,14,20,0) 44%); }
+  .ombre{ background:linear-gradient(0deg, rgba(5,11,22,.95) 8%, rgba(5,11,22,.74) 34%, rgba(5,11,22,0) 60%); }
+  .ciel[data-scene="temps"] .ombre{ background:linear-gradient(rgba(5,11,22,.92) 22%, rgba(5,11,22,0) 44%); }
   .ciel[data-scene="temps"] .teintes, .ciel[data-scene="temps"] .actions{ display:none; }
   .ciel[data-scene="suivi"] .fiche{ top:112px; bottom:auto; right:12px; }
 }
-@media (prefers-reduced-motion:reduce){ .plus-bas svg{ animation:none; } }

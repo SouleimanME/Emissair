@@ -1,8 +1,8 @@
 """La barre du site : son nom, ses pages, et la recherche.
 
 Streamlit dessine sa propre navigation ; elle est masquée. La nôtre tient en
-haut de chaque page, sur ordinateur comme sur téléphone, dans la couleur de la
-page ouverte. Ses liens cliquent sur ceux de Streamlit (`vues/pages.py` les
+haut de chaque page, sur ordinateur comme sur téléphone, posée sur le ciel. Ses
+liens cliquent sur ceux de Streamlit (`vues/pages.py` les
 pose, invisibles) : on change de page sans recharger le site.
 
 S'y ajoute une PALETTE (Ctrl K, Cmd K ou /) : une recherche sur les pages et
@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 
 import client
+import horizon
 
 #: Le nom de la page d'accueil, qui porte le globe.
 ACCUEIL = "Radar"
@@ -93,15 +94,15 @@ SUITES = {
 
 
 def porte_suivante(page: str) -> str:
-    """Le bandeau qui mène à la page d'après, dans la couleur de celle-ci."""
+    """La fin de la descente : l'horizon, la piste, et la page où elle mène."""
     if page not in SUITES:
         return ""
     cible, promesse = SUITES[page]
-    classe = PAGES[cible][0]
     return lien_de_page(
         cible,
-        f"<span>{PAGES[cible][1]}</span><b>{promesse}</b><i></i>",
-        f"suivante d-{classe}",
+        f'<b>{promesse}</b><span class="bouton">Ouvrir {PAGES[cible][1]}</span>'
+        f'<img alt="" src="{horizon.piste()}">',
+        "suivante",
     )
 
 

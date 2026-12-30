@@ -29,14 +29,14 @@ gatherUsageStats = false
 # chemins, versions et requetes n'ont pas a etre lisibles par qui sonde la
 # demo publique. La trace complete reste dans le journal du serveur.
 showErrorDetails = "type"
+# Le menu de Streamlit proposait un theme clair que le site n'a plus.
+toolbarMode = "minimal"
 
 [theme]
-# Papier blanc, encre bleu nuit, magenta des cartes VFR pour la donnee,
-# bleu OACI pour ce qu'un modele a redige. Les memes valeurs vivent dans TOKENS_CARTE et TOKENS_NUIT
-# (dashboard/socle/theme.py), que Plotly et deck.gl lisent cote serveur.
-#
-# Deux jeux de couleurs : le lecteur choisit dans Parametres > Theme, ou
-# laisse son systeme decider. Ce qui suit vaut pour les deux.
+# Un seul theme : le ciel du globe, de la stratosphere a la piste. Les memes
+# valeurs vivent dans TOKENS (dashboard/socle/theme.py), que la feuille de
+# style, Plotly et deck.gl lisent.
+base = "dark"
 baseRadius = "small"
 buttonRadius = "small"
 showWidgetBorder = true
@@ -45,44 +45,20 @@ font = "Archivo:https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@
 headingFont = "Archivo, sans-serif"
 codeFont = "IBM Plex Mono:https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&display=swap, monospace"
 baseFontSize = 16
-# Pas de variante par theme pour cette cle (Streamlit 1.61) : les graphes
-# du tableau de bord sont en Plotly et lisent PALETTE, accordee au theme.
-chartCategoricalColors = ["#B0124F", "#174E91", "#B0761A", "#2E7A4E", "#66727C", "#D9799E", "#7FA3CC"]
-
-[theme.light]
-# La carte de jour.
-primaryColor = "#B0124F"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F3F7FA"
-textColor = "#0F1C28"
-borderColor = "#D5DCE1"
-dataframeBorderColor = "#D5DCE1"
-dataframeHeaderBackgroundColor = "#F3F7FA"
-linkColor = "#174E91"
-codeBackgroundColor = "#F3F7FA"
-redColor = "#B3261E"
-orangeColor = "#B0761A"
-yellowColor = "#B0761A"
-greenColor = "#2E7A4E"
-blueColor = "#174E91"
-violetColor = "#174E91"
-grayColor = "#66727C"
-
-[theme.dark]
-# La carte de nuit : les memes encres sous l'eclairage d'un poste de pilotage.
+chartCategoricalColors = ["#FF78A9", "#8FBDF5", "#E8B45C", "#6CC08F", "#93A4B5", "#FFB8D0", "#C4DAF5"]
 primaryColor = "#FF78A9"
-backgroundColor = "#0D1925"
-secondaryBackgroundColor = "#142433"
-textColor = "#EEF2F4"
-borderColor = "#2A3A48"
-dataframeBorderColor = "#2A3A48"
-dataframeHeaderBackgroundColor = "#142433"
+backgroundColor = "#091322"
+secondaryBackgroundColor = "#10203A"
+textColor = "#F1F4F6"
+borderColor = "#2A405B"
+dataframeBorderColor = "#2A405B"
+dataframeHeaderBackgroundColor = "#10203A"
 linkColor = "#8FBDF5"
-codeBackgroundColor = "#182A3B"
+codeBackgroundColor = "#13263F"
 redColor = "#F2837A"
-orangeColor = "#DDAA4E"
-yellowColor = "#DDAA4E"
+orangeColor = "#E8B45C"
+yellowColor = "#E8B45C"
 greenColor = "#6CC08F"
 blueColor = "#8FBDF5"
 violetColor = "#8FBDF5"
-grayColor = "#8C98A2"
+grayColor = "#93A4B5"

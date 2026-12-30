@@ -101,10 +101,10 @@ def test_l_accueil_donne_acces_aux_pages_meme_sans_donnees(monkeypatch):
         "passages_par_jour",
     ):
         monkeypatch.setattr(accueil, nom, panne)
-    acces = accueil._acces()
+    portes = accueil.portes()
     for nom in hall.MENU:
         if nom != hall.ACCUEIL:
-            assert f'data-cible="{nom}"' in acces
+            assert f'data-cible="{nom}"' in portes
 
 
 def test_une_page_hors_du_menu_allume_les_coulisses():

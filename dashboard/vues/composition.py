@@ -107,7 +107,11 @@ def _corps(sections: tuple[Section, ...]) -> None:
         dans_la_page = sommaire(sections)
         if dans_la_page:
             st.html(dans_la_page)
-        with Composition(len(sections), visible=premiere) as page:
+        with (
+            Composition(len(sections), visible=premiere) as page,
+            # Son nom donne à la feuille de style la grille de chaque page.
+            st.container(key=f"page_{classe_de_page()}"),
+        ):
             for i, (titre, rendu, _) in enumerate(sections):
                 with st.container(key=f"partie_{i}"):
                     page.section(titre, section_autonome, titre, rendu)
@@ -126,7 +130,10 @@ def _corps(sections: tuple[Section, ...]) -> None:
 
 
 def sommaire(sections: tuple[Section, ...]) -> str:
-    """Ce que contient la page, toujours sous les yeux. Le clic est dans hall.js."""
+    """Le repère d'altitude : les parties de la page, du haut du ciel à la piste.
+
+    `client/hall.js` y répond au clic, et fait descendre l'avion avec la page.
+    """
     liens = "".join(
         f'<a href="#" data-hall="partie" data-cible="{i}">{section.court}</a>'
         for i, section in enumerate(sections)
@@ -134,8 +141,17 @@ def sommaire(sections: tuple[Section, ...]) -> str:
     )
     if not liens:
         return ""
-    classe = hall.PAGES[st.session_state.get("page_ouverte") or hall.ACCUEIL][0].strip("./")
-    return f'<nav class="sommaire p-{classe}" aria-label="Dans cette page">{liens}</nav>'
+    return (
+        f'<nav class="sommaire p-{classe_de_page()}" aria-label="Dans cette page">'
+        f'<div class="parties">{liens}<i class="descente" aria-hidden="true"></i></div>'
+        '<p class="altitude" aria-hidden="true"><b></b>au-dessus de la piste</p></nav>'
+    )
+
+
+def classe_de_page() -> str:
+    """Le chemin de la page ouverte, sans ses signes : « radar » pour l'accueil."""
+    page = st.session_state.get("page_ouverte") or hall.ACCUEIL
+    return hall.PAGES[page][0].strip("./") or "radar"
 
 
 def direct_a_l_ecran() -> bool:

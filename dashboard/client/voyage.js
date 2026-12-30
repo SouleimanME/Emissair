@@ -91,7 +91,7 @@ function suivreLaPage(racine, globe, calme) {
   };
   // Les textes et les reperes de la scene ; le trait du repere avance avec la page.
   const marquer = (scene, u) => {
-    for (const e of document.querySelectorAll('.dit[data-s], .acces')) e.classList.toggle('ici', (e.dataset.s || 'libre') === scene);
+    for (const e of document.querySelectorAll('.dit[data-s]')) e.classList.toggle('ici', e.dataset.s === scene);
     for (const e of document.querySelectorAll('.reperes a[data-s]')) {
       if (e.dataset.s === scene) { e.setAttribute('aria-current', 'step'); e.style.setProperty('--u', u.toFixed(3)); }
       else e.removeAttribute('aria-current');
@@ -163,7 +163,7 @@ function suivreLaPage(racine, globe, calme) {
   window.addEventListener('resize', demander, { passive: true });
   defiler(true);
   // Les textes arrivent parfois apres le globe : leur scene se rallume.
-  const tard = setInterval(() => { if (document.querySelector('.reperes') && !document.querySelector('.ecran > .ici')) demander(); }, 300);
+  const tard = setInterval(() => { if (regie.visite && document.querySelector('.reperes') && !document.querySelector('.ecran > .ici')) demander(); }, 300);
   return () => {
     clearInterval(tard);
     // Un simple rejeu de la page garde la visite ; une autre page l'oublie.

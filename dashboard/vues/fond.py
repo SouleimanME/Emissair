@@ -12,7 +12,7 @@ from pydeck.types import String as PdkString
 
 import client
 from emissair import routes
-from socle.theme import jetons, rgb
+from socle.theme import TOKENS, rgb
 
 #: Taille des silhouettes d'avion, en pixels (constante quel que soit le
 #: zoom). Volontairement petite : en vue monde, 8 000 appareils se recouvrent
@@ -31,8 +31,10 @@ FOND_URL = "app/static/carte"
 FOND_ZOOM_MAX = 7
 
 #: Largeur maximale de la carte sur un écran de bureau, en pixels : la
-#: colonne de gauche d'un conteneur plafonné à 1 280 px. Sert au cadrage.
-CARTE_LARGEUR_MAX_PX = 860
+#: colonne de la page sur un grand écran. Sert au cadrage.
+CARTE_LARGEUR_MAX_PX = 1316
+#: Au zoom minimal, le monde (512 pixels au zoom 0) couvre encore cette largeur.
+CARTE_ZOOM_MIN = 1.4
 
 
 class Carte(pdk.Deck):
@@ -103,7 +105,7 @@ def fond_de_carte() -> list[pdk.Layer]:
             data=_canevas(),
             id="fond-canevas",
             get_path="path",
-            get_color=rgb(jetons()["canevas"]),
+            get_color=rgb(TOKENS["canevas"]),
             width_min_pixels=1,
             get_width=1,
             pickable=False,
@@ -113,8 +115,8 @@ def fond_de_carte() -> list[pdk.Layer]:
             data=f"{FOND_URL}/terres.geojson",
             id="fond-terres",
             filled=True,
-            get_fill_color=rgb(jetons()["terre"]),
-            get_line_color=rgb(jetons()["cote"]),
+            get_fill_color=rgb(TOKENS["terre"]),
+            get_line_color=rgb(TOKENS["cote"]),
             line_width_min_pixels=1,
             **commun,
         ),
@@ -123,8 +125,8 @@ def fond_de_carte() -> list[pdk.Layer]:
             data=f"{FOND_URL}/lacs.geojson",
             id="fond-lacs",
             filled=True,
-            get_fill_color=rgb(jetons()["eau"]),
-            get_line_color=rgb(jetons()["cote"]),
+            get_fill_color=rgb(TOKENS["eau"]),
+            get_line_color=rgb(TOKENS["cote"]),
             line_width_min_pixels=0.6,
             **commun,
         ),
@@ -133,7 +135,7 @@ def fond_de_carte() -> list[pdk.Layer]:
             data=f"{FOND_URL}/frontieres.geojson",
             id="fond-frontieres",
             filled=False,
-            get_line_color=rgb(jetons()["frontiere"]),
+            get_line_color=rgb(TOKENS["frontiere"]),
             line_width_min_pixels=0.8,
             **commun,
         ),
@@ -229,7 +231,7 @@ def calques_selection(avion: dict | None, trajet, coherent: bool) -> tuple[list,
     if not avion:
         return [], []
     lat, lon = float(avion["latitude"]), float(avion["longitude"])
-    accent = rgb(jetons()["accent"])
+    accent = rgb(TOKENS["accent"])
     dessous: list = []
     if trajet is not None and coherent:
         d, a = trajet.depart, trajet.arrivee
@@ -267,7 +269,7 @@ def calques_selection(avion: dict | None, trajet, coherent: bool) -> tuple[list,
                 data=bouts,
                 id="itineraire-aeroports",
                 get_position="position",
-                get_fill_color=rgb(jetons()["raised"]),
+                get_fill_color=rgb(TOKENS["raised"]),
                 get_line_color=accent,
                 stroked=True,
                 filled=True,
@@ -281,13 +283,13 @@ def calques_selection(avion: dict | None, trajet, coherent: bool) -> tuple[list,
                 id="itineraire-codes",
                 get_position="position",
                 get_text="code",
-                get_color=rgb(jetons()["text"]),
+                get_color=rgb(TOKENS["text"]),
                 get_size=14,
                 font_family=PdkString("Archivo, sans-serif"),
                 font_weight=700,
                 get_pixel_offset=[0, -16],
                 outline_width=3,
-                outline_color=rgb(jetons()["bg"]),
+                outline_color=rgb(TOKENS["bg"]),
                 font_settings={"sdf": True},
             ),
         ]
@@ -297,7 +299,7 @@ def calques_selection(avion: dict | None, trajet, coherent: bool) -> tuple[list,
             data=[{"position": [lon, lat]}],
             id="avion-choisi",
             get_position="position",
-            get_line_color=rgb(jetons()["text"]),
+            get_line_color=rgb(TOKENS["text"]),
             stroked=True,
             filled=False,
             get_radius=1,

@@ -19,14 +19,19 @@ def _bords(centre: float, zoom: float, largeur: float) -> tuple[float, float]:
 def test_le_planisphere_couvre_toute_la_largeur(mediane):
     """Aucun bord de la carte ne dépasse l'antiméridien : pas de pan vide."""
     largeur = fond.CARTE_LARGEUR_MAX_PX
-    centre = longitude_cadree(mediane, 1.0)
-    ouest, est = _bords(centre, 1.0, largeur)
+    centre = longitude_cadree(mediane, fond.CARTE_ZOOM_MIN)
+    ouest, est = _bords(centre, fond.CARTE_ZOOM_MIN, largeur)
     assert ouest >= -180 - 1e-9
     assert est <= 180 + 1e-9
 
 
+def test_le_monde_couvre_la_carte_au_zoom_minimal():
+    """Plus petit que la carte, le planisphère laisserait un vide à chaque bord."""
+    assert 512 * 2**fond.CARTE_ZOOM_MIN >= fond.CARTE_LARGEUR_MAX_PX
+
+
 def test_un_centre_deja_valable_est_garde():
-    assert longitude_cadree(-10.0, 1.0) == -10.0
+    assert longitude_cadree(-3.0, fond.CARTE_ZOOM_MIN) == -3.0
     assert longitude_cadree(2.35, 5.0) == 2.35
 
 

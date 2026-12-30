@@ -41,8 +41,7 @@ export default function () {
       const b = porte.getBoundingClientRect();
       depart = 'inset(' + Math.max(0, b.top) + 'px ' + Math.max(0, window.innerWidth - b.right) + 'px ' +
         Math.max(0, window.innerHeight - b.bottom) + 'px ' + Math.max(0, b.left) + 'px)';
-      rideau.style.background = getComputedStyle(porte).background;
-    } else rideau.dataset.vers = cible;
+    }
     doc.body.append(rideau);
     rideau.animate([{ clipPath: depart }, { clipPath: 'inset(0 0 0 0)' }],
       { duration: porte ? 480 : 360, easing: 'cubic-bezier(.3,.7,.1,1)', fill: 'forwards' });
@@ -289,10 +288,12 @@ export default function () {
 
   // Sur l'accueil, la barre est transparente tant qu'elle survole le globe.
   const surLeCiel = () => {
+    const zone = doc.querySelector(ZONES);
+    doc.documentElement.toggleAttribute('data-defile', !!zone && zone.scrollTop > 24);
     const voyage = doc.querySelector('.st-key-voyage');
     doc.documentElement.toggleAttribute('data-sous-ciel', !!voyage && voyage.getBoundingClientRect().bottom > 80);
   };
-  // Telephone : le menu s'efface quand on descend, revient quand on remonte.
+  // La barre s'efface quand on descend, revient des qu'on remonte.
   // Un seuil de dix pixels : le doigt qui tremble ne le fait pas clignoter.
   // Avec une conversation en cours, Streamlit change de zone de defilement.
   let hauteur = 0;
@@ -315,30 +316,55 @@ export default function () {
     });
   }, { capture: true, passive: true });
 
-  // Le sommaire allume la partie qu'on lit, et tait celles qui n'ont rien rendu.
+  // Le repere d'altitude : il allume la partie qu'on lit, tait celles qui n'ont
+  // rien rendu, et fait descendre l'avion avec la page, de la croisiere a la
+  // piste. Les couleurs changent aux memes altitudes que celles du globe.
+  const CROISIERE_FT = 39000;
   const sousLaBarre = () => {
     const s = doc.querySelector('.sommaire');
-    return s ? s.getBoundingClientRect().bottom : 64;
+    const bas = s && window.innerWidth < 1200 ? s : doc.querySelector('.enseigne');
+    return bas ? bas.getBoundingClientRect().bottom : 72;
   };
   const suivreLaLecture = () => {
-    const nav = doc.querySelector('.sommaire');
-    if (!nav) return;
+    const nav = doc.querySelector('.sommaire'), zone = doc.querySelector('[data-testid="stMain"]');
+    if (!nav || !zone) return;
     const seuil = sousLaBarre() + window.innerHeight * 0.3;
-    let ici = null;
+    const vues = [];
     for (const a of nav.querySelectorAll('a')) {
       const partie = doc.querySelector('.st-key-partie_' + CSS.escape(a.dataset.cible));
       const r = partie && partie.getBoundingClientRect();
       a.hidden = !r || r.height < 8;
-      if (a.hidden) continue;
-      if (!ici || r.top < seuil) ici = a;
+      if (!a.hidden) vues.push([a, r.top]);
     }
-    const zone = doc.querySelector('[data-testid="stMain"]');
-    const visibles = [...nav.querySelectorAll('a:not([hidden])')];
-    if (zone && zone.scrollTop > 200 && zone.scrollHeight - zone.scrollTop - zone.clientHeight < 40) ici = visibles.at(-1);
-    if (!ici || ici.getAttribute('aria-current')) return;
-    nav.querySelectorAll('a[aria-current]').forEach((a) => a.removeAttribute('aria-current'));
+    if (!vues.length) return;
+    // Sur une scene d'un bord a l'autre, le repere s'efface ; au-dessus de
+    // l'horizon, il ne garde que l'avion et son altitude.
+    const c = nav.getBoundingClientRect();
+    const dessous = (choix) => [...doc.querySelectorAll(choix)].some((e) => {
+      const r = e.getBoundingClientRect();
+      return r.top < c.bottom - 8 && r.bottom > c.top + 8;
+    });
+    nav.dataset.sur = dessous('[class*="st-key-plein_"], .reseau') ? 'scene' : dessous('.suivante') ? 'sol' : '';
+    const reste = zone.scrollHeight - zone.clientHeight - zone.scrollTop;
+    const lu = zone.scrollTop <= 0 ? 0 : reste < 8 ? 1 : zone.scrollTop / (zone.scrollTop + reste);
+    let i = vues.findLastIndex(([, haut]) => haut < seuil);
+    if (i < 0) i = 0;
+    if (zone.scrollTop > 200 && reste < 40) i = vues.length - 1;
+    // Entre deux parties, l'avion avance d'autant qu'on a lu ; la derniere finit a la piste.
+    const de = vues[i][1], a = i + 1 < vues.length ? vues[i + 1][1] : de + Math.max(seuil - de, 0) + reste;
+    const part = lu === 1 ? 1 : Math.min(1, Math.max(0, (seuil - de) / Math.max(a - de, 1)));
+    const pieds = Math.round(CROISIERE_FT * (1 - lu) / 100) * 100;
+    nav.style.setProperty('--u', (lu === 0 ? 0 : (i + part) / vues.length).toFixed(4));
+    nav.style.setProperty('--lu', lu.toFixed(4));
+    nav.dataset.tranche = pieds > 28000 ? '0' : pieds > 10000 ? '1' : '2';
+    const ecrit = nav.querySelector('.altitude b');
+    if (ecrit) ecrit.textContent = pieds.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0') + ' ft';
+    const ici = vues[i][0];
+    if (ici.getAttribute('aria-current')) return;
+    nav.querySelectorAll('a[aria-current]').forEach((l) => l.removeAttribute('aria-current'));
     ici.setAttribute('aria-current', 'location');
-    nav.scrollTo({ left: ici.offsetLeft - nav.clientWidth / 2 + ici.offsetWidth / 2, behavior: doux() });
+    const rang = ici.parentElement;
+    rang.scrollTo({ left: ici.offsetLeft - rang.clientWidth / 2 + ici.offsetWidth / 2, behavior: doux() });
   };
 
   // La question du copilote s'ecrit quand sa porte arrive a l'ecran, une fois.

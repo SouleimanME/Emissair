@@ -312,6 +312,10 @@ def _render_cout_ia() -> None:
 # ---------------------------------------------------------------------------
 # La ponctualité
 # ---------------------------------------------------------------------------
+#: Du plus frais au plus tardif : du bleu, puis l'ambre quand l'attente se voit.
+RETARDS = ("#8FBDF5", "#5F8FD0", "#C99A5B", "#E8B45C", "#EA7A4C")
+
+
 def render_collection_punctuality() -> None:
     """L'écart réel entre deux relevés, à côté de la cadence visée."""
     ecarts = load(
@@ -345,10 +349,10 @@ def render_collection_punctuality() -> None:
         f'<p class="doux">Un relevé est prévu toutes les {SCHEDULE_MINUTES} minutes ; l\'écart '
         f"médian est de {ecarts.median():.0f} minutes. Une tâche horaire extérieure à GitHub lance "
         "la collecte : l'ordonnanceur de GitHub, seul, la décalait souvent de une à trois heures.</p>"
-        + dessins.classement(
+        + dessins.bande(
             [
-                Barre(nom, part, pourcent(part), ton="bon" if k == 0 else "alerte")
-                for k, (nom, part) in enumerate(parts.items())
+                Barre(nom, part, pourcent(part), couleur=teinte)
+                for (nom, part), teinte in zip(parts.items(), RETARDS, strict=True)
             ],
             "Écart entre deux relevés",
         )
@@ -387,10 +391,10 @@ def _signal() -> str:
         f"<h2>{100 * parts[0]:.0f}\u00a0% des positions ont moins de 5 secondes</h2>"
         "<p class=\"doux\">Le temps entre l'émission par l'avion et le relevé. Au-delà de cinq "
         "minutes, l'avion a quitté la zone couverte : la position n'est pas affichée.</p>"
-        + dessins.classement(
+        + dessins.bande(
             [
-                Barre(nom, part, pourcent(part), ton="alerte" if k == len(noms) - 1 else "")
-                for k, (nom, part) in enumerate(zip(noms, parts, strict=True))
+                Barre(nom, part, pourcent(part), couleur=teinte)
+                for nom, part, teinte in zip(noms, parts, RETARDS, strict=True)
             ],
             "Âge des positions reçues",
         )
@@ -471,7 +475,7 @@ def render_coverage() -> None:
         '<p class="doux">OpenSky repose sur des récepteurs de bénévoles, nombreux en Europe et en '
         "Amérique du Nord, rares ailleurs. Les volumes se comparent donc à l'intérieur d'une "
         f"région, pas d'une région à l'autre.</p>{melange}"
-        + dessins.classement(
+        + dessins.bande(
             [
                 Barre(r.region, r.positions, pourcent(r.positions / total))
                 for r in couverture.itertuples()

@@ -12,7 +12,7 @@ import plotly.express as px
 import streamlit as st
 
 import copilote
-from socle.theme import is_handheld, jetons, palette
+from socle.theme import PALETTE, TOKENS, is_handheld
 
 #: `style_fig` pose le gabarit du theme sur chaque figure : celui que Plotly
 #: Express recopie d'abord etait du travail jete, la moitie de sa duree.
@@ -55,33 +55,33 @@ def dates_en_francais(fig) -> None:
 def style_fig(fig, height: int | None = None):
     """Le thème du site sur une figure Plotly : textes de 13 px, nombres à la française."""
     axis = {
-        "gridcolor": jetons()["grid"],
-        "zerolinecolor": jetons()["line_strong"],
-        "linecolor": jetons()["line_strong"],
-        "tickfont": {"family": INSTRUMENT, "size": 13, "color": jetons()["muted"]},
-        "title": {"font": {"family": INSTRUMENT, "size": 13, "color": jetons()["muted"]}},
+        "gridcolor": TOKENS["grid"],
+        "zerolinecolor": TOKENS["line_strong"],
+        "linecolor": TOKENS["line_strong"],
+        "tickfont": {"family": INSTRUMENT, "size": 13, "color": TOKENS["muted"]},
+        "title": {"font": {"family": INSTRUMENT, "size": 13, "color": TOKENS["muted"]}},
         # « 10 000 », et jamais « 10k » ni « 5M ».
         "exponentformat": "none",
         "separatethousands": True,
         "automargin": True,
     }
     fig.update_layout(
-        template=jetons()["plotly"],
+        template=TOKENS["plotly"],
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        colorway=palette(),
-        font={"family": "Archivo, sans-serif", "color": jetons()["muted"], "size": 13},
+        colorway=PALETTE,
+        font={"family": "Archivo, sans-serif", "color": TOKENS["muted"], "size": 13},
         margin={"l": 8, "r": 8, "t": 14, "b": 6},
         xaxis=axis,
         yaxis=axis,
         legend={
             "bgcolor": "rgba(0,0,0,0)",
-            "font": {"family": INSTRUMENT, "size": 13, "color": jetons()["muted"]},
+            "font": {"family": INSTRUMENT, "size": 13, "color": TOKENS["muted"]},
         },
         hoverlabel={
-            "bgcolor": jetons()["raised"],
-            "bordercolor": jetons()["text"],
-            "font": {"family": INSTRUMENT, "size": 13, "color": jetons()["text"]},
+            "bgcolor": TOKENS["raised"],
+            "bordercolor": TOKENS["text"],
+            "font": {"family": INSTRUMENT, "size": 13, "color": TOKENS["text"]},
         },
         # Virgule decimale et espace des milliers, sur les axes et au survol.
         separators=", ",
@@ -90,7 +90,7 @@ def style_fig(fig, height: int | None = None):
     # Toucher au titre d'une figure qui n'en a pas y fait écrire « undefined ».
     if fig.layout.title.text:
         fig.update_layout(
-            title_font={"family": "Archivo, sans-serif", "size": 16, "color": jetons()["text"]}
+            title_font={"family": "Archivo, sans-serif", "size": 16, "color": TOKENS["text"]}
         )
 
     if height:
@@ -107,5 +107,5 @@ def graphique(figure, cle: str) -> None:
 def theme_copilote() -> copilote.Theme:
     """Ce que la page du copilote emprunte au style."""
     return copilote.Theme(
-        tokens=jetons(), style_fig=style_fig, chart_config=chart_config, palette=palette()
+        tokens=TOKENS, style_fig=style_fig, chart_config=chart_config, palette=PALETTE
     )
