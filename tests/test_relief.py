@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+from datetime import UTC, datetime
 
 import pandas as pd
 import pytest
@@ -53,21 +54,6 @@ def test_le_demi_cercle_des_niveaux_impairs(cap, axe, impair):
 )
 def test_la_direction_se_dit_en_francais(cap, texte):
     assert relief.direction(cap) == texte
-
-
-def test_le_sens_d_atterrissage_est_le_cap_le_plus_frequent():
-    caps = pd.Series([268, 270, 272, 275] * 10 + [90] * 10)
-    sens = relief.sens_d_atterrissage(caps)
-    assert sens["cap"] == 270 and sens["part"] == pytest.approx(0.8) and sens["n"] == 50
-
-
-def test_le_sens_d_atterrissage_passe_le_nord_sans_se_couper():
-    sens = relief.sens_d_atterrissage(pd.Series([355, 0, 5] * 12))
-    assert sens["cap"] == 0 and sens["part"] == 1
-
-
-def test_trop_peu_d_arrivees_ne_disent_rien():
-    assert relief.sens_d_atterrissage(pd.Series([270] * 29)) is None
 
 
 def test_le_cadrage_suit_la_taille_de_l_ecran_et_l_angle():
@@ -127,62 +113,6 @@ def test_une_region_sans_croisiere_ne_conclut_rien(monkeypatch):
     assert scene.empty and conformite is None
 
 
-def test_les_aeroports_ne_gardent_que_des_codes_iata_sains(monkeypatch):
-    brut = pd.DataFrame(
-        {
-            "code": ["LFPG", "XXXX"],
-            "iata": ["CDG", "<b>"],
-            "ville": ["Paris (Roissy-en-France, Val-d'Oise)", "Ailleurs"],
-            "lat": [49.0, 1.0],
-            "lon": [2.5, 1.0],
-            "altitude_ft": [392, 0],
-            "arrivees": [100, 50],
-        }
-    )
-    monkeypatch.setattr(relief, "load", lambda sql, params=(): brut)
-    liste = relief.aeroports.__wrapped__()
-    assert liste["code"].tolist() == ["LFPG"] and liste["libelle"].tolist() == ["Paris CDG"]
-
-
-def test_les_couloirs_trient_les_phases_et_lisent_la_finale(monkeypatch):
-    liste = pd.DataFrame(
-        {
-            "code": ["LFPG"],
-            "iata": ["CDG"],
-            "libelle": ["Paris CDG"],
-            "lat": [49.0],
-            "lon": [2.5],
-            "altitude_ft": [0],
-            "arrivees": [10],
-        }
-    )
-    finale = [{"lon": 2.6, "lat": 49.0, "alt": 500, "cap": 270, "phase": "descente"}] * 40
-    autres = [
-        {"lon": 2.4, "lat": 49.0, "alt": 800, "cap": 90, "phase": "montee"},
-        {"lon": 2.5, "lat": 49.2, "alt": 1500, "cap": 0, "phase": "croisiere"},
-        # Hors du rayon de 45 km : écartée.
-        {"lon": 3.4, "lat": 49.0, "alt": 1500, "cap": 0, "phase": "croisiere"},
-    ]
-    vus = []
-
-    def charger(sql, params=()):
-        vus.append(params)
-        return pd.DataFrame(finale + autres)
-
-    monkeypatch.setattr(relief, "aeroports", lambda: liste)
-    monkeypatch.setattr(relief, "load", charger)
-    scene, sens = relief.couloirs.__wrapped__("LFPG", 1000)
-    assert sens == {"cap": 270, "part": 1.0, "n": 40}
-    assert len(scene) == 42 and set(scene["p"]) == {0, 1, 2}
-    assert vus[0][0] == relief.PLAFOND_M  # plafond au-dessus d'un terrain au niveau de la mer
-
-
-def test_un_aeroport_inconnu_ne_dessine_rien(monkeypatch):
-    monkeypatch.setattr(relief, "aeroports", lambda: pd.DataFrame({"code": ["LFPG"]}))
-    scene, sens = relief.couloirs.__wrapped__("ZZZZ", 1000)
-    assert scene.empty and sens is None
-
-
 def _calques(carte) -> dict:
     description = json.loads(carte.to_json())
     return description, {c.get("id", c["@@type"]): c for c in description["layers"]} | {
@@ -212,7 +142,8 @@ def test_la_scene_des_etages_est_une_orbite_orthographique():
     # Vus de l'est, l'est et l'ouest tomberaient au milieu de l'image.
     assert set(_textes(calques, "cardinaux")) == {"Sud", "Nord"}
     impair, pair = relief.rgb(relief.IMPAIR), relief.rgb(relief.PAIR)
-    assert calques["PointCloudLayer"]["getColor"] == f"@@=s ? {list(impair)} : {list(pair)}"
+    # La semaine en fond, pâle.
+    assert calques["PointCloudLayer"]["getColor"] == (f"@@=s ? {[*impair, 55]} : {[*pair, 55]}")
 
 
 def test_vus_de_dessus_les_niveaux_ne_s_ecrivent_pas():
@@ -229,36 +160,127 @@ def test_aux_etats_unis_l_est_est_a_droite():
     assert set(_textes(calques, "cardinaux")) == {"Est", "Ouest"}
 
 
-def test_la_scene_des_couloirs_n_ecrit_que_des_codes_et_des_distances(monkeypatch):
-    liste = pd.DataFrame(
+def test_les_categories_viennent_du_referentiel_dbt():
+    categories = relief.categories()
+    assert categories["A320"] == "monocouloir"
+    assert categories["AT72"] == "turbopropulseur"
+    assert categories["A359"] == "gros_porteur"
+    assert set(categories.values()) <= set(relief.GABARITS)
+
+
+def _brut(**autres) -> pd.DataFrame:
+    ligne = {
+        "icao": "39856a",
+        "callsign": "AFR123",
+        "lon": 2.6,
+        "lat": 49.0,
+        "alt": 1000.0,
+        "cap": 270.0,
+        "vz": -4.0,
+        "vitesse": 280.0,
+        "phase": "descente",
+        "type": "A320",
+        "modele": "A320-214",
+    }
+    return pd.DataFrame([ligne | autres])
+
+
+def test_preparer_echappe_l_infobulle_et_choisit_la_maquette():
+    avions = pd.concat(
+        [
+            _brut(),
+            _brut(icao="abc123", callsign="<script>", modele="<img src=x>", type="ZZZZ"),
+            _brut(icao="def456", type="AT72", vz=float("nan"), phase="croisiere"),
+        ],
+        ignore_index=True,
+    )
+    pret = relief.preparer(avions, 2.5, 49.0)
+    assert pret["g"].tolist() == ["monocouloir", "monocouloir", "turbopropulseur"]
+    assert pret["p"].tolist() == [1, 1, 2]
+    # -4 m/s à 280 km/h : une descente d'environ 3°.
+    assert pret["pente"][0] == pytest.approx(-2.9, abs=0.1)
+    assert pret["pente"][2] == 0
+    assert pret["vol"][0] == "AFR123" and pret["detail"][0] == "A320-214"
+    assert pret["mesures"][0] == "1\u00a0000 m, 280 km/h, en descente"
+    # Un indicatif douteux cède la place à l'adresse OACI ; le modèle perd son HTML.
+    assert pret["vol"][1] == "ABC123" and pret["detail"][1] == "img src=x"
+    # Sans modèle connu, la catégorie.
+    assert pret["detail"][2] == "A320-214"
+
+
+def test_sans_modele_l_infobulle_dit_la_categorie():
+    pret = relief.preparer(_brut(modele=None, type="AT72"), 2.5, 49.0)
+    assert pret["detail"][0] == "Turbopropulseur"
+    pret = relief.preparer(_brut(modele=None, type=None), 2.5, 49.0)
+    assert pret["detail"][0] == "Type inconnu" and pret["g"][0] == "monocouloir"
+
+
+def test_maintenant_prefere_le_direct(monkeypatch):
+    from emissair import live
+
+    positions = pd.DataFrame(
         {
-            "code": ["LFPG"],
-            "iata": ["CDG"],
-            "libelle": ["Paris CDG"],
-            "lat": [49.0],
-            "lon": [2.5],
-            "altitude_ft": [0],
-            "arrivees": [10],
+            "aircraft_icao24": ["39856a", "aaaaaa"],
+            "callsign": ["AFR123", "LOIN"],
+            "latitude": [49.0, 10.0],
+            "longitude": [2.6, 10.0],
+            "barometric_altitude_ft": [3280.84, 30000],
+            "heading_deg": [270.0, 90.0],
+            "vertical_rate_ms": [-4.0, 0.0],
+            "ground_speed_kt": [150.0, 450.0],
+            "flight_phase": ["descente", "croisiere"],
         }
     )
-    voisins = pd.DataFrame(
-        {
-            "iata": ["CDG", "ORY", "<i>", None],
-            "lat": [49.0, 48.72, 49.0, 49.0],
-            "lon": [2.5, 2.38, 2.5, 2.5],
-        }
-    )
-    monkeypatch.setattr(relief, "aeroports", lambda: liste)
-    monkeypatch.setattr(relief, "load", lambda sql, params=(): voisins)
-    scene = pd.DataFrame({"x": [0.0], "y": [0.0], "z": [1.0], "p": [1]})
-    description, calques = _calques(relief.scene_couloirs("LFPG", scene, "biais", (1180, 560)))
-    assert description["views"][0]["orthographic"] is False
-    textes = [d["t"] for d in calques["reperes"]["data"]]
-    assert textes == ["10 km", "20 km", "40 km", "CDG", "ORY"]
-    _, calques = _calques(relief.scene_couloirs("LFPG", scene, "cote", (1180, 560)))
-    assert [d["t"] for d in calques["reperes"]["data"]] == ["CDG", "ORY"]
+    lu = datetime(2026, 12, 30, 14, 5, tzinfo=UTC)
+    monkeypatch.setattr(relief.radar, "lire_le_direct", lambda attente: live.Direct(positions, lu))
+    vus = []
+
+    def charger(sql, params=()):
+        vus.append(sql)
+        return pd.DataFrame({"icao": ["39856a"], "type": ["A320"], "modele": ["A320-214"]})
+
+    monkeypatch.setattr(relief, "load", charger)
+    avions, quand = relief.maintenant(48.5, 49.5, 2.0, 3.0)
+    assert avions["icao"].tolist() == ["39856a"]
+    assert avions["alt"][0] == pytest.approx(1000, abs=0.1)
+    assert avions["type"][0] == "A320"
+    assert quand == "en direct, à 14\u00a0h\u00a005\u00a0UTC"
+    assert vus == [relief.APPAREILS_SQL]
+
+
+def test_sans_direct_le_releve_le_plus_charge(monkeypatch):
+    monkeypatch.setattr(relief.radar, "lire_le_direct", lambda attente: None)
+    instant = pd.Timestamp("2026-12-30 18:40", tz="UTC")
+    vus = []
+
+    def charger(sql, params=()):
+        vus.append((sql, params))
+        if sql == relief.POINTE_SQL:
+            return pd.DataFrame({"instant": [instant]})
+        return _brut().assign(instant=instant)
+
+    monkeypatch.setattr(relief, "load", charger)
+    avions, quand = relief.maintenant(48.5, 49.5, 2.0, 3.0)
+    assert len(avions) == 1 and "instant" not in avions
+    assert quand.startswith("au relevé de 18\u00a0h\u00a040\u00a0UTC")
+    assert vus[1] == (relief.MAINTENANT_SQL, (48.5, 49.5, 2.0, 3.0, instant, instant))
+
+
+def test_les_maquettes_sont_des_adresses_litterales_orientees_par_avion():
+    pret = relief.preparer(_brut(), 2.5, 49.0).assign(z=1.0)
+    calque = json.loads(relief.Carte(layers=relief.maquettes(pret, 2.0, "[255, 0, 0]")).to_json())[
+        "layers"
+    ][0]
+    assert calque["@@type"] == "ScenegraphLayer"
+    # Une chaîne nue serait lue comme une expression : la maquette ne se chargerait jamais.
+    assert calque["scenegraph"] == "app/static/modeles/monocouloir.glb"
+    assert calque["_lighting"] == "pbr"
+    assert calque["getOrientation"] == "@@=[0, 180 - cap, 90 - pente]"
+    assert calque["sizeScale"] == pytest.approx(2.0 / relief.LONGUEUR_REFERENCE_M)
+    assert calque["pickable"] is True
 
 
 def test_les_requetes_lient_leurs_valeurs():
-    for requete in (relief.ETAGES_SQL, relief.COULOIRS_SQL, relief.VOISINS_SQL):
+    requetes = (relief.ETAGES_SQL, relief.POINTE_SQL, relief.MAINTENANT_SQL, relief.APPAREILS_SQL)
+    for requete in requetes:
         assert "?" in requete and "{" not in requete

@@ -33,7 +33,7 @@ PAGES = {
     "Relief": (
         "relief",
         "Relief",
-        "Le ciel en trois dimensions : les étages de croisière, les couloirs d'approche",
+        "Le ciel en trois dimensions : les avions autour des pistes, les étages de croisière",
     ),
     "Carbone": ("carbone", "Carbone", "Qui émet le moins de CO₂, les flottes, la qualité de l'air"),
     "Copilote IA": (
@@ -80,7 +80,7 @@ def lien_de_page(nom: str, contenu: str, classe: str = "") -> str:
 #: pas : sa conversation tient le bas de l'écran.
 SUITES = {
     "Aujourd'hui": ("Trafic", "Et demain, combien d'avions\u00a0?"),
-    "Trafic": ("Relief", "Et vu de côté, à quoi ressemble le ciel\u00a0?"),
+    "Trafic": ("Relief", "Et en trois dimensions, autour des pistes\u00a0?"),
     "Relief": ("Carbone", "Et qui émet le moins de CO<sub>2</sub>\u00a0?"),
     "Carbone": (
         "Copilote IA",
@@ -137,7 +137,8 @@ MOTS_CLES = {
     "Radar": "accueil globe avions ads-b",
     "Aujourd'hui": "recit resume journee ia journal ecarts inhabituel aeroports",
     "Trafic": "prevision aeroports liaisons routes jour nuit carte filtres positions",
-    "Relief": "3d trois dimensions niveaux de vol altitude approche pistes atterrissage vent",
+    "Relief": "3d trois dimensions maquette avions approche pistes plan de descente "
+    "atterrissage niveaux de vol altitude",
     "Carbone": "co2 emissions empreinte climat compagnies sobriete flotte age pollution no2 air",
     "Copilote IA": "claude question sql chat ia",
     "Coulisses": "pipeline qualite tests derive monitoring collecte sante",

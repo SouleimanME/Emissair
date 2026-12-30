@@ -120,6 +120,7 @@ def vers_positions(vecteurs: list[list], instant: int) -> tuple[pd.DataFrame, in
             "heading_deg": brut["true_track"],
             "barometric_altitude_ft": brut["baro_altitude"] * PIEDS_PAR_METRE,
             "ground_speed_kt": brut["velocity"] * NOEUDS_PAR_MS,
+            "vertical_rate_ms": brut["vertical_rate"],
             "flight_phase": [
                 phase(s, t) for s, t in zip(brut["on_ground"], brut["vertical_rate"], strict=True)
             ],

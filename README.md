@@ -28,7 +28,7 @@ d'hébergement.
 | Positions collectées | 41 millions |
 | Appareils distincts | 212 455 |
 | Contrôles de données à chaque passage | 198 |
-| Tests Python | 1 409 |
+| Tests Python | 1 427 |
 
 ## Trois résultats
 
@@ -79,11 +79,13 @@ flowchart LR
 - **Astreinte** : quand la collecte échoue, un agent Claude lit le journal,
   l'historique et le code, puis ouvre une issue avec la cause probable et des
   extraits vérifiés mot pour mot. L'issue se ferme au retour du succès.
-- **Relief** : deux scènes 3D tirées d'une semaine de relevés. Vue de côté, la
-  croisière se range en étages : au-dessus de la France, 97 % des avions volent
-  au niveau de leur direction (un mois de relevés, été 2026). Autour d'un
-  aéroport, les couloirs d'approche donnent le sens d'atterrissage, qui suit
-  le vent.
+- **Relief** : les avions en 3D, chacun avec la maquette de sa catégorie
+  (modélisée en code, aux cotes réelles), tourné selon son cap et cabré selon
+  sa pente. Autour d'un aéroport, ils glissent sur le plan de descente des
+  pistes, retrouvé dans les positions de la semaine sans aucune donnée de
+  pistes : 2,9° à Roissy, à 45 m près. En croisière, ils se rangent en étages
+  à sens unique : au-dessus de la France, 97 % volent au niveau de leur
+  direction.
 - **Exploitation** : fraîcheur surveillée, migration testée en CI, et une page
   *Coulisses* qui montre aussi les pannes.
 

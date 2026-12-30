@@ -1,31 +1,34 @@
-"""Le ciel en relief : deux scènes en trois dimensions, tirées des relevés de la semaine.
+"""Le ciel en relief : de vrais avions en trois dimensions.
+
+Ce module porte ce que partagent les deux scènes de la page, et la scène des
+étages ; celle de l'approche est dans `vues.approche`.
+
+LES AVIONS. Chaque avion en vol est dessiné par la maquette de sa catégorie
+(`scripts/modeler_avions.py`), à sa position, son altitude, son cap et sa
+pente. Ils viennent du direct quand il répond, sinon du relevé le plus chargé
+des dernières 24 heures.
 
 LES ÉTAGES DE CROISIÈRE. Au-dessus de 29 000 pieds, chaque sens de vol a ses
 niveaux : impairs dans un demi-cercle de caps, pairs dans l'autre. Aux
 États-Unis la frontière est nord-sud (vers l'est en impair) ; la France,
 l'Espagne, le Portugal et l'Italie la tracent est-ouest (vers le sud en
-impair). Les relevés le montrent sans qu'on le leur dise : vue de côté, une
-semaine de croisière se range en couches de couleurs alternées. Mesuré sur
-un mois de relevés : 97 % de conformité au-dessus de la France avec la
+impair). Vue de côté, les avions en vol se rangent par étages, chacun tourné
+dans le sens de son étage ; la semaine de positions dessine les couches en
+fond. Mesuré sur un mois : 97 % de conformité au-dessus de la France avec la
 frontière est-ouest, 53 % seulement avec la frontière nord-sud.
 
-LES COULOIRS D'APPROCHE. Sous 3 000 m autour d'un grand aéroport, une semaine
-de relevés dessine les axes d'arrivée, l'éventail des départs et les paliers
-d'attente. Le sens d'atterrissage le plus fréquent s'en déduit : il suit le
-vent, et décide quelles communes sont survolées à basse altitude.
-
 POURQUOI UNE VUE EN ORBITE PLUTÔT QU'UNE CARTE. deck.gl plafonne
-l'inclinaison d'une carte à 60° : des étages distants de 300 m ne s'y
-séparent jamais. Une `OrbitView` sur des coordonnées projetées en kilomètres
-laisse regarder le bloc de côté. La hauteur y est dilatée, et la légende le
-dit.
+l'inclinaison d'une carte à 60° : on ne regarde jamais une pente de côté.
+Une `OrbitView` sur des coordonnées projetées en kilomètres le permet. Les
+hauteurs y sont dilatées et les avions grossis, et la légende le dit.
 
 Rien ne bouge seul : le visiteur choisit l'angle, ou fait tourner la scène.
 
-Sécurité : les requêtes sont du texte fixe. Les bornes de région viennent de
-ce module, le code d'aéroport d'une liste tirée de l'entrepôt, et tous
-passent en paramètres liés. Les libellés de la scène sont des codes IATA
-filtrés et des nombres ; le HTML de la page n'en reçoit aucun.
+Sécurité : les requêtes sont du texte fixe, toutes les valeurs passent en
+paramètres liés. Les étiquettes de la scène sont des nombres et des points
+cardinaux. L'infobulle est un gabarit fixe où l'interface insère les valeurs
+telles quelles : elle ne reçoit que des indicatifs filtrés ([A-Z0-9]), des
+modèles débarrassés des caractères du HTML et des mesures.
 """
 
 from __future__ import annotations
@@ -37,14 +40,17 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pydeck as pdk
 import streamlit as st
+from pydeck.types import String as Litteral
 
 from socle.cadre import choix_obligatoire
 from socle.entrepot import load, par_version
-from socle.texte import nombre
+from socle.texte import nombre, pluriel
 from socle.theme import PALETTE_NUIT, TOKENS_NUIT, is_handheld, rgb
+from vues import radar
 from vues.fond import FOND_URL, Carte
 
 #: Les terres de Natural Earth, celles du fond du radar.
@@ -57,10 +63,18 @@ KM_PAR_DEGRE = 111.32
 #: par pas de 1 000 pieds (espacement vertical réduit, RVSM).
 NIVEAU_BAS, NIVEAU_HAUT = 29, 41
 
-#: Points envoyés au navigateur. Au-delà, la description de la scène dépasse
-#: le mégaoctet, pour une image que quelques dizaines de milliers de points
-#: remplissent déjà.
-POINTS_MAX = {"bureau": 40_000, "poche": 16_000}
+#: Positions de la semaine envoyées au navigateur, en fond des étages : assez
+#: pour dessiner les couches, sans alourdir la description de la scène.
+POINTS_MAX = {"bureau": 20_000, "poche": 8_000}
+
+#: Les maquettes, une par catégorie d'avion, servies par Streamlit.
+MODELES_URL = "app/static/modeles"
+GABARITS = ("monocouloir", "gros_porteur", "jet_regional", "turbopropulseur")
+#: Longueur de la maquette de référence (A320), en mètres : sert à donner aux
+#: avions une taille fixe à l'écran.
+LONGUEUR_REFERENCE_M = 37.6
+#: Le type OACI de chaque avion connu, et sa catégorie.
+TYPES = Path(__file__).resolve().parents[2] / "dbt" / "emissair" / "seeds" / "types_avions.csv"
 
 
 @dataclass(frozen=True)
@@ -108,54 +122,45 @@ where not is_on_ground and not is_position_stale
   and snapshot_at > (select max(snapshot_at) from marts.fct_aircraft_positions) - interval 7 day
 """
 
-#: Les aéroports où une semaine de relevés dessine le plus d'approches.
-AEROPORTS_SQL = """
-select a.airport_icao_code as code, any_value(d.iata_code) as iata,
-       any_value(d.municipality) as ville, any_value(d.latitude) as lat,
-       any_value(d.longitude) as lon, any_value(coalesce(d.elevation_ft, 0)) as altitude_ft,
-       sum(a.descending_aircraft) as arrivees
-from marts.fct_airport_activity a
-join marts.dim_airport d on d.icao_code = a.airport_icao_code
-where a.activity_hour > (select max(activity_hour) from marts.fct_airport_activity) - interval 7 day
-  and d.airport_type = 'large_airport' and d.iata_code is not null
-group by 1
-order by arrivees desc
-limit 10
-"""
-
-#: Les positions basses de la semaine autour d'un aéroport (boîte en degrés).
-COULOIRS_SQL = """
-select longitude as lon, latitude as lat, barometric_altitude_m as alt,
-       heading_deg as cap, flight_phase as phase
+#: L'heure la plus chargée des dernières 24 heures dans une boîte. Le dernier
+#: relevé peut tomber en pleine nuit, quand trois avions tournent autour d'un
+#: aéroport : la scène montre plutôt l'heure de pointe, et le dit.
+POINTE_SQL = """
+select max(snapshot_at) as instant
 from marts.fct_aircraft_positions
 where not is_on_ground and not is_position_stale
-  and flight_phase in ('montee', 'descente', 'croisiere')
-  and barometric_altitude_m is not null and barometric_altitude_m < ?
   and latitude between ? and ? and longitude between ? and ?
-  and snapshot_at > (select max(snapshot_at) from marts.fct_aircraft_positions) - interval 7 day
+  and snapshot_at > (select max(snapshot_at) from marts.fct_aircraft_positions) - interval 24 hour
+group by date_trunc('hour', snapshot_at)
+order by count(distinct aircraft_icao24) desc, instant desc
+limit 1
 """
 
-#: Les autres aéroports de ligne dans le champ, pour se repérer.
-VOISINS_SQL = """
-select iata_code as iata, latitude as lat, longitude as lon
-from marts.dim_airport
-where airport_type in ('large_airport', 'medium_airport') and has_scheduled_service
-  and iata_code is not null
-  and latitude between ? and ? and longitude between ? and ?
+#: Les avions en vol à un relevé, dans une boîte : la dernière position de
+#: chacun dans les dix minutes qui le précèdent (les régions de collecte ne
+#: relèvent pas à la même minute).
+MAINTENANT_SQL = """
+select p.aircraft_icao24 as icao, p.callsign, p.longitude as lon, p.latitude as lat,
+       p.barometric_altitude_m as alt, p.heading_deg as cap, p.vertical_rate_ms as vz,
+       p.ground_speed_kmh as vitesse, p.flight_phase as phase, p.snapshot_at as instant,
+       a.aircraft_type as type, a.model as modele
+from marts.fct_aircraft_positions p
+left join marts.dim_aircraft a on a.aircraft_icao24 = p.aircraft_icao24
+where not p.is_on_ground and not p.is_position_stale
+  and p.barometric_altitude_m is not null and p.heading_deg is not null
+  and p.latitude between ? and ? and p.longitude between ? and ?
+  and p.snapshot_at > ? - interval 10 minute and p.snapshot_at <= ?
+qualify row_number() over (partition by p.aircraft_icao24 order by p.snapshot_at desc) = 1
 """
 
-#: Rayon montré autour d'un aéroport, et plafond au-dessus de son terrain.
-RAYON_KM = 45
-PLAFOND_M = 3000
-#: Dilatation de la hauteur des couloirs : une pente de 3° s'y lit à 12°.
-DILATATION_COULOIRS = 4
-#: Où se lit le sens d'atterrissage : en descente, à moins de 18 km de la
-#: piste et à moins de 900 m au-dessus d'elle, l'avion est aligné.
-FINALE_KM, FINALE_M = 18, 900
-
-_IATA = re.compile(r"[A-Z0-9]{3}")
-
-#: Les angles proposés : (élévation, azimut) de la caméra.
+#: Le type et le modèle des avions lus en direct.
+APPAREILS_SQL = """
+select aircraft_icao24 as icao, aircraft_type as type, model as modele
+from marts.dim_aircraft
+where aircraft_icao24 in (select unnest(?::varchar[]))
+"""
+#: Attente maximale du direct : au-delà, le dernier relevé.
+ATTENTE_DIRECT_S = 2.5
 ANGLES = {
     # De profil exact : en projection orthographique, chaque étage devient un trait.
     # Presque à l'horizontale : à 3°, 1 000 km de profondeur étalent chaque
@@ -258,65 +263,117 @@ def etages(nom: str, points_max: int) -> tuple[pd.DataFrame, float | None]:
     return scene.round(1).reset_index(drop=True), conformite
 
 
-@par_version
-def aeroports() -> pd.DataFrame:
-    """Les grands aéroports de la semaine, du plus fréquenté au moins."""
-    liste = load(AEROPORTS_SQL)
-    liste = liste[liste["iata"].fillna("").str.fullmatch(_IATA)]
-    ville = liste["ville"].fillna("").str.split(" (", regex=False).str[0].str.strip()
-    liste = liste.assign(libelle=(ville + " " + liste["iata"]).str.strip())
-    return liste.reset_index(drop=True)
+@cache
+def categories() -> dict[str, str]:
+    """Type OACI -> catégorie (monocouloir, gros porteur...), d'après le référentiel dbt."""
+    if not TYPES.is_file():
+        return {}
+    table = pd.read_csv(TYPES, usecols=["type", "categorie"])
+    return dict(zip(table["type"], table["categorie"], strict=True))
 
 
-def boite(lat: float, lon: float, rayon_km: float) -> tuple[float, float, float, float]:
-    """(sud, nord, ouest, est) d'un carré de `rayon_km` autour d'un point."""
-    dlat = rayon_km / KM_PAR_DEGRE
-    dlon = rayon_km / (KM_PAR_DEGRE * math.cos(math.radians(lat)))
-    return lat - dlat, lat + dlat, lon - dlon, lon + dlon
+def maintenant(sud: float, nord: float, ouest: float, est: float) -> tuple[pd.DataFrame, str]:
+    """Les avions en vol dans la boîte, et de quand ils datent.
 
-
-@par_version
-def couloirs(code: str, points_max: int) -> tuple[pd.DataFrame, dict | None]:
-    """Les points autour d'un aéroport (x, y, z, p = phase) et son sens d'atterrissage."""
-    liste = aeroports()
-    ligne = liste[liste["code"] == code]
-    if ligne.empty:
-        return pd.DataFrame(), None
-    a = ligne.iloc[0]
-    terrain = float(a["altitude_ft"]) * 0.3048
-    sud, nord, ouest, est = boite(a["lat"], a["lon"], RAYON_KM)
-    brut = load(COULOIRS_SQL, (terrain + PLAFOND_M, sud, nord, ouest, est))
-    if brut.empty:
-        return brut, None
-    x, y = projeter(brut["lon"], brut["lat"], a["lon"], a["lat"])
-    distance = (x**2 + y**2) ** 0.5
-    hauteur = (brut["alt"] - terrain).clip(lower=0)
-    garde = distance <= RAYON_KM
-    finale = garde & (brut["phase"] == "descente") & (distance < FINALE_KM)
-    sens = sens_d_atterrissage(brut.loc[finale & (hauteur < FINALE_M), "cap"])
-    code_phase = brut["phase"].map({"montee": 0, "descente": 1, "croisiere": 2})
-    scene = pd.DataFrame(
-        {"x": x, "y": y, "z": hauteur / 1000 * DILATATION_COULOIRS, "p": code_phase}
-    )[garde]
-    if len(scene) > points_max:
-        scene = scene.sample(points_max, random_state=0)
-    return scene.round(2).reset_index(drop=True), sens
-
-
-def sens_d_atterrissage(caps: pd.Series) -> dict | None:
-    """Le cap d'atterrissage le plus fréquent, et la part des arrivées alignées dessus.
-
-    Les caps sont regroupés par dizaine de degrés ; une arrivée compte pour
-    le sens dominant si elle en est à moins de 30°. Moins de 30 arrivées
-    alignées en une semaine : pas assez pour conclure.
+    Le direct s'il répond à temps, sinon le dernier relevé de l'entrepôt.
+    Colonnes : icao, callsign, lon, lat, alt (m), cap, vz (m/s), vitesse
+    (km/h), phase, type, modele.
     """
-    caps = caps.dropna()
-    if len(caps) < 30:
-        return None
-    dizaines = (caps / 10).round().astype(int) % 36 * 10
-    dominant = int(dizaines.value_counts().idxmax())
-    ecart = ((caps - dominant + 180) % 360 - 180).abs()
-    return {"cap": dominant, "part": float((ecart <= 30).mean()), "n": len(caps)}
+    direct = radar.lire_le_direct(ATTENTE_DIRECT_S)
+    if direct is not None and direct.positions is not None:
+        p = direct.positions
+        p = p[
+            p["latitude"].between(sud, nord)
+            & p["longitude"].between(ouest, est)
+            & (p["flight_phase"] != "sol")
+            & p["barometric_altitude_ft"].notna()
+            & p["heading_deg"].notna()
+        ]
+        avions = pd.DataFrame(
+            {
+                "icao": p["aircraft_icao24"],
+                "callsign": p["callsign"],
+                "lon": p["longitude"],
+                "lat": p["latitude"],
+                "alt": p["barometric_altitude_ft"] / 3.28084,
+                "cap": p["heading_deg"],
+                "vz": p.get("vertical_rate_ms", np.nan),
+                "vitesse": p["ground_speed_kt"] * 1.852,
+                "phase": p["flight_phase"],
+            }
+        )
+        if not avions.empty:
+            appareils = load(APPAREILS_SQL, (avions["icao"].tolist(),))
+            avions = avions.merge(appareils, on="icao", how="left")
+        return avions, f"en direct, à {_heure(direct.lu_le)}"
+    pointe = load(POINTE_SQL, (sud, nord, ouest, est))
+    if pointe.empty:
+        return pd.DataFrame(), "au dernier relevé"
+    instant = pointe["instant"].iloc[0]
+    avions = load(MAINTENANT_SQL, (sud, nord, ouest, est, instant, instant))
+    if avions.empty:
+        return avions, "au dernier relevé"
+    instant = pd.Timestamp(avions["instant"].max()).tz_convert("UTC")
+    return avions.drop(columns="instant"), (
+        f"au relevé de {_heure(instant)}, le plus chargé des dernières 24\u00a0heures"
+    )
+
+
+def _heure(instant) -> str:
+    """« 14 h 05 UTC », espaces insécables."""
+    return instant.strftime("%H\u00a0h\u00a0%M\u00a0UTC")
+
+
+_INDICATIF = re.compile(r"[A-Z0-9]{2,8}")
+#: Libellés des phases dans l'infobulle.
+LIBELLES_PHASES = {"descente": "en descente", "montee": "en montée", "croisiere": "en palier"}
+NOMS_GABARITS = {
+    "monocouloir": "Monocouloir",
+    "gros_porteur": "Gros porteur",
+    "jet_regional": "Jet régional",
+    "turbopropulseur": "Turbopropulseur",
+}
+
+
+def preparer(avions: pd.DataFrame, lon0: float, lat0: float) -> pd.DataFrame:
+    """Les avions prêts à dessiner : x, y en km, pente, maquette, textes de l'infobulle."""
+    x, y = projeter(avions["lon"], avions["lat"], lon0, lat0)
+    vitesse_ms = (avions["vitesse"] / 3.6).clip(lower=30)
+    pente = np.degrees(np.arctan2(avions["vz"].fillna(0), vitesse_ms)).clip(-12, 15)
+    gabarit = avions["type"].map(categories()) if "type" in avions else None
+    indicatif = avions["callsign"].fillna("").str.strip().str.upper()
+    indicatif = indicatif.where(indicatif.str.fullmatch(_INDICATIF), avions["icao"].str.upper())
+    gabarit = gabarit if gabarit is not None else pd.Series(index=avions.index, dtype=object)
+    connu = gabarit.isin(GABARITS)
+    # L'infobulle insère les valeurs dans son HTML telles quelles : un modèle
+    # mal saisi doit rester du texte, d'où le retrait des caractères du HTML.
+    modele = (
+        avions["modele"].fillna("").astype(str)
+        if "modele" in avions
+        else pd.Series("", avions.index)
+    )
+    modele = modele.str.replace(r"[<>&\"']", "", regex=True).str.strip().str.slice(0, 40)
+    detail = modele.where(modele != "", gabarit.map(NOMS_GABARITS).fillna("Type inconnu"))
+    mesures = [
+        f"{nombre(round(a, -1))} m, {nombre(round(v))} km/h, {LIBELLES_PHASES.get(ph, 'en vol')}"
+        for a, v, ph in zip(
+            avions["alt"], avions["vitesse"].fillna(0), avions["phase"], strict=True
+        )
+    ]
+    return pd.DataFrame(
+        {
+            "x": np.round(x, 3),
+            "y": np.round(y, 3),
+            "alt": avions["alt"].to_numpy(),
+            "cap": avions["cap"].round(1).to_numpy(),
+            "pente": pente.round(1).to_numpy(),
+            "g": gabarit.where(connu, "monocouloir").to_numpy(),
+            "p": avions["phase"].map({"montee": 0, "descente": 1}).fillna(2).astype(int).to_numpy(),
+            "vol": indicatif.to_numpy(),
+            "detail": detail.to_numpy(),
+            "mesures": mesures,
+        }
+    )
 
 
 # -- Scènes ------------------------------------------------------------------
@@ -332,18 +389,22 @@ IMPAIR, PAIR = PALETTE_NUIT[2], PALETTE_NUIT[1]
 PHASES = {"descente": PALETTE_NUIT[2], "montee": PALETTE_NUIT[1], "croisiere": PALETTE_NUIT[0]}
 
 
-def _couleur(teinte: str) -> list[int]:
+def teinte_rgb(teinte: str) -> list[int]:
     return list(rgb(teinte))
 
 
-def orientation(angle: str, base: int = 0) -> tuple[int, int]:
+def orientation(angle: str, base: float = 0, angles: dict | None = None) -> tuple[float, float]:
     """(élévation, azimut) de la caméra pour cet angle, autour d'un azimut de base."""
-    _, elevation, azimut = ANGLES[angle]
+    _, elevation, azimut = (angles or ANGLES)[angle]
     return (elevation, 0) if angle == "dessus" else (elevation, base + azimut)
 
 
 def cadrage(
-    angle: str, boite_km: tuple[float, float, float], ecran: tuple[float, float], base: int = 0
+    angle: str,
+    boite_km: tuple[float, float, float],
+    ecran: tuple[float, float],
+    base: float = 0,
+    angles: dict | None = None,
 ) -> float:
     """Le zoom qui fait tenir une boîte (largeur, profondeur, hauteur) à l'écran.
 
@@ -351,7 +412,7 @@ def cadrage(
     tournée de l'azimut puis inclinée de l'élévation de l'angle choisi ; une
     perspective en reste proche au centre de l'image.
     """
-    elevation, azimut = orientation(angle, base)
+    elevation, azimut = orientation(angle, base, angles)
     e, a = math.radians(elevation), math.radians(azimut)
     largeur, profondeur, hauteur = boite_km
     vu_x = largeur * abs(math.cos(a)) + profondeur * abs(math.sin(a))
@@ -384,13 +445,20 @@ def coin_a_droite(angle: str, demi_x: float, demi_y: float, base: int = 0) -> tu
     return max(coins, key=lambda c: (round(a_l_ecran(*c, azimut), 6), -c[1], -c[0]))
 
 
-def _vue(angle: str, zoom: float, cible_z: float, orthographique: bool, base: int = 0) -> tuple:
-    elevation, azimut = orientation(angle, base)
+def vue_orbite(
+    angle: str,
+    zoom: float,
+    cible_z: float,
+    orthographique: bool,
+    base: float = 0,
+    angles: dict | None = None,
+) -> tuple:
+    elevation, azimut = orientation(angle, base, angles)
     vue = pdk.View(type="OrbitView", controller=True, orthographic=orthographique)
     etat = {
         "target": [0, 0, round(cible_z, 1)],
         "rotationX": elevation,
-        "rotationOrbit": azimut,
+        "rotationOrbit": round(azimut, 1),
         "zoom": round(zoom, 3),
         "minZoom": round(zoom - 1.5, 3),
         "maxZoom": round(zoom + 3, 3),
@@ -398,12 +466,12 @@ def _vue(angle: str, zoom: float, cible_z: float, orthographique: bool, base: in
     return vue, etat
 
 
-def _trait(chemins: list, teinte: str) -> pdk.Layer:
+def traits(chemins: list, teinte: str) -> pdk.Layer:
     return pdk.Layer(
         "PathLayer",
         data=chemins,
         get_path="p",
-        get_color=_couleur(teinte),
+        get_color=teinte_rgb(teinte),
         width_min_pixels=1,
         get_width=0,
         pickable=False,
@@ -416,7 +484,7 @@ def altitude_m(niveau: int) -> str:
     return f"{round(niveau * 1000 * 0.3048, -2):,.0f}\u00a0m".replace(",", "\u00a0")
 
 
-def _texte(data: list, taille: int, ancre: str = "start", nom: str = "textes") -> pdk.Layer:
+def etiquettes(data: list, taille: int, ancre: str = "start", nom: str = "textes") -> pdk.Layer:
     return pdk.Layer(
         "TextLayer",
         id=nom,
@@ -433,7 +501,7 @@ def _texte(data: list, taille: int, ancre: str = "start", nom: str = "textes") -
         # une expression, et une liste de polices nue n'en est pas une.
         font_family='"Archivo, system-ui, sans-serif"',
         background=True,
-        get_background_color=[*_couleur(ENCRES["eau"]), 210],
+        get_background_color=[*teinte_rgb(ENCRES["eau"]), 210],
         background_padding=[4, 2],
         # Le jeu de caractères déduit des textes : celui par défaut, ASCII,
         # n'a ni flèches ni accents. Entre guillemets, pour la même raison.
@@ -444,36 +512,92 @@ def _texte(data: list, taille: int, ancre: str = "start", nom: str = "textes") -
     )
 
 
-def scene_etages(nom: str, scene: pd.DataFrame, angle: str, ecran: tuple[float, float]) -> Carte:
-    """Le bloc des étages : une couche par niveau, colorée par demi-cercle de caps."""
+def maquettes(avions: pd.DataFrame, taille: float, couleur: str) -> list[pdk.Layer]:
+    """Un calque de maquettes par catégorie d'avion.
+
+    `taille` : longueur de l'A320 en unités de la scène ; `couleur` : une
+    expression deck.gl sur les colonnes des avions. Le cap et la pente sont
+    ceux de chaque avion : la maquette glTF a le haut sur Y, d'où le quart de
+    tour du troisième angle, que la pente corrige.
+    """
+    calques = []
+    for gabarit in GABARITS:
+        part = avions[avions["g"] == gabarit]
+        if part.empty:
+            continue
+        calques.append(
+            pdk.Layer(
+                "ScenegraphLayer",
+                id=f"avions_{gabarit}",
+                data=part.drop(columns=["g", "alt"], errors="ignore"),
+                scenegraph=Litteral(f"{MODELES_URL}/{gabarit}.glb"),
+                get_position=["x", "y", "z"],
+                get_orientation="[0, 180 - cap, 90 - pente]",
+                get_color=couleur,
+                size_scale=taille / LONGUEUR_REFERENCE_M,
+                _lighting=Litteral("pbr"),
+                pickable=True,
+            )
+        )
+    return calques
+
+
+def infobulle() -> dict:
+    """L'infobulle des avions : un gabarit fixe, trois champs de texte de `preparer`."""
+    return {
+        "html": "<b>{vol}</b><br/>{detail}<br/>{mesures}",
+        "style": {
+            "backgroundColor": ENCRES["raised"],
+            "color": ENCRES["text"],
+            "fontFamily": "Archivo, sans-serif",
+            "fontSize": "13px",
+            "border": f"1px solid {ENCRES['line_strong']}",
+            "borderRadius": "3px",
+        },
+    }
+
+
+def scene_etages(
+    nom: str,
+    scene: pd.DataFrame,
+    angle: str,
+    ecran: tuple[float, float],
+    avions: pd.DataFrame | None = None,
+) -> Carte:
+    """Le bloc des étages : les avions en vol, sur les couches de la semaine.
+
+    `scene` : les positions de la semaine (x, y, z, s) ; `avions` : ceux en vol
+    maintenant, préparés par `preparer`, l'altitude en mètres.
+    """
     region = REGIONS[nom]
     lon0, lat0 = (region.ouest + region.est) / 2, (region.sud + region.nord) / 2
     demi_x, demi_y = projeter(region.est, region.nord, lon0, lat0)
     # Un étage de 1 000 pieds, dilaté ; deux fois plus sur un écran étroit,
     # plus haut que large, où treize altitudes écrites doivent tenir.
     pas = max(demi_x, demi_y) / (10 if ecran[0] >= 600 else 5)
-    impair, pair = _couleur(IMPAIR), _couleur(PAIR)
+    impair, pair = teinte_rgb(IMPAIR), teinte_rgb(PAIR)
     haut = (NIVEAU_HAUT - NIVEAU_BAS + 1) * pas
     coins = [[-demi_x, -demi_y], [demi_x, -demi_y], [demi_x, demi_y], [-demi_x, demi_y]]
     cadre = [{"p": [[*c, 0] for c in [*coins, coins[0]]]}]
     aretes = [{"p": [[*c, 0], [*c, haut]]} for c in coins]
     calques = [
-        _trait(
+        traits(
             cotes(region.sud, region.nord, region.ouest, region.est, lon0, lat0), ENCRES["cote"]
         ),
-        _trait(cadre, ENCRES["line_strong"]),
-        _trait(aretes, ENCRES["line"]),
+        traits(cadre, ENCRES["line_strong"]),
+        traits(aretes, ENCRES["line"]),
+        # La semaine en fond, pâle : elle dessine les couches, les avions les habitent.
         pdk.Layer(
             "PointCloudLayer",
             data=scene.assign(z=scene["z"] * pas),
             get_position=["x", "y", "z"],
-            get_color=f"s ? {impair} : {pair}",
-            point_size=1.6,
+            get_color=f"s ? {[*impair, 55]} : {[*pair, 55]}",
+            point_size=1.2,
             pickable=False,
         ),
     ]
     azimut = orientation(angle, region.azimut)[1]
-    muet = _couleur(ENCRES["muted"])
+    muet = teinte_rgb(ENCRES["muted"])
     a = math.radians(azimut)
     if angle == "dessus":
         # Chaque point cardinal posé au milieu d'un bord, écarté de quelques pixels.
@@ -498,7 +622,7 @@ def scene_etages(nom: str, scene: pd.DataFrame, angle: str, ecran: tuple[float, 
             and au_loin(x, y, azimut) < 1e-6
         ]
     calques.append(
-        _texte(
+        etiquettes(
             [
                 {
                     "t": nom_,
@@ -530,7 +654,7 @@ def scene_etages(nom: str, scene: pd.DataFrame, angle: str, ecran: tuple[float, 
             }
             for n in range(NIVEAU_BAS, NIVEAU_HAUT + 1)
         ]
-        calques.append(_texte(niveaux, 12, nom="niveaux"))
+        calques.append(etiquettes(niveaux, 12, nom="niveaux"))
     # Les étiquettes gardent leur taille en pixels : leur place se réserve en
     # pixels, sinon elles débordent d'un écran de téléphone.
     reste = (ecran[0] - 2 * marge, ecran[1])
@@ -539,75 +663,35 @@ def scene_etages(nom: str, scene: pd.DataFrame, angle: str, ecran: tuple[float, 
         # Le bloc et ses altitudes, ensemble, au milieu de l'image.
         km = (MARGE_ETIQUETTES / 2) / 2**zoom
         centre = [round(km * math.cos(a), 1), round(-km * math.sin(a), 1)]
-    vue, etat = _vue(angle, zoom, haut / 2, True, region.azimut)
+    if avions is not None and not avions.empty:
+        en_vol = avions.assign(
+            z=((avions["alt"] * 3.28084 - 28_500) / 1000 * pas).round(2),
+            s=dans_le_demi_cercle(avions["cap"], region.axe).astype(int),
+            # En croisière, l'avion vole à plat.
+            pente=0.0,
+        )
+        taille = (30 if ecran[0] >= 600 else 18) / 2**zoom
+        calques.extend(maquettes(en_vol, taille, f"s ? {impair} : {pair}"))
+    vue, etat = vue_orbite(angle, zoom, haut / 2, True, region.azimut)
     etat["target"][:2] = centre
-    return Carte(
-        views=[vue], initial_view_state=etat, layers=calques, map_style=f"{FOND_URL}/style.json"
-    )
-
-
-def scene_couloirs(code: str, scene: pd.DataFrame, angle: str, ecran: tuple[float, float]) -> Carte:
-    """L'entonnoir d'un aéroport : départs, arrivées et paliers, sous 3 000 m."""
-    liste = aeroports()
-    a = liste[liste["code"] == code].iloc[0]
-    sud, nord, ouest, est = boite(a["lat"], a["lon"], RAYON_KM * 1.2)
-    montee, descente, palier = (_couleur(PHASES[p]) for p in ("montee", "descente", "croisiere"))
-    muet, texte = _couleur(ENCRES["muted"]), _couleur(ENCRES["text"])
-    anneaux, reperes = [], []
-    for rayon in (10, 20, 40):
-        cercle = [
-            [
-                round(rayon * math.cos(math.radians(d)), 2),
-                round(rayon * math.sin(math.radians(d)), 2),
-                0,
-            ]
-            for d in range(0, 361, 6)
-        ]
-        anneaux.append({"p": cercle})
-        # De côté, les distances s'empileraient sur l'aéroport.
-        if angle != "cote":
-            reperes.append({"t": f"{rayon} km", "pos": [0, -rayon, 0], "c": muet})
-    voisins = load(VOISINS_SQL, (sud, nord, ouest, est))
-    for v in voisins.itertuples():
-        if isinstance(v.iata, str) and _IATA.fullmatch(v.iata):
-            x, y = projeter(v.lon, v.lat, a["lon"], a["lat"])
-            if (x**2 + y**2) ** 0.5 <= RAYON_KM * 1.1:
-                reperes.append({"t": v.iata, "pos": [round(x, 2), round(y, 2), 0], "c": texte})
-    hauteur = PLAFOND_M / 1000 * DILATATION_COULOIRS
-    # Cadré sur le cœur de l'entonnoir : l'anneau des 40 km peut déborder.
-    zoom = cadrage(angle, (1.6 * RAYON_KM, 1.6 * RAYON_KM, hauteur), ecran)
-    # La perspective donne sa profondeur à l'entonnoir ; de côté ou de dessus,
-    # elle grossirait seulement ce qui est près de la caméra.
-    vue, etat = _vue(angle, zoom, hauteur / 3, angle != "biais")
     return Carte(
         views=[vue],
         initial_view_state=etat,
-        layers=[
-            _trait(cotes(sud, nord, ouest, est, a["lon"], a["lat"]), ENCRES["cote"]),
-            _trait(anneaux, ENCRES["line_strong"]),
-            pdk.Layer(
-                "PointCloudLayer",
-                data=scene,
-                get_position=["x", "y", "z"],
-                get_color=f"p == 0 ? {montee} : (p == 1 ? {descente} : {palier})",
-                point_size=2,
-                pickable=False,
-            ),
-            _texte(reperes, 13, "middle", "reperes"),
-        ],
+        layers=calques,
         map_style=f"{FOND_URL}/style.json",
+        tooltip=infobulle(),
     )
 
 
 # -- Sections ----------------------------------------------------------------
 
 
-def _ecran() -> tuple[float, float]:
+def taille_ecran() -> tuple[float, float]:
     """Taille supposée de la scène, en pixels, selon l'appareil."""
     return (350, 320) if is_handheld() else (1180, 560)
 
 
-def _cles(entrees: list[tuple[str, str]]) -> str:
+def legende(entrees: list[tuple[str, str]]) -> str:
     """La légende des couleurs. Les libellés sont du texte de ce module."""
     return (
         '<p class="cles-relief">'
@@ -624,12 +708,20 @@ def _altitudes(niveaux: range) -> str:
 
 def render_etages() -> None:
     """Chaque sens de vol a ses étages : la règle des niveaux, vue de côté."""
-    ecran = _ecran()
+    ecran = taille_ecran()
     nom = st.session_state.get("relief_region")
     nom = nom if nom in REGIONS else next(iter(REGIONS))
     poche = "poche" if is_handheld() else "bureau"
     scene, conformite = etages(nom, POINTS_MAX[poche])
     region = REGIONS[nom]
+    brut, quand = maintenant(region.sud, region.nord, region.ouest, region.est)
+    avions = pd.DataFrame()
+    if not brut.empty:
+        pieds = brut["alt"] * 3.28084
+        brut = brut[pieds.between(28_500, 41_500) & (brut["vz"].fillna(0).abs() < 1.5)]
+        if not brut.empty:
+            lon0, lat0 = (region.ouest + region.est) / 2, (region.sud + region.nord) / 2
+            avions = preparer(brut.reset_index(drop=True), lon0, lat0)
     part = f"{round(100 * conformite)} % des" if conformite is not None else "les"
     partage = (
         "en France, il oppose le sud au nord ; aux États-Unis, l'est à l'ouest"
@@ -656,7 +748,7 @@ def render_etages() -> None:
         return
     # La légende avant la scène : on sait ce que disent les couleurs avant de regarder.
     st.html(
-        _cles(
+        legende(
             [
                 (IMPAIR, f"Avions {region.impair}"),
                 (PAIR, f"Avions {region.pair}"),
@@ -665,77 +757,15 @@ def render_etages() -> None:
     )
     with st.container(key="relief_scene_etages"):
         st.pydeck_chart(
-            scene_etages(nom, scene, angle, ecran), height=int(ecran[1]), key=f"relief_etages_{nom}"
-        )
-    st.html(
-        '<p class="doux petit">Chaque point est un avion relevé dans la semaine, chaque bande '
-        "une altitude ; la flèche donne le sens de vol de la bande, vu de côté. La hauteur est "
-        "dilatée pour séparer des étages distants de 300 m. Faites glisser pour tourner autour "
-        "du bloc ; vu de dessus, chaque couleur dessine ses routes. "
-        f"{nombre(len(scene))} positions tirées au hasard.</p>"
-    )
-
-
-def render_couloirs() -> None:
-    """Les couloirs d'approche d'un grand aéroport, et son sens d'atterrissage."""
-    liste = aeroports()
-    if liste.empty:
-        return
-    ecran = _ecran()
-    options = dict(zip(liste["code"], liste["libelle"], strict=True))
-    code = st.session_state.get("relief_aeroport")
-    if code not in options:
-        code = "LFPG" if "LFPG" in options else next(iter(options))
-        st.session_state["relief_aeroport"] = code
-    poche = "poche" if is_handheld() else "bureau"
-    scene, sens = couloirs(code, POINTS_MAX[poche])
-    libelle = options[code]
-    if sens and sens["part"] >= 0.6:
-        titre = (
-            f"À {libelle}, {round(100 * sens['part'])} % des atterrissages se faisaient "
-            f"{direction(sens['cap'])}"
-        )
-    elif sens:
-        titre = (
-            f"À {libelle}, pas de sens dominant : le plus fréquent, {direction(sens['cap'])}, "
-            f"pour {round(100 * sens['part'])} % des atterrissages"
-        )
-    else:
-        titre = f"Les couloirs d'approche de {libelle}"
-    st.html(
-        f"<section><h2>{titre}</h2>"
-        '<p class="doux">Une semaine de relevés sous 3 000 m, dans un rayon de 45 km. Les '
-        "arrivées s'alignent sur les pistes bien avant le terrain ; les départs s'ouvrent en "
-        "éventail. Les avions décollent et atterrissent face au vent : son sens décide quelles "
-        "communes sont survolées à basse altitude.</p></section>"
-    )
-    gauche, droite = st.columns(2)
-    with gauche:
-        st.selectbox("Aéroport", list(options), format_func=options.get, key="relief_aeroport")
-    with droite:
-        # En perspective d'abord : l'entonnoir s'y lit mieux qu'à ras du sol.
-        ordre = ("biais", "cote", "dessus")
-        angle = choix_obligatoire(
-            "Angle", {k: ANGLES[k][0] for k in ordre}, key="relief_angle_couloirs"
-        )
-    if scene.empty:
-        st.info("Pas encore de positions basses relevées autour de cet aéroport cette semaine.")
-        return
-    with st.container(key="relief_scene_couloirs"):
-        st.pydeck_chart(
-            scene_couloirs(code, scene, angle, ecran),
+            scene_etages(nom, scene, angle, ecran, avions),
             height=int(ecran[1]),
-            key=f"relief_couloirs_{code}",
+            key=f"relief_etages_{nom}",
         )
     st.html(
-        _cles(
-            [
-                (PHASES["descente"], "En descente"),
-                (PHASES["montee"], "En montée"),
-                (PHASES["croisiere"], "En palier (attente, guidage)"),
-            ]
-        )
-        + f'<p class="doux petit">{nombre(len(scene))} positions. La hauteur est dilatée quatre '
-        "fois : la pente de 3° d'une approche s'y lit à 12°. Les codes sont ceux des "
-        "aéroports voisins.</p>"
+        f'<p class="doux petit">{pluriel(len(avions), "avion")} en croisière {quand}, chacun '
+        "tourné dans son sens de vol ; en fond, pâles, "
+        f"{nombre(len(scene))} positions de la semaine tirées au hasard. La flèche de chaque "
+        "étage donne son sens, vu de côté. La hauteur est dilatée pour séparer des étages "
+        "distants de 300 m, et les avions sont grossis. Survolez un avion pour lire son vol ; "
+        "vu de dessus, chaque couleur dessine ses routes.</p>"
     )

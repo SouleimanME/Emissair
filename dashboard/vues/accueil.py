@@ -163,7 +163,7 @@ def _acces() -> str:
     calculs = {
         "Aujourd'hui": _chiffre_du_jour,
         "Trafic": _chiffre_du_trafic,
-        "Relief": lambda: "Les étages du ciel, en 3D",
+        "Relief": lambda: "Les avions en 3D",
         "Carbone": _chiffre_du_carbone,
         "Copilote IA": lambda: "Une question ? Il répond",
         "Coulisses": _chiffre_des_coulisses,

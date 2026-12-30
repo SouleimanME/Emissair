@@ -41,9 +41,40 @@ données. Cinq règles, tenues par `tests/test_vitesse.py` :
 
 ## Le relief
 
-Deux scènes en trois dimensions ([`relief.py`](../dashboard/vues/relief.py)), tirées des
-positions de la semaine. Rien n'y bouge seul : on choisit un angle ou on fait tourner
-la scène.
+Deux scènes en trois dimensions ([`approche.py`](../dashboard/vues/approche.py) et
+[`relief.py`](../dashboard/vues/relief.py)), où chaque avion a sa maquette. Rien n'y
+bouge seul : on choisit un angle, on fait tourner la scène, on survole un avion pour
+lire son vol.
+
+**Les maquettes.** Quatre silhouettes, une par catégorie du référentiel des types
+(`types_avions.csv`) : monocouloir, gros porteur, jet régional à moteurs arrière et
+empennage en T, turbopropulseur à aile haute et hélices. Elles sont modélisées en code,
+aux cotes des vrais avions (un A320 fait 37,6 m de long et 35,8 m d'envergure), par
+[`modeler_avions.py`](../scripts/modeler_avions.py) : fuselage profilé, ailes en flèche
+au profil d'aile, nacelles, dérive. Le script écrit des fichiers glTF binaires d'environ
+40 Ko, servis par Streamlit comme fichiers statiques et dessinés par deck.gl
+(`ScenegraphLayer`) avec un éclairage physique. Chaque avion est tourné selon son cap et
+cabré selon sa pente, tirée de sa vitesse verticale : une descente à 4 m/s et 280 km/h
+penche le nez de 3°. Un test vérifie que les fichiers versionnés sont bien ceux que
+produit le script.
+
+**L'approche.** Autour d'un grand aéroport, les avions en vol à moins de 35 km et de
+6 000 m au-dessus du terrain, au dernier relevé en direct (sinon au relevé le plus
+chargé des dernières 24 heures), colorés selon leur phase. Un fil relie chacun à son
+ombre au sol. Au milieu, le plan de descente de chaque piste, ce faisceau ILS sur lequel
+glissent les arrivées. Aucune donnée de pistes ne le fournit : il est retrouvé dans les
+positions de la semaine. Les avions en descente, à moins de 22 km et entre 50 et
+1 200 m, sont groupés par cap ; chaque groupe se sépare en axes parallèles là où les
+écarts latéraux dépassent 500 m ; sur chaque axe, une droite ajustée deux fois (la
+seconde sans les points trop éloignés de la première) donne la pente et le point de
+toucher. Un axe trop pentu, trop décalé ou qui touche le sol trop loin de l'aéroport est
+écarté : c'est souvent l'aéroport voisin (Le Bourget à côté de Roissy, Sharjah à côté
+de Dubaï). Le résultat tombe là où les cartes d'approche le placent, autour de 3° : 2,9° à
+Roissy pour ses deux doublets de pistes, 3° à Istanbul, 2,8° à Dubaï dans les deux sens,
+et à Chicago O'Hare sept axes, trois face à l'ouest et quatre face à l'est. Les avions
+restent en moyenne à 15 à 45 m de leur plan. Le point de toucher n'est pas une piste
+dessinée : l'altitude barométrique décale de quelques centaines de mètres l'endroit où
+la droite touche le sol, et la scène ne prétend pas à plus.
 
 **Les étages de croisière.** Entre FL 290 et FL 410, chaque sens de vol a ses niveaux :
 impairs dans un demi-cercle de caps, pairs dans l'autre. Aux États-Unis la frontière
@@ -51,32 +82,26 @@ passe nord-sud ; la France, l'Espagne, le Portugal et l'Italie la tracent est-ou
 Personne ne l'a dit aux données, elles le montrent : sur un mois de relevés (août et
 septembre 2026), 97 % des avions en croisière au-dessus de la France suivent la règle
 est-ouest, contre 53 % pour la règle nord-sud ; dans l'est des États-Unis, 95 % suivent
-la règle nord-sud. Vue de côté, la semaine se range en couches ocre et bleues qui
-alternent ; chaque couche porte son altitude en mètres et une flèche dans son sens de
-vol. La caméra se place pour que les deux sens de la règle aillent vers la gauche et la
-droite : la France se regarde depuis l'est, l'est des États-Unis depuis le sud. Vue de
-dessus, chaque couleur dessine son réseau de routes. Le texte de la section donne la part
-mesurée sur la semaine affichée.
+la règle nord-sud. Vue de côté, les avions en croisière se rangent en couches ocre et
+bleues qui alternent, chacun tourné dans son sens de vol, sur le fond pâle de la semaine ;
+chaque couche porte son altitude en mètres et une flèche dans son sens. La caméra se
+place pour que les deux sens de la règle aillent vers la gauche et la droite : la France
+se regarde depuis l'est, l'est des États-Unis depuis le sud. Vue de dessus, chaque
+couleur dessine son réseau de routes.
 
-Une première version, inclinée de 3° et étiquetée « FL 350 », ne se comprenait pas : la
-profondeur étalait chaque étage sur la hauteur du suivant, et le sens de vol n'était
-écrit que sous la scène. Elle est maintenant inclinée de 1°, la perspective a disparu
-pour les étages (à 30°, les treize niveaux s'y mêlent en un nuage), et la légende passe
-avant la scène.
-
-**Les couloirs d'approche.** Sous 3 000 m et à moins de 45 km d'un grand aéroport, une
-semaine de relevés dessine les axes d'arrivée, l'éventail des départs et les paliers
-d'attente. Le sens d'atterrissage s'en déduit : en descente, à moins de 18 km et de
-900 m du terrain, un avion est aligné sur sa piste ; le cap le plus fréquent, à 30° près,
-donne la part des atterrissages dans ce sens. Roissy atterrissait face à l'ouest
-99 % du temps sur ce mois-là, Francfort au cap 250, Dubaï au cap 300.
+Deux versions ont précédé celle-ci. La première, inclinée de 3° et étiquetée
+« FL 350 », ne se comprenait pas : la profondeur étalait chaque étage sur la hauteur du
+suivant, et le sens de vol n'était écrit que sous la scène. La seconde se lisait, mais
+ne montrait que des nuages de points ; les avions y sont maintenant des avions.
 
 Pourquoi pas une carte inclinée : deck.gl plafonne son inclinaison à 60°, et des étages
 distants de 300 m ne s'y séparent jamais. Les scènes utilisent une vue en orbite
-(`OrbitView`) sur des coordonnées projetées en kilomètres, orthographique pour que chaque
-étage devienne une dalle vue de côté. La hauteur est dilatée, deux fois plus sur un écran
-étroit où treize altitudes écrites doivent tenir, et la légende le dit. Au plus
-40 000 points partent vers le navigateur (16 000 sur un téléphone), tirés au hasard.
+(`OrbitView`) sur des coordonnées projetées en kilomètres, orthographique de côté et de
+dessus, en perspective pour la vue d'ensemble de l'approche. Les hauteurs sont dilatées
+(quatre fois pour l'approche, bien plus pour les étages) et les avions grossis, et la
+légende le dit. Au plus 20 000 points de fond partent vers le navigateur (8 000 sur un
+téléphone), tirés au hasard. Les positions en direct ne font que s'afficher, comme sur le
+radar : elles ne sont ni stockées ni redistribuées.
 
 ## La carte et les fiches
 

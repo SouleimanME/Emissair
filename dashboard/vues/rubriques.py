@@ -12,6 +12,7 @@ import hall
 from socle.entrepot import load
 from vues.accueil import controles_du_dernier_passage, en_millions, sans_faillir
 from vues.air import render_air_quality
+from vues.approche import render_approche
 from vues.carbone import render_carbone
 from vues.composition import Section
 from vues.du_jour import render_aeroports_du_jour
@@ -21,7 +22,7 @@ from vues.methode import render_method
 from vues.modele import render_model_drift
 from vues.prevision import render_fiabilite, render_prevision
 from vues.radar import render_radar
-from vues.relief import render_couloirs, render_etages
+from vues.relief import render_etages
 from vues.sante import (
     render_collection_punctuality,
     render_coverage,
@@ -88,8 +89,8 @@ TRAFIC = (
     Section("Les classements", render_rankings, "Classements"),
 )
 RELIEF = (
+    Section("L'approche en 3D", render_approche, "Approche"),
     Section("Les étages du ciel", render_etages, "Étages"),
-    Section("Les couloirs d'approche", render_couloirs, "Couloirs"),
 )
 CARBONE = (
     Section("L'indice carbone", render_carbone, "Indice carbone"),
