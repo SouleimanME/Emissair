@@ -116,6 +116,9 @@ max-statements = 50
 # Le tableau de bord relance dbt sur lui-meme : le binaire est `sys.executable`
 # et les arguments sont construits ici, jamais recus.
 "dashboard/socle/reconstruction.py" = ["S603"]
+# L'atelier fait de la geometrie : G une grille, P des points, T des triangles,
+# L et R une longueur et un rayon, comme dans les manuels.
+"dashboard/atelier/**" = ["N803", "N806", "E741"]
 "scripts/**" = ["S603"]
 "src/emissair/commandes/outils.py" = ["S603"]
 "orchestration/**" = ["S603"]

@@ -59,3 +59,83 @@ seeds:
     columns:
       - name: airline_icao
         data_tests: [unique, not_null]
+
+  - name: gabarits_avions
+    description: >
+      Les cotes et la silhouette de chaque type de `types_avions`, d'ou le
+      tableau de bord calcule sa maquette 3D (`dashboard/atelier`).
+
+      Cotes exterieures publiees par les constructeurs (longueur, envergure,
+      hauteur, largeur du fuselage, diametre de la soufflante ou de l'helice),
+      arrondies au centimetre. Le reste decrit ce qui se voit : position de
+      l'aile et des moteurs, bout d'aile, empennage, pont, train principal.
+      Quand un type existe en plusieurs versions (ailettes en option, par
+      exemple), la ligne decrit la plus repandue.
+    columns:
+      - name: type
+        description: Code de type OACI, le meme que dans `types_avions`.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments: { to: ref('types_avions'), field: type }
+      - name: nom
+        data_tests: [not_null]
+      - name: longueur_m
+        data_tests:
+          - accepted_range:
+              arguments: { min_value: 10, max_value: 90 }
+      - name: envergure_m
+        data_tests:
+          - accepted_range:
+              arguments: { min_value: 10, max_value: 90 }
+      - name: hauteur_m
+        data_tests:
+          - accepted_range:
+              arguments: { min_value: 3, max_value: 30 }
+      - name: fleche_deg
+        description: Fleche de l'aile au quart de corde.
+        data_tests:
+          - accepted_range:
+              arguments: { min_value: 0, max_value: 45 }
+      - name: aile
+        data_tests:
+          - accepted_values:
+              arguments: { values: [basse, haute] }
+      - name: bout_aile
+        description: >
+          aucun, barriere (A320, A380), sharklet (neo), ailette (737NG, A330,
+          747-400, regionaux), cimeterre (737 MAX, ailette double), rake (787,
+          777-300ER, 747-8 : bout tres en fleche), courbe (A350).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [aucun, barriere, sharklet, ailette, cimeterre, rake, courbe]
+      - name: moteurs
+        data_tests:
+          - accepted_values:
+              arguments: { values: [2, 4], quote: false }
+      - name: position_moteurs
+        data_tests:
+          - accepted_values:
+              arguments: { values: [aile, arriere] }
+      - name: diametre_moteur_m
+        description: Soufflante d'un turboreacteur, ou helice d'un turbopropulseur.
+      - name: pales
+        description: Pales d'une helice ; 0 pour un turboreacteur.
+      - name: empennage
+        description: classique (bas), t (en T, au sommet de la derive), croix (a mi-hauteur).
+        data_tests:
+          - accepted_values:
+              arguments: { values: [classique, t, croix] }
+      - name: pont
+        description: simple, bosse (pont superieur avant du 747), double (A380).
+        data_tests:
+          - accepted_values:
+              arguments: { values: [simple, bosse, double] }
+      - name: jambes
+        description: Jambes du train principal (3 sur l'A340, 4 sur le 747 et l'A380).
+      - name: roues
+        description: Roues par jambe principale ; sur 747 et A380, celles des jambes de fuselage.
+      - name: roues_centre
+        description: Roues de la jambe centrale de l'A340 ; 0 ailleurs.

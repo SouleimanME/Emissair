@@ -131,7 +131,8 @@ def test_la_scene_de_l_approche_montre_avions_et_plans(monkeypatch):
     # Les arrivées filent de gauche à droite : la caméra regarde l'axe de côté.
     assert description["initialViewState"]["rotationOrbit"] == pytest.approx(270 - 90 - 38)
     assert calques["plans"]["_full3d"] is True
-    assert "avions_monocouloir" in calques
+    # Sans sa maquette encore écrite, l'A320 prend celle de sa catégorie : la sienne.
+    assert "avions_A320" in calques
     # Un gabarit fixe : les valeurs n'y entrent que comme texte.
     assert carte._tooltip["html"] == "<b>{vol}</b><br/>{detail}<br/>{mesures}"
     assert _textes(calques, "reperes") == ["10 km", "20 km", "30 km", "CDG", "2,9°"]

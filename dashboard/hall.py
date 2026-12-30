@@ -139,7 +139,8 @@ MOTS_CLES = {
     "Trafic": "prevision aeroports liaisons routes jour nuit carte filtres positions",
     "Relief": "3d trois dimensions maquette avions approche pistes plan de descente "
     "atterrissage niveaux de vol altitude",
-    "Carbone": "co2 emissions empreinte climat compagnies sobriete flotte age pollution no2 air",
+    "Carbone": "co2 emissions empreinte climat compagnies sobriete flotte age pollution no2 air "
+    "hangar plan cote modele 3d types avions airbus boeing",
     "Copilote IA": "claude question sql chat ia",
     "Coulisses": "pipeline qualite tests derive monitoring collecte sante",
     "Données ouvertes": "telecharger csv parquet sql open data",

@@ -3,9 +3,9 @@
 Ce module porte ce que partagent les deux scènes de la page, et la scène des
 étages ; celle de l'approche est dans `vues.approche`.
 
-LES AVIONS. Chaque avion en vol est dessiné par la maquette de sa catégorie
-(`scripts/modeler_avions.py`), à sa position, son altitude, son cap et sa
-pente. Ils viennent du direct quand il répond, sinon du relevé le plus chargé
+LES AVIONS. Chaque avion en vol est dessiné par la maquette de son type,
+construite par l'atelier (`atelier/`, servie par `vues.modeles`), à sa
+position, son altitude, son cap et sa pente. Ils viennent du direct quand il répond, sinon du relevé le plus chargé
 des dernières 24 heures.
 
 LES ÉTAGES DE CROISIÈRE. Au-dessus de 29 000 pieds, chaque sens de vol a ses
@@ -50,7 +50,7 @@ from socle.cadre import choix_obligatoire
 from socle.entrepot import load, par_version
 from socle.texte import nombre, pluriel
 from socle.theme import PALETTE_NUIT, TOKENS_NUIT, is_handheld, rgb
-from vues import radar
+from vues import modeles, radar
 from vues.fond import FOND_URL, Carte
 
 #: Les terres de Natural Earth, celles du fond du radar.
@@ -67,11 +67,8 @@ NIVEAU_BAS, NIVEAU_HAUT = 29, 41
 #: pour dessiner les couches, sans alourdir la description de la scène.
 POINTS_MAX = {"bureau": 20_000, "poche": 8_000}
 
-#: Les maquettes, une par catégorie d'avion, servies par Streamlit.
-MODELES_URL = "app/static/modeles"
-GABARITS = ("monocouloir", "gros_porteur", "jet_regional", "turbopropulseur")
-#: Longueur de la maquette de référence (A320), en mètres : sert à donner aux
-#: avions une taille fixe à l'écran.
+#: Longueur de l'A320, en mètres : les maquettes sont à l'échelle 1, et un
+#: A320 garde la même taille à l'écran ; un A380 y paraît deux fois plus long.
 LONGUEUR_REFERENCE_M = 37.6
 #: Le type OACI de chaque avion connu, et sa catégorie.
 TYPES = Path(__file__).resolve().parents[2] / "dbt" / "emissair" / "seeds" / "types_avions.csv"
@@ -344,7 +341,11 @@ def preparer(avions: pd.DataFrame, lon0: float, lat0: float) -> pd.DataFrame:
     indicatif = avions["callsign"].fillna("").str.strip().str.upper()
     indicatif = indicatif.where(indicatif.str.fullmatch(_INDICATIF), avions["icao"].str.upper())
     gabarit = gabarit if gabarit is not None else pd.Series(index=avions.index, dtype=object)
-    connu = gabarit.isin(GABARITS)
+    code = avions["type"] if "type" in avions else pd.Series(None, avions.index, dtype=object)
+    # None plutôt que NaN : deux NaN ne sont pas égaux, et rateraient le dictionnaire.
+    code, gabarit = (s.astype(object).where(s.notna(), None) for s in (code, gabarit))
+    paires = list(zip(code, gabarit, strict=True))
+    choisis = {p: modeles.modele_du_relief(*p) for p in set(paires)}
     # L'infobulle insère les valeurs dans son HTML telles quelles : un modèle
     # mal saisi doit rester du texte, d'où le retrait des caractères du HTML.
     modele = (
@@ -367,7 +368,7 @@ def preparer(avions: pd.DataFrame, lon0: float, lat0: float) -> pd.DataFrame:
             "alt": avions["alt"].to_numpy(),
             "cap": avions["cap"].round(1).to_numpy(),
             "pente": pente.round(1).to_numpy(),
-            "g": gabarit.where(connu, "monocouloir").to_numpy(),
+            "m": [choisis[p] for p in paires],
             "p": avions["phase"].map({"montee": 0, "descente": 1}).fillna(2).astype(int).to_numpy(),
             "vol": indicatif.to_numpy(),
             "detail": detail.to_numpy(),
@@ -513,24 +514,22 @@ def etiquettes(data: list, taille: int, ancre: str = "start", nom: str = "textes
 
 
 def maquettes(avions: pd.DataFrame, taille: float, couleur: str) -> list[pdk.Layer]:
-    """Un calque de maquettes par catégorie d'avion.
+    """Un calque par type d'avion, chacun avec sa maquette de l'atelier.
 
     `taille` : longueur de l'A320 en unités de la scène ; `couleur` : une
     expression deck.gl sur les colonnes des avions. Le cap et la pente sont
     ceux de chaque avion : la maquette glTF a le haut sur Y, d'où le quart de
     tour du troisième angle, que la pente corrige.
     """
+    modeles.chauffer()
     calques = []
-    for gabarit in GABARITS:
-        part = avions[avions["g"] == gabarit]
-        if part.empty:
-            continue
+    for code, part in avions.groupby("m", sort=True):
         calques.append(
             pdk.Layer(
                 "ScenegraphLayer",
-                id=f"avions_{gabarit}",
-                data=part.drop(columns=["g", "alt"], errors="ignore"),
-                scenegraph=Litteral(f"{MODELES_URL}/{gabarit}.glb"),
+                id=f"avions_{code}",
+                data=part.drop(columns=["m", "alt"], errors="ignore"),
+                scenegraph=Litteral(modeles.url(code, "maquette")),
                 get_position=["x", "y", "z"],
                 get_orientation="[0, 180 - cap, 90 - pente]",
                 get_color=couleur,

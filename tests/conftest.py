@@ -7,6 +7,9 @@ credits OpenSky.
 
 from __future__ import annotations
 
+import hashlib
+import sys
+
 import pytest
 
 from emissair.config import Settings, get_settings
@@ -18,7 +21,7 @@ Settings.model_config["env_file"] = None
 
 
 @pytest.fixture(autouse=True)
-def _isolate_from_dotenv(monkeypatch):
+def _isolate_from_dotenv(monkeypatch, tmp_path_factory, request):
     """Empeche les tests de lire le `.env` du developpeur.
 
     pydantic-settings complete les champs non fournis depuis `.env`. Sans cette
@@ -28,6 +31,15 @@ def _isolate_from_dotenv(monkeypatch):
     """
     # Le pipeline interroge adsb.lol : jamais depuis la suite de tests.
     monkeypatch.setenv("SKYTRACE_ADSBLOL", "false")
+    # Les maquettes 3D s'écrivent dans un dossier temporaire propre à chaque
+    # test, jamais dans le dépôt ; et aucun fil ne les construit en arrière-plan.
+    propre = hashlib.sha256(request.node.nodeid.encode()).hexdigest()[:12]
+    monkeypatch.setenv(
+        "SKYTRACE_MODELES_DIR", str(tmp_path_factory.getbasetemp() / "modeles" / propre)
+    )
+    modeles = sys.modules.get("vues.modeles")
+    if modeles is not None:
+        monkeypatch.setattr(modeles, "chauffer", lambda rendu="maquette": None)
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()

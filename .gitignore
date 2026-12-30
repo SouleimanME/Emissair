@@ -37,6 +37,10 @@ data/.live_ledger.json
 !data/raw/.gitkeep
 !data/warehouse/.gitkeep
 
+# Maquettes 3D : l'atelier (`dashboard/atelier/`) les calcule a la demande,
+# et leur nom porte l'empreinte du code qui les a tracees.
+dashboard/static/modeles/
+
 # dbt
 dbt/emissair/target/
 dbt/emissair/dbt_packages/

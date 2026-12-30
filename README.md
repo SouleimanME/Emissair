@@ -28,7 +28,7 @@ d'hébergement.
 | Positions collectées | 41 millions |
 | Appareils distincts | 212 455 |
 | Contrôles de données à chaque passage | 198 |
-| Tests Python | 1 427 |
+| Tests Python | 1 586 |
 
 ## Trois résultats
 
@@ -79,9 +79,12 @@ flowchart LR
 - **Astreinte** : quand la collecte échoue, un agent Claude lit le journal,
   l'historique et le code, puis ouvre une issue avec la cause probable et des
   extraits vérifiés mot pour mot. L'issue se ferme au retour du succès.
-- **Relief** : les avions en 3D, chacun avec la maquette de sa catégorie
-  (modélisée en code, aux cotes réelles), tourné selon son cap et cabré selon
-  sa pente. Autour d'un aéroport, ils glissent sur le plan de descente des
+- **Hangar** : les 77 types d'avions que le modèle carbone estime, modélisés
+  en code d'après leurs dimensions publiées (fuselage, aile et ses bouts,
+  soufflantes, hélices, train) et dessinés comme un plan coté et légendé, à
+  côté de leur CO₂ par siège et par kilomètre.
+- **Relief** : les avions en 3D, chacun avec la maquette de son type, tourné
+  selon son cap et cabré selon sa pente. Autour d'un aéroport, ils glissent sur le plan de descente des
   pistes, retrouvé dans les positions de la semaine sans aucune donnée de
   pistes : 2,9° à Roissy, à 45 m près. En croisière, ils se rangent en étages
   à sens unique : au-dessus de la France, 97 % volent au niveau de leur

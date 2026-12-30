@@ -10,7 +10,7 @@ Ce que montre chaque vue, et d'où viennent ses chiffres.
 | **Aujourd'hui** | Quels aéroports sortent de l'ordinaire ? Puis le journal du ciel |
 | **Trafic** | Combien d'avions demain à la même heure ? Puis la carte à filtrer et les liaisons |
 | **Relief** | Le ciel se range-t-il en étages ? Les niveaux de croisière vus de côté, puis les couloirs d'approche d'un grand aéroport, en 3D |
-| **Carbone** | Qui émet le moins de CO₂, à avion et distance comparables ? Puis les flottes et la qualité de l'air |
+| **Carbone** | Qui émet le moins de CO₂, à avion et distance comparables ? Puis le hangar (chaque type d'avion dessiné à la cote, et ce qu'il émet), les flottes et la qualité de l'air |
 | **Copilote** | La vôtre, en français : Claude écrit le SQL et répond |
 | **Coulisses** | Le pipeline tient-il ? Ses passages, ses contrôles, ses pannes |
 
@@ -46,17 +46,13 @@ Deux scènes en trois dimensions ([`approche.py`](../dashboard/vues/approche.py)
 bouge seul : on choisit un angle, on fait tourner la scène, on survole un avion pour
 lire son vol.
 
-**Les maquettes.** Quatre silhouettes, une par catégorie du référentiel des types
-(`types_avions.csv`) : monocouloir, gros porteur, jet régional à moteurs arrière et
-empennage en T, turbopropulseur à aile haute et hélices. Elles sont modélisées en code,
-aux cotes des vrais avions (un A320 fait 37,6 m de long et 35,8 m d'envergure), par
-[`modeler_avions.py`](../scripts/modeler_avions.py) : fuselage profilé, ailes en flèche
-au profil d'aile, nacelles, dérive. Le script écrit des fichiers glTF binaires d'environ
-40 Ko, servis par Streamlit comme fichiers statiques et dessinés par deck.gl
-(`ScenegraphLayer`) avec un éclairage physique. Chaque avion est tourné selon son cap et
-cabré selon sa pente, tirée de sa vitesse verticale : une descente à 4 m/s et 280 km/h
-penche le nez de 3°. Un test vérifie que les fichiers versionnés sont bien ceux que
-produit le script.
+**Les maquettes.** Chaque avion a la maquette de son type, construite par l'atelier
+(voir *Le hangar*, plus bas) dans son rendu léger : faces éclairées, train rentré, 75 à
+120 Ko. Au premier passage, un fil construit les 77 maquettes en arrière-plan ; d'ici
+là, un avion dont la maquette manque prend celle du représentant de sa catégorie (A320,
+777-300ER, CRJ900, ATR 72-600). Deck.gl les dessine (`ScenegraphLayer`) avec un
+éclairage physique. Chaque avion est tourné selon son cap et cabré selon sa pente, tirée
+de sa vitesse verticale : une descente à 4 m/s et 280 km/h penche le nez de 3°.
 
 **L'approche.** Autour d'un grand aéroport, les avions en vol à moins de 35 km et de
 6 000 m au-dessus du terrain, au dernier relevé en direct (sinon au relevé le plus
@@ -103,6 +99,41 @@ légende le dit. Au plus 20 000 points de fond partent vers le navigateur (8 000
 téléphone), tirés au hasard. Les positions en direct ne font que s'afficher, comme sur le
 radar : elles ne sont ni stockées ni redistribuées.
 
+
+## Le hangar
+
+Dans la rubrique Carbone, chacun des 77 types que le modèle carbone sait estimer est
+dessiné comme sur un plan : traits clairs sur fond bleu nuit, cotes de longueur,
+d'envergure et de hauteur, légendes reliées aux pièces, cartouche dans le bas de la
+feuille ([`hangar.py`](../dashboard/vues/hangar.py), le dessin dans
+[`plan.py`](../dashboard/vues/plan.py)). Quatre angles : trois-quarts, de
+côté, de face, de dessus, en projection orthographique, comme un dessin technique. À
+côté, ce que le type a émis sur les vols complets observés : CO₂ par siège et par
+kilomètre, par siège sur un vol moyen, au total, et son rang dans sa catégorie.
+
+**L'atelier.** Aucun modèle 3D n'est téléchargé : les avions sont calculés par
+[`atelier/`](../dashboard/atelier/) à partir de leurs dimensions publiées, rangées dans
+[`gabarits_avions.csv`](../dbt/emissair/seeds/gabarits_avions.csv) (longueur, envergure,
+hauteur, largeur du fuselage, flèche, position de l'aile, bouts d'aile, moteurs et leur
+diamètre, empennage, pont, train). Le fuselage est une suite de sections
+superelliptiques, avec la bosse du 747 et les deux ponts de l'A380 ; l'aile, un profil
+NACA cambré en flèche, avec son vrillage, ses gouvernes et les carénages de ses rails de
+volets ; ses bouts (sharklet, ailette, barrière, bout en flèche) suivent le type. Les
+réacteurs ont leur soufflante et ses pales, leur cône d'éjection, les chevrons du 737
+MAX et du 787 ; les turbopropulseurs, leurs hélices en cimeterre. La dérive est calée
+pour que l'avion ait sa hauteur publiée, train sorti posé au sol. Le dessin tombe sur
+les cotes publiées à 0,3 % près ; un test le vérifie pour les 77 types.
+
+Deux rendus sortent du même calcul : le plan (faces sombres non éclairées et traits
+clairs, en primitives `LINES` du glTF, que deck.gl cache derrière les faces) et la
+maquette du relief. Les fichiers ne sont pas versionnés : calculés à la demande en moins
+d'une seconde, ils sont écrits dans `dashboard/static/modeles/` sous un nom qui porte
+l'empreinte du code et du référentiel, si bien qu'aucun navigateur ne garde une version
+périmée. Si le dossier n'est pas inscriptible, la maquette voyage dans la page.
+
+**La flotte à l'échelle.** Sur demande seulement (quelques mégaoctets), les 77 maquettes
+côte à côte, par catégorie, du plus sobre au moins sobre, teintées selon leur écart à la
+moyenne de leur catégorie.
 ## La carte et les fiches
 
 Le tableau de bord guette un nouvel entrepôt chaque minute, ne se redessine que s'il

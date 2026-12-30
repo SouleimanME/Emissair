@@ -17,6 +17,7 @@ from vues.carbone import render_carbone
 from vues.composition import Section
 from vues.du_jour import render_aeroports_du_jour
 from vues.flotte import render_fleet
+from vues.hangar import render_hangar
 from vues.journal import render_journal
 from vues.methode import render_method
 from vues.modele import render_model_drift
@@ -94,6 +95,7 @@ RELIEF = (
 )
 CARBONE = (
     Section("L'indice carbone", render_carbone, "Indice carbone"),
+    Section("Le hangar", render_hangar, "Hangar"),
     Section("La flotte", render_fleet, "Compagnies et flottes"),
     Section("La qualité de l'air", render_air_quality, "Qualité de l'air"),
 )

@@ -1,0 +1,78 @@
+type,nom,longueur_m,envergure_m,hauteur_m,largeur_fuselage_m,fleche_deg,aile,bout_aile,moteurs,position_moteurs,diametre_moteur_m,pales,empennage,pont,jambes,roues,roues_centre
+AT72,ATR 72,27.17,27.05,7.65,2.87,3,haute,aucun,2,aile,3.93,6,t,simple,2,2,0
+AT75,ATR 72-500,27.17,27.05,7.65,2.87,3,haute,aucun,2,aile,3.93,6,t,simple,2,2,0
+AT76,ATR 72-600,27.17,27.05,7.65,2.87,3,haute,aucun,2,aile,3.93,6,t,simple,2,2,0
+AT43,ATR 42-300,22.67,24.57,7.59,2.87,3,haute,aucun,2,aile,3.96,4,t,simple,2,2,0
+AT45,ATR 42-500,22.67,24.57,7.59,2.87,3,haute,aucun,2,aile,3.93,6,t,simple,2,2,0
+AT46,ATR 42-600,22.67,24.57,7.59,2.87,3,haute,aucun,2,aile,3.93,6,t,simple,2,2,0
+DH8A,Dash 8-100,22.25,25.91,7.49,2.69,2,haute,aucun,2,aile,3.96,4,t,simple,2,2,0
+DH8B,Dash 8-200,22.25,25.91,7.49,2.69,2,haute,aucun,2,aile,3.96,4,t,simple,2,2,0
+DH8C,Dash 8-300,25.68,27.43,7.49,2.69,2,haute,aucun,2,aile,3.96,4,t,simple,2,2,0
+DH8D,Dash 8-400,32.83,28.42,8.34,2.69,3,haute,aucun,2,aile,4.11,6,t,simple,2,2,0
+SF34,Saab 340,19.73,21.44,6.97,2.31,3,basse,aucun,2,aile,3.35,4,classique,simple,2,2,0
+JS41,Jetstream 41,19.25,18.29,5.74,1.98,2,basse,aucun,2,aile,2.90,5,croix,simple,2,2,0
+B190,Beechcraft 1900D,17.63,17.67,4.72,1.75,2,basse,aucun,2,aile,2.78,4,t,simple,2,2,0
+SB20,Saab 2000,27.28,24.76,7.73,2.31,3,basse,aucun,2,aile,3.81,6,classique,simple,2,2,0
+D328,Dornier 328,21.11,20.98,7.24,2.42,2,haute,aucun,2,aile,3.58,6,t,simple,2,2,0
+E120,Embraer EMB 120 Brasilia,20.07,19.78,6.35,2.28,2,basse,aucun,2,aile,3.20,4,t,simple,2,2,0
+CRJ1,Bombardier CRJ100,26.77,21.21,6.22,2.69,26.5,basse,ailette,2,arriere,1.12,0,t,simple,2,2,0
+CRJ2,Bombardier CRJ200,26.77,21.21,6.22,2.69,26.5,basse,ailette,2,arriere,1.12,0,t,simple,2,2,0
+CRJ7,Bombardier CRJ700,32.51,23.24,7.57,2.69,26.5,basse,ailette,2,arriere,1.17,0,t,simple,2,2,0
+CRJ9,Bombardier CRJ900,36.40,24.85,7.51,2.69,26.5,basse,ailette,2,arriere,1.17,0,t,simple,2,2,0
+CRJX,Bombardier CRJ1000,39.13,26.18,7.51,2.69,26.5,basse,ailette,2,arriere,1.17,0,t,simple,2,2,0
+E135,Embraer ERJ 135,26.33,20.04,6.76,2.28,22.7,basse,ailette,2,arriere,0.98,0,t,simple,2,2,0
+E145,Embraer ERJ 145,29.87,20.04,6.75,2.28,22.7,basse,ailette,2,arriere,0.98,0,t,simple,2,2,0
+E170,Embraer E170,29.90,26.00,9.67,3.01,23.5,basse,ailette,2,aile,1.17,0,classique,simple,2,2,0
+E75L,Embraer E175 (aile longue),31.68,28.65,9.86,3.01,23.5,basse,ailette,2,aile,1.17,0,classique,simple,2,2,0
+E75S,Embraer E175,31.68,26.00,9.73,3.01,23.5,basse,ailette,2,aile,1.17,0,classique,simple,2,2,0
+E190,Embraer E190,36.24,28.72,10.57,3.01,23.5,basse,ailette,2,aile,1.35,0,classique,simple,2,2,0
+E195,Embraer E195,38.65,28.72,10.57,3.01,23.5,basse,ailette,2,aile,1.35,0,classique,simple,2,2,0
+E290,Embraer E190-E2,36.25,33.72,10.95,3.01,26,basse,aucun,2,aile,1.85,0,classique,simple,2,2,0
+E295,Embraer E195-E2,41.51,35.12,10.91,3.01,26,basse,aucun,2,aile,1.85,0,classique,simple,2,2,0
+SU95,Sukhoi Superjet 100,29.94,27.80,10.28,3.24,24,basse,ailette,2,aile,1.22,0,classique,simple,2,2,0
+A318,Airbus A318,31.44,34.10,12.56,3.95,25,basse,barriere,2,aile,1.73,0,classique,simple,2,2,0
+A319,Airbus A319,33.84,34.10,11.76,3.95,25,basse,barriere,2,aile,1.73,0,classique,simple,2,2,0
+A19N,Airbus A319neo,33.84,35.80,11.76,3.95,25,basse,sharklet,2,aile,2.03,0,classique,simple,2,2,0
+A320,Airbus A320,37.57,34.10,11.76,3.95,25,basse,barriere,2,aile,1.73,0,classique,simple,2,2,0
+A20N,Airbus A320neo,37.57,35.80,11.76,3.95,25,basse,sharklet,2,aile,2.03,0,classique,simple,2,2,0
+A321,Airbus A321,44.51,34.10,11.76,3.95,25,basse,barriere,2,aile,1.73,0,classique,simple,2,2,0
+A21N,Airbus A321neo,44.51,35.80,11.76,3.95,25,basse,sharklet,2,aile,2.03,0,classique,simple,2,2,0
+BCS1,Airbus A220-100,35.00,35.10,11.50,3.70,27,basse,aucun,2,aile,1.85,0,classique,simple,2,2,0
+BCS3,Airbus A220-300,38.70,35.10,11.50,3.70,27,basse,aucun,2,aile,1.85,0,classique,simple,2,2,0
+B712,Boeing 717,37.81,28.45,8.92,3.34,24.5,basse,aucun,2,arriere,1.47,0,t,simple,2,2,0
+B733,Boeing 737-300,33.40,28.88,11.13,3.76,25,basse,aucun,2,aile,1.52,0,classique,simple,2,2,0
+B734,Boeing 737-400,36.40,28.88,11.13,3.76,25,basse,aucun,2,aile,1.52,0,classique,simple,2,2,0
+B735,Boeing 737-500,31.01,28.88,11.13,3.76,25,basse,aucun,2,aile,1.52,0,classique,simple,2,2,0
+B736,Boeing 737-600,31.24,34.32,12.57,3.76,25,basse,aucun,2,aile,1.55,0,classique,simple,2,2,0
+B737,Boeing 737-700,33.63,35.79,12.57,3.76,25,basse,ailette,2,aile,1.55,0,classique,simple,2,2,0
+B738,Boeing 737-800,39.47,35.79,12.55,3.76,25,basse,ailette,2,aile,1.55,0,classique,simple,2,2,0
+B739,Boeing 737-900,42.11,35.79,12.55,3.76,25,basse,ailette,2,aile,1.55,0,classique,simple,2,2,0
+B38M,Boeing 737 MAX 8,39.52,35.92,12.29,3.76,25,basse,cimeterre,2,aile,1.76,0,classique,simple,2,2,0
+B39M,Boeing 737 MAX 9,42.16,35.92,12.29,3.76,25,basse,cimeterre,2,aile,1.76,0,classique,simple,2,2,0
+B752,Boeing 757-200,47.32,41.10,13.56,3.76,25,basse,ailette,2,aile,1.88,0,classique,simple,2,4,0
+B753,Boeing 757-300,54.43,41.10,13.56,3.76,25,basse,ailette,2,aile,1.88,0,classique,simple,2,4,0
+MD82,McDonnell Douglas MD-82,45.06,32.87,9.05,3.35,24.5,basse,aucun,2,arriere,1.25,0,t,simple,2,2,0
+MD83,McDonnell Douglas MD-83,45.06,32.87,9.05,3.35,24.5,basse,aucun,2,arriere,1.25,0,t,simple,2,2,0
+MD88,McDonnell Douglas MD-88,45.06,32.87,9.05,3.35,24.5,basse,aucun,2,arriere,1.25,0,t,simple,2,2,0
+MD90,McDonnell Douglas MD-90,46.50,32.87,9.33,3.35,24.5,basse,aucun,2,arriere,1.60,0,t,simple,2,2,0
+A332,Airbus A330-200,58.82,60.30,17.39,5.64,30,basse,ailette,2,aile,2.47,0,classique,simple,2,4,0
+A333,Airbus A330-300,63.67,60.30,16.79,5.64,30,basse,ailette,2,aile,2.47,0,classique,simple,2,4,0
+A338,Airbus A330-800,58.82,64.00,17.39,5.64,30,basse,sharklet,2,aile,2.84,0,classique,simple,2,4,0
+A339,Airbus A330-900,63.66,64.00,16.79,5.64,30,basse,sharklet,2,aile,2.84,0,classique,simple,2,4,0
+A343,Airbus A340-300,63.69,60.30,16.85,5.64,30,basse,ailette,4,aile,1.84,0,classique,simple,3,4,2
+A346,Airbus A340-600,75.36,63.45,17.22,5.64,31.1,basse,ailette,4,aile,2.47,0,classique,simple,3,4,4
+A359,Airbus A350-900,66.80,64.75,17.05,5.96,31.9,basse,courbe,2,aile,3.00,0,classique,simple,2,4,0
+A35K,Airbus A350-1000,73.79,64.75,17.08,5.96,31.9,basse,courbe,2,aile,3.00,0,classique,simple,2,6,0
+A388,Airbus A380,72.72,79.75,24.09,7.14,33.5,basse,barriere,4,aile,2.95,0,classique,double,4,6,0
+B762,Boeing 767-200,48.51,47.57,15.85,5.03,31.5,basse,aucun,2,aile,2.36,0,classique,simple,2,4,0
+B763,Boeing 767-300,54.94,50.88,15.85,5.03,31.5,basse,ailette,2,aile,2.36,0,classique,simple,2,4,0
+B764,Boeing 767-400,61.37,51.92,16.87,5.03,31.5,basse,rake,2,aile,2.36,0,classique,simple,2,4,0
+B772,Boeing 777-200,63.73,60.93,18.52,6.20,31.6,basse,aucun,2,aile,2.95,0,classique,simple,2,6,0
+B77L,Boeing 777-200LR,63.73,64.80,18.57,6.20,31.6,basse,rake,2,aile,3.25,0,classique,simple,2,6,0
+B773,Boeing 777-300,73.86,60.93,18.51,6.20,31.6,basse,aucun,2,aile,2.95,0,classique,simple,2,6,0
+B77W,Boeing 777-300ER,73.86,64.80,18.51,6.20,31.6,basse,rake,2,aile,3.25,0,classique,simple,2,6,0
+B788,Boeing 787-8,56.72,60.12,16.92,5.77,32.2,basse,rake,2,aile,2.82,0,classique,simple,2,4,0
+B789,Boeing 787-9,62.81,60.12,17.02,5.77,32.2,basse,rake,2,aile,2.82,0,classique,simple,2,4,0
+B78X,Boeing 787-10,68.28,60.12,17.02,5.77,32.2,basse,rake,2,aile,2.82,0,classique,simple,2,4,0
+B744,Boeing 747-400,70.66,64.44,19.41,6.50,37.5,basse,ailette,4,aile,2.36,0,classique,bosse,4,4,0
+B748,Boeing 747-8,76.25,68.40,19.35,6.50,37.5,basse,rake,4,aile,2.66,0,classique,bosse,4,4,0

@@ -12,7 +12,7 @@ import pytest
 pytest.importorskip("pydeck")
 pytest.importorskip("streamlit")
 
-from vues import relief
+from vues import modeles, relief
 
 
 def test_la_projection_compte_en_kilometres():
@@ -165,7 +165,7 @@ def test_les_categories_viennent_du_referentiel_dbt():
     assert categories["A320"] == "monocouloir"
     assert categories["AT72"] == "turbopropulseur"
     assert categories["A359"] == "gros_porteur"
-    assert set(categories.values()) <= set(relief.GABARITS)
+    assert set(categories.values()) == set(modeles.REPRESENTANTS)
 
 
 def _brut(**autres) -> pd.DataFrame:
@@ -195,7 +195,8 @@ def test_preparer_echappe_l_infobulle_et_choisit_la_maquette():
         ignore_index=True,
     )
     pret = relief.preparer(avions, 2.5, 49.0)
-    assert pret["g"].tolist() == ["monocouloir", "monocouloir", "turbopropulseur"]
+    # Tant que leurs maquettes manquent, chacun prend celle de sa catégorie.
+    assert pret["m"].tolist() == ["A320", "A320", "AT76"]
     assert pret["p"].tolist() == [1, 1, 2]
     # -4 m/s à 280 km/h : une descente d'environ 3°.
     assert pret["pente"][0] == pytest.approx(-2.9, abs=0.1)
@@ -212,7 +213,13 @@ def test_sans_modele_l_infobulle_dit_la_categorie():
     pret = relief.preparer(_brut(modele=None, type="AT72"), 2.5, 49.0)
     assert pret["detail"][0] == "Turbopropulseur"
     pret = relief.preparer(_brut(modele=None, type=None), 2.5, 49.0)
-    assert pret["detail"][0] == "Type inconnu" and pret["g"][0] == "monocouloir"
+    assert pret["detail"][0] == "Type inconnu" and pret["m"][0] == "A320"
+
+
+def test_une_maquette_prete_remplace_celle_de_la_categorie(tmp_path, monkeypatch):
+    monkeypatch.setenv("SKYTRACE_MODELES_DIR", str(tmp_path))
+    modeles.url("AT72", "maquette")
+    assert relief.preparer(_brut(type="AT72"), 2.5, 49.0)["m"].tolist() == ["AT72"]
 
 
 def test_maintenant_prefere_le_direct(monkeypatch):
@@ -266,14 +273,16 @@ def test_sans_direct_le_releve_le_plus_charge(monkeypatch):
     assert vus[1] == (relief.MAINTENANT_SQL, (48.5, 49.5, 2.0, 3.0, instant, instant))
 
 
-def test_les_maquettes_sont_des_adresses_litterales_orientees_par_avion():
+def test_les_maquettes_sont_des_adresses_litterales_orientees_par_avion(monkeypatch):
+    monkeypatch.setattr(relief.modeles, "chauffer", lambda: None)
     pret = relief.preparer(_brut(), 2.5, 49.0).assign(z=1.0)
     calque = json.loads(relief.Carte(layers=relief.maquettes(pret, 2.0, "[255, 0, 0]")).to_json())[
         "layers"
     ][0]
     assert calque["@@type"] == "ScenegraphLayer"
     # Une chaîne nue serait lue comme une expression : la maquette ne se chargerait jamais.
-    assert calque["scenegraph"] == "app/static/modeles/monocouloir.glb"
+    assert calque["scenegraph"].startswith("app/static/modeles/maquette/A320-")
+    assert "m" not in calque["data"][0]
     assert calque["_lighting"] == "pbr"
     assert calque["getOrientation"] == "@@=[0, 180 - cap, 90 - pente]"
     assert calque["sizeScale"] == pytest.approx(2.0 / relief.LONGUEUR_REFERENCE_M)

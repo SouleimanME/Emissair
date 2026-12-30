@@ -47,6 +47,28 @@
 .cles-relief i{ width:12px; height:12px; flex:none; }
 /* Une scene 3D se lit comme un ecran radar : fond de nuit, quel que soit le theme. */
 [class*="st-key-relief_scene"] [data-testid="stDeckGlJsonChart"]{ background:#08131D; }
+
+/* -- Le hangar : une feuille de plan, son quadrillage et son cartouche ------- */
+.st-key-hangar_plan, [class*="st-key-hangar_flotte_scene"]{
+  --papier:#13263A; --encre:#EDE3C8; --maille:rgba(159,195,230,.11); --sous-maille:rgba(159,195,230,.05);
+  background-color:var(--papier); color:var(--encre); border-radius:4px; padding:0; gap:0;
+  background-image:linear-gradient(var(--maille) 1px, transparent 1px), linear-gradient(90deg, var(--maille) 1px, transparent 1px),
+    linear-gradient(var(--sous-maille) 1px, transparent 1px), linear-gradient(90deg, var(--sous-maille) 1px, transparent 1px);
+  background-size:120px 120px, 120px 120px, 24px 24px, 24px 24px; background-position:-1px -1px;
+}
+[class*="st-key-hangar_flotte_scene"]{ padding:0; }
+.cartouche{ display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); margin:0 !important;
+  border-top:1px solid rgba(237,227,200,.55); background:rgba(14,29,45,.88); }
+.cartouche div{ padding:8px 12px 9px; border-right:1px solid rgba(237,227,200,.28); border-top:1px solid rgba(237,227,200,.28); }
+.cartouche div:nth-child(-n+3){ border-top:0; }
+.cartouche .large{ grid-column:span 2; } .cartouche .tres-large{ grid-column:span 4; }
+.st-key-hangar_plan [data-testid="stDeckGlJsonChart"], [class*="st-key-hangar_flotte_scene"] [data-testid="stDeckGlJsonChart"]{ background:transparent; }
+.cartouche dt{ font-size:.75rem; color:rgba(237,227,200,.62); }
+.cartouche dd{ margin:2px 0 0; font-size:.9375rem; font-variant-numeric:tabular-nums; }
+.bilan{ list-style:none; margin:0 !important; padding:0 !important; display:grid; gap:22px; }
+.bilan li{ margin:0; color:var(--muted); line-height:1.4; }
+.bilan b{ display:block; color:var(--text); font-size:clamp(1.75rem, 3vw, 2.5rem); font-stretch:125%; font-weight:700;
+  letter-spacing:-.02em; line-height:1.05; font-variant-numeric:tabular-nums; }
 .deux{ display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:clamp(24px, 5vw, 80px); align-items:start; }
 .paire{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:clamp(32px, 5vw, 80px); align-items:start; }
 .stHtml section{ margin:clamp(20px, 3vw, 44px) 0; }
@@ -248,6 +270,10 @@ html[data-emissair="dark"]{ --trainee:#8FBDF5; }
 .pied a{ display:block; color:#B4C2CD !important; } .pied a:hover{ color:#fff !important; }
 
 @media (max-width:767px){
+  .cartouche{ grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .cartouche .tres-large{ grid-column:span 2; }
+  .cartouche div:nth-child(-n+3){ border-top:1px solid rgba(237,227,200,.28); }
+  .cartouche div:first-child{ border-top:0; }
   /* La place du menu, sous la barre. */
   .ouverture, .page-head{ padding-top:70px; }
   /* Le sommaire prend la place du menu des qu'on descend. */
