@@ -7,7 +7,7 @@ Ce que montre chaque vue, et d'où viennent ses chiffres.
 | Page | La question à laquelle elle répond |
 |---|---|
 | **Radar** | Où sont les avions, là, maintenant ? Le globe, le radar de votre ville sur demande, et une visite guidée en quatre scènes : une journée de trafic, les lignes les plus suivies, l'indice carbone, un avion de près |
-| **Aujourd'hui** | Quels aéroports sortent de l'ordinaire ? Puis le journal du ciel |
+| **Aujourd'hui** | Quels aéroports sortent de l'ordinaire ? Puis le panneau des dernières arrivées, et le journal du ciel |
 | **Trafic** | Combien d'avions demain à la même heure ? Puis la carte à filtrer et les liaisons |
 | **Relief** | Comment les avions s'alignent-ils vers une piste ? Les couloirs d'approche d'un grand aéroport en 3D, puis les étages de croisière vus de côté |
 | **Carbone** | Qui émet le moins de CO₂, à avion et distance comparables ? Puis le hangar (chaque type d'avion dessiné à la cote, et ce qu'il émet), les flottes et la qualité de l'air |

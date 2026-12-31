@@ -179,6 +179,18 @@ sub{ position:relative; top:.24em; font-size:.62em; line-height:0; vertical-alig
 .ecartes{ margin-top:22px; border-top:1px solid var(--line); } .ecartes > summary{ padding:18px 0; min-height:44px; color:#fff; font-weight:600; text-decoration:underline; text-underline-offset:4px; }
 .ecartes p{ max-width:62ch; margin:0 0 14px; color:var(--sur-nuit); }
 
+/* Le panneau des arrivees : un volet par lettre, 51 par ligne. */
+.lu{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.panneau{ --volets:51; --ecart:14px; container-type:inline-size; position:relative; margin:4px 0 8px; padding:16px clamp(10px, 1.6vw, 22px) 18px; border-radius:var(--r-fiche); background:var(--sol); box-shadow:var(--ombre-1); }
+.panneau table{ --v:min(24px, calc((100cqw - 3 * var(--ecart)) / var(--volets))); border-collapse:collapse; font-family:var(--instrument); }
+.panneau :is(th, td){ padding:3px var(--ecart) 3px 0; border:0; text-align:left; } .panneau :is(th, td):last-child{ padding-right:0; }
+.panneau th{ padding-bottom:8px; color:var(--muted); font-size:.8125rem; font-weight:400; }
+.volets{ display:flex; }
+.volets i{ position:relative; flex:none; width:calc(var(--v) - 2px); height:calc(var(--v) * 1.5); margin-right:2px; border-radius:2px; background:#16202E; color:#fff; font:700 calc(var(--v) * .84)/calc(var(--v) * 1.5) var(--instrument); text-align:center; }
+.volets i::after{ content:""; position:absolute; inset:50% 0 auto; height:1px; background:rgba(5,10,18,.42); }
+.panneau td:first-child i{ color:var(--ambre); }
+.volets .tourne{ background:linear-gradient(#0C131D 50%, #22304440 50%), #16202E; }
+
 /* -- Carbone : des trainees de part et d'autre de la moyenne ------------- */
 .trainees{ margin-top:28px; }
 .trainees > p{ display:grid; grid-template-columns:1fr 1fr; gap:24px; margin:0 0 10px; } .trainees > p span{ color:#6FE0A6; font:.875rem var(--instrument); }
@@ -302,6 +314,9 @@ a.suivante:hover .bouton{ background:#FFD3E2; }
   .escadrille > summary{ grid-template-columns:minmax(0,1fr) auto; gap:10px 12px; padding:16px 0; }
   .escadrille .vol{ grid-column:1 / -1; order:3; gap:4px; } .vol i{ width:min(22px, 5.4vw); height:min(22px, 5.4vw); }
   .bornes span:nth-child(2){ text-align:center; }
+  .panneau{ --volets:27; --ecart:7px; } .panneau :is(th, td):last-child{ display:none; } .panneau :is(th, td):nth-child(3){ padding-right:0; } .volets i{ width:calc(var(--v) - 1px); height:calc(var(--v) * 2); margin-right:1px; line-height:calc(var(--v) * 2); font-size:calc(var(--v) * 1.02); }
+  /* Quatre volets de moins a la provenance : des lettres plus grandes. */
+  .panneau td:nth-child(3) i:nth-child(n+15){ display:none; } .volets i::after{ display:none; }
   .trainees .nom{ font-size:.9375rem; }
   .passages span{ font-size:.75rem; white-space:normal; line-height:1.1; } .passages li:nth-child(even) span{ visibility:hidden; }
   .passages b{ font-size:.875rem; }

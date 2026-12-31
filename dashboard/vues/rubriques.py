@@ -13,6 +13,7 @@ from socle.entrepot import load
 from vues.accueil import controles_du_dernier_passage, en_millions, sans_faillir
 from vues.air import render_air_quality
 from vues.approche import render_approche
+from vues.arrivees import render_arrivees
 from vues.carbone import render_carbone
 from vues.composition import Section
 from vues.du_jour import render_aeroports_du_jour
@@ -78,6 +79,7 @@ def render_chaine() -> None:
 
 AUJOURDHUI = (
     Section("Les aéroports du jour", render_aeroports_du_jour, "Aéroports"),
+    Section("Les dernières arrivées", render_arrivees, "Arrivées"),
     Section("Le journal du ciel", render_journal, "Journal"),
 )
 TRAFIC = (

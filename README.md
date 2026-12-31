@@ -28,7 +28,7 @@ d'hébergement.
 | Positions collectées | 41 millions |
 | Appareils distincts | 212 455 |
 | Contrôles de données à chaque passage | 219 |
-| Tests Python | 1 667 |
+| Tests Python | 1 680 |
 
 ## Trois résultats
 

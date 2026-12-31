@@ -38,8 +38,21 @@ def texte(valeur, sinon: str = "") -> str:
     return html.escape(propre) if propre and propre.lower() != "nan" else sinon
 
 
+#: OurAirports range ces aéroports dans la commune où ils sont bâtis, que
+#: personne ne reconnaît : Ferno pour Malpensa, Segrate pour Linate.
+VILLES_CONNUES = {
+    "MXP": "Milan Malpensa",
+    "LIN": "Milan Linate",
+    "BGY": "Milan Bergame",
+    "TRN": "Turin",
+    "VRN": "Vérone",
+}
+
+
 def ville(ligne, sinon: str = "") -> str:
     """Le nom court : « Sydney » pour « Sydney (Mascot) », « London Gatwick » s'il y en a plusieurs."""
+    if connue := VILLES_CONNUES.get(getattr(ligne, "airport_iata_code", None)):
+        return connue
     genre = getattr(ligne, "airport_type", None)
     nom = texte(ligne.airport_label).split(" (")[0].removesuffix(" Airport")
     commune = texte(ligne.airport_municipality).split(" (")[0].split(",")[0]
