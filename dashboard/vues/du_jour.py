@@ -38,9 +38,17 @@ def _tous_les_ecarts() -> tuple[pd.DataFrame, pd.Timestamp] | None:
             """
             select airport_id, airport_iata_code, e.airport_label, airport_municipality,
                    airport_iso_country, jour, presence_moyenne, presence_normale, score_ecart,
-                   airport_type
+                   airport_type, ville_partagee
             from marts.fct_airport_daily_deviation as e
-            left join marts.dim_airport using (airport_id)
+            left join (
+                -- Londres, Bangkok, New York : la ville seule ne dit pas lequel.
+                select airport_id, airport_type,
+                       count(*) filter (where airport_type = 'large_airport') over (
+                           partition by iso_country,
+                                        split_part(split_part(municipality, ' (', 1), ',', 1)
+                       ) > 1 as ville_partagee
+                from marts.dim_airport
+            ) using (airport_id)
             where est_inhabituel and presence_normale > 0
               and jour > (select max(jour) from marts.fct_airport_daily_deviation) - ?::integer
             order by jour desc, abs(score_ecart) desc

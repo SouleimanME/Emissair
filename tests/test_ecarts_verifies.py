@@ -1,7 +1,7 @@
 """Un écart à la normale vient-il des avions ou des antennes ?
 
-Le 29 décembre 2026, le site annonçait « Tianjin, 97 % d'avions en moins » : un
-récepteur s'était tu. Le modèle SQL tourne ici sur un petit ciel fabriqué, où
+Fin décembre 2026, le site annonçait « Mumbai, 5,9 fois plus » : un récepteur
+s'était allumé, le trafic n'avait pas bougé. Le modèle SQL tourne ici sur un petit ciel fabriqué, où
 l'on sait ce qui s'est passé.
 """
 
@@ -184,6 +184,59 @@ def test_un_ecart_douteux_se_voit_sans_deplier():
 def test_un_aerodrome_ne_prend_pas_le_nom_de_la_ville():
     phoenix = next(e for e in _semaine().itertuples() if e.airport_id == 2)
     assert dessins.ville(phoenix) == "Phoenix Deer Valley"
+
+
+@pytest.mark.parametrize(
+    ("commune", "nom", "partagee", "attendu"),
+    [
+        ("London", "London Gatwick Airport (LGW)", True, "London Gatwick"),
+        ("London", "London Heathrow Airport (LHR)", True, "London Heathrow"),
+        ("Bangkok", "Don Mueang International Airport (DMK)", True, "Bangkok Don Mueang"),
+        ("Paris (Orly, Val-de-Marne)", "Paris-Orly Airport (ORY)", True, "Paris-Orly"),
+        ("Frankfurt am Main", "Frankfurt Main Airport (FRA)", True, "Frankfurt Main"),
+        ("Dublin", "Dublin Airport (DUB)", False, "Dublin"),
+        ("Dublin", "Dublin Airport (DUB)", None, "Dublin"),
+    ],
+)
+def test_deux_grands_aeroports_d_une_ville_ne_portent_pas_le_meme_nom(
+    commune, nom, partagee, attendu
+):
+    aeroport = pd.Series(
+        {
+            "airport_municipality": commune,
+            "airport_label": nom,
+            "airport_type": "large_airport",
+            "ville_partagee": partagee,
+        }
+    )
+    assert dessins.ville(aeroport) == attendu
+
+
+def test_la_page_sait_quelles_villes_ont_plusieurs_grands_aeroports(monkeypatch):
+    base = duckdb.connect()
+    base.execute(
+        """
+        create schema marts;
+        create table marts.dim_airport as
+            select * from (values
+                (1, 'large_airport', 'London', 'GB'), (2, 'large_airport', 'London', 'GB'),
+                (3, 'large_airport', 'London', 'CA'), (4, 'large_airport', 'Dublin', 'IE'),
+                (5, 'small_airport', 'Dublin', 'IE'),
+                (6, 'large_airport', 'Paris (Orly, Val-de-Marne)', 'FR'),
+                (7, 'large_airport', 'Paris (Roissy-en-France, Val-d''Oise)', 'FR')
+            ) as t (airport_id, airport_type, municipality, iso_country);
+        create table marts.fct_airport_daily_deviation as
+            select airport_id, 'XXX' as airport_iata_code, 'X' as airport_label,
+                   municipality as airport_municipality, iso_country as airport_iso_country,
+                   date '2026-12-25' as jour, 1.0 as presence_moyenne, 9.0 as presence_normale,
+                   -9.0 as score_ecart, true as est_inhabituel
+            from marts.dim_airport;
+        """
+    )
+    monkeypatch.setattr(du_jour, "load", lambda sql, params=(): base.execute(sql, params).df())
+    ecarts_lus, _ = du_jour._tous_les_ecarts.__wrapped__()
+    partagees = ecarts_lus.loc[ecarts_lus["ville_partagee"], "airport_id"]
+    assert sorted(partagees) == [1, 2, 6, 7]
 
 
 def test_l_accueil_n_annonce_qu_un_ecart_verifie(monkeypatch):

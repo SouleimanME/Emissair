@@ -275,10 +275,9 @@ signale le plus souvent un récepteur en panne. D'où la vérification qui suit.
 ### Les avions, ou les antennes ?
 
 Fin décembre 2026, la page annonçait « Tianjin, 97 % d'avions en moins » et
-« Mumbai, 5,9 fois plus ». Rien ne s'était passé : un récepteur bénévole
-s'était tu, un autre s'était allumé. À côté, « Dublin, 95 % de moins » le
-25 décembre était vrai : l'aéroport ferme ce jour-là. Vus de l'aéroport, les
-trois se ressemblent.
+« Mumbai, 5,9 fois plus ». À côté, « Dublin, 95 % de moins » le 25 décembre
+était vrai : l'aéroport ferme ce jour-là. Vus de l'aéroport, les trois se
+ressemblent.
 
 `fct_ecarts_verifies` les sépare en suivant **les vols de l'aéroport loin de
 lui**, à plus de 500 km, là où son antenne ne porte pas. S'il ferme, ses vols
@@ -298,6 +297,10 @@ ailleurs.
   0,97 fois leur normale ; Hanoï tombait à zéro, à 1,06. Sur 26 aéroports sans
   écart, la mesure des hausses donne 1,11 en médiane et 1,34 au plus : une
   hausse n'est confirmée qu'à partir de 1,5.
+- **Fin décembre 2026.** Mumbai est écarté : ses vols, suivis ailleurs, étaient
+  à 1,06 fois leur normale, un récepteur s'est donc allumé près de l'aéroport.
+  Tianjin reste incertain : ses vols manquent ailleurs, mais pas assez pour
+  expliquer tout l'écart. La page l'affiche « non vérifié ».
 
 Aucun modèle de langage n'intervient : c'est une requête SQL à chaque
 collecte. Limites : si toutes les antennes d'un pays se taisent ensemble, ses

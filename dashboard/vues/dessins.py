@@ -39,13 +39,19 @@ def texte(valeur, sinon: str = "") -> str:
 
 
 def ville(ligne, sinon: str = "") -> str:
-    """Le nom court : « Sydney » pour « Sydney (Mascot) », « Washington » pour « Washington, DC »."""
+    """Le nom court : « Sydney » pour « Sydney (Mascot) », « London Gatwick » s'il y en a plusieurs."""
     genre = getattr(ligne, "airport_type", None)
-    if isinstance(genre, str) and genre != "large_airport" and texte(ligne.airport_label):
+    nom = texte(ligne.airport_label).split(" (")[0].removesuffix(" Airport")
+    commune = texte(ligne.airport_municipality).split(" (")[0].split(",")[0]
+    if isinstance(genre, str) and genre != "large_airport" and nom:
         # « Phoenix » désigne le grand aéroport, pas l'aérodrome de Deer Valley.
-        return texte(ligne.airport_label).split(" (")[0].removesuffix(" Airport")
-    commune = texte(ligne.airport_municipality)
-    return commune.split(" (")[0].split(",")[0] or texte(ligne.airport_label, sinon)
+        return nom
+    partagee = getattr(ligne, "ville_partagee", False)
+    if pd.notna(partagee) and partagee and nom and commune:
+        nom = nom.removesuffix(" International")
+        dite = commune in nom or nom.startswith(commune.split()[0])
+        return nom if dite else f"{commune} {nom}"
+    return commune or texte(ligne.airport_label, sinon)
 
 
 def entier(valeur: float) -> str:
