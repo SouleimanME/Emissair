@@ -195,6 +195,12 @@ jobs:
         if: ${{ env.HEARTBEAT_URL != '' }}
         run: curl --fail --silent --show-error --max-time 20 --retry 3 "$HEARTBEAT_URL"
 
+      - name: Archive des totaux par heure
+        # Les releves et les tables sont purges a 180 jours ; ces totaux-la restent
+        # (src/emissair/archive.py). En DERNIER : un echec se voit, sans priver le
+        # site ni le moniteur, et le passage suivant reprend ce qui manque.
+        run: emissair archiver
+
   reveil:
     # Garde la demo eveillee : Streamlit l'arrete apres une douzaine d'heures sans
     # visite, et le cron de `keepalive.yml` n'est honore qu'une a deux fois par jour.

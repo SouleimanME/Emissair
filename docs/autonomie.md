@@ -27,10 +27,12 @@ resté soixante jours sans commit. `anti-inactivite.yml` en pousse un le 1er et 
 15 de chaque mois.
 
 **Le stockage.** Les relevés de plus de 180 jours sont purgés à chaque collecte.
+Les totaux par heure, eux, restent : `emissair archiver` les copie jour par jour
+[hors de portée de la purge](architecture.md#ce-que-la-rétention-nefface-pas).
 
 | Ressource | Consommation | Plafond |
 |---|---|---|
-| Stockage R2 | 2,6 Go au 18 décembre 2026, vers 4 Go à terme | 10 Go |
+| Stockage R2 | 2,6 Go au 18 décembre 2026, vers 4 Go à terme, plus 180 Mo d'archive par an | 10 Go |
 | Crédits OpenSky | 96 par jour pour la collecte | 4 000 par jour |
 | Minutes GitHub Actions | dépôt public | illimitées |
 
@@ -39,6 +41,7 @@ resté soixante jours sans commit. `anti-inactivite.yml` en pousse un le 1er et 
 | Situation | Que faire |
 |---|---|
 | Trois tentatives de collecte en échec | lire le journal du passage, ou la page *Coulisses* |
+| L'étape « Archive des totaux par heure » échoue | rien d'urgent : le site est à jour, et le passage suivant reprend ce qui manque |
 | Un contrôle bloquant échoue sur un entrepôt neuf | la donnée est fausse : le site garde la précédente |
 | Une mise à jour de paquet est incompatible | rien d'urgent, l'ancienne version reste en place |
 | Aucune collecte lancée par le cron tiers depuis six heures | son jeton a sans doute expiré : [le renouveler](deploiement.md#5-le-déclencheur-externe) |

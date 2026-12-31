@@ -16,6 +16,7 @@ de la meme maniere depuis un terminal, depuis Dagster ou depuis la CI.
     emissair watchdog            # echoue si la collecte s'est arretee
     emissair declencheur         # echoue si le cron externe ne lance plus de collecte
     emissair publier-sante       # publie l'etat du pipeline en JSON sur le lac
+    emissair archiver            # garde les totaux par heure au-dela de la retention
     emissair prevoir             # prevision du trafic a 24 h, archivee sur le lac
     emissair journal             # redige le Journal du ciel des journees refermees
     emissair backfill            # comble les trous de la serie (compte OpenSky requis)

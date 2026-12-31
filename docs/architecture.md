@@ -119,6 +119,29 @@ que soit l'âge du projet (`tests/test_entrepot_borne.py` les garde) :
   passage à l'autre, ne grossit plus sans fin, et le coût de chaque modèle
   plafonne avec lui.
 
+### Ce que la rétention n'efface pas
+
+Les positions détaillées pèsent trop lourd pour être gardées toujours. Les totaux
+par heure, non : 61 Mo pour 125 jours, environ 180 Mo par an. Après chaque
+collecte, `emissair archiver` copie les journées closes de `fct_traffic_hourly`
+et de `fct_airport_activity`, un fichier par table et par jour :
+
+```
+archive/fct_traffic_hourly/2026-08-17.parquet
+archive/fct_airport_activity/2026-08-17.parquet
+```
+
+- **Une journée archivée ne bouge plus.** L'entrepôt la connaît encore six mois :
+  un passage manqué se rattrape au suivant.
+- **Un entrepôt amputé n'écrase rien.** Après la correction d'un modèle,
+  `emissair archiver --refaire` réécrit les journées, sauf celles dont l'archive
+  compte plus de positions que l'entrepôt.
+- **Le site ne lit pas encore l'archive.** Elle rendra possibles les
+  comparaisons d'une année sur l'autre à partir d'août 2027. D'ici là, elle se lit
+  avec DuckDB : `read_parquet('archive/fct_traffic_hourly/*.parquet', union_by_name = true)`.
+
+Les vols reconstitués et les positions restent soumis aux 180 jours.
+
 ### Une exception au contrat de lecture
 
 Le tableau de bord ne lit que les marts, à une exception près : quand on
