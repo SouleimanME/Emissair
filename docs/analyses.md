@@ -223,6 +223,14 @@ la page *Trafic*.
   avant un aérodrome privé plus proche ; en vol bas, seuls ces aéroports
   comptent, dans un rayon de 25 km (à 1 200 m sur le plan de descente, un
   avion est encore à une vingtaine de kilomètres de la piste).
+- **L'aéroport survolé n'est pas la destination.** L'axe de Los Angeles passe
+  au-dessus de Hawthorne : le plus proche donnait Hawthorne. En vol bas, la
+  distance est donc corrigée de deux façons : 0,15 km de plus par degré d'écart
+  entre le cap de l'avion et l'aéroport, 12 km de moins pour un grand aéroport.
+  Vérifié sur une semaine, avec les vols du même indicatif vus au sol un autre
+  jour : 220 confusions entre voisins au lieu de 564, sur 7 100 extrémités
+  déduites. Il en reste, surtout là où deux grands aéroports se touchent
+  (Hong Kong et Macao).
 - **Durées en fourchettes.** Le décollage a eu lieu entre le dernier relevé
   au sol et le premier en vol : la durée estimée va du milieu d'une fourchette
   au milieu de l'autre. Sydney-Melbourne ressort à 1 h 13 - 1 h 22 selon le

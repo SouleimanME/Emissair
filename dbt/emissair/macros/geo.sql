@@ -29,3 +29,25 @@
         cast(floor({{ lat }}) as integer) || '_' || cast(floor({{ lon }}) as integer)
     )
 {%- endmacro %}
+
+
+{#
+    Azimut, en degres (-180 a 180), pour aller du point A au point B.
+    0 au nord, 90 a l'est.
+#}
+{% macro azimut_deg(lat_a, lon_a, lat_b, lon_b) -%}
+    (
+        degrees(atan2(
+            sin(radians({{ lon_b }} - {{ lon_a }})) * cos(radians({{ lat_b }})),
+            cos(radians({{ lat_a }})) * sin(radians({{ lat_b }}))
+            - sin(radians({{ lat_a }})) * cos(radians({{ lat_b }}))
+            * cos(radians({{ lon_b }} - {{ lon_a }}))
+        ))
+    )
+{%- endmacro %}
+
+
+{# Angle entre deux directions en degres, de 0 a 180. #}
+{% macro ecart_angulaire(a, b) -%}
+    abs((({{ a }}) - ({{ b }}) + 900) % 360 - 180)
+{%- endmacro %}

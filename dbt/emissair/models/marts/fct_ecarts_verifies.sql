@@ -10,7 +10,7 @@
     fct_airport_daily_deviation, sur les derniers `ecart_verif_jours` jours).
 
     LA QUESTION. « Tianjin, 97 % d'avions en moins » : le recepteur voisin
-    s'est tu. « Dublin, 95 % de moins » le 25 decembre : l'aeroport ferme ce
+    s'est peut-etre tu. « Dublin, 95 % de moins » le 25 decembre : l'aeroport ferme ce
     jour-la. Vus de l'aeroport, les deux se ressemblent : plus personne pres
     du sol. La page affichait les deux comme des faits.
 

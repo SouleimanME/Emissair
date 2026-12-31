@@ -826,6 +826,36 @@ models:
         description: Intensite du vol, en g de CO2 par siege-km (baisse avec la distance).
 
 unit_tests:
+  - name: fct_flights_ne_confond_pas_l_aeroport_survole_et_la_destination
+    description: >
+      L'axe d'arrivee de Los Angeles (LAX) passe au-dessus de Hawthorne (HHR).
+      « survole » descend vers LAX, plus pres de HHR : il arrive a LAX, puis en
+      repart. « s_y_pose » descend droit sur HHR, LAX dans le dos : il arrive a
+      HHR. « decolle » monte vers l'ouest, HHR dans le dos et tout pres : il
+      vient de HHR.
+    model: fct_flights
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('fct_aircraft_positions')
+        rows:
+          - {aircraft_icao24: survole, snapshot_at: '2026-01-05 10:00:00+00', callsign: TST1, is_on_ground: false, flight_phase: croisiere, barometric_altitude_m: 9000.0, ground_speed_kt: 200, heading_deg: 263.0, latitude: 34.2, longitude: -116.0, is_position_stale: false, ingestion_region: world}
+          - {aircraft_icao24: survole, snapshot_at: '2026-01-05 11:00:00+00', callsign: TST1, is_on_ground: false, flight_phase: descente, barometric_altitude_m: 400.0, ground_speed_kt: 200, heading_deg: 263.0, latitude: 33.935, longitude: -118.31, is_position_stale: false, ingestion_region: world}
+          - {aircraft_icao24: survole, snapshot_at: '2026-01-05 12:00:00+00', callsign: TST1, is_on_ground: false, flight_phase: croisiere, barometric_altitude_m: 10000.0, ground_speed_kt: 200, heading_deg: 80.0, latitude: 35.0, longitude: -114.0, is_position_stale: false, ingestion_region: world}
+          - {aircraft_icao24: s_y_pose, snapshot_at: '2026-01-05 11:00:00+00', callsign: TST1, is_on_ground: false, flight_phase: descente, barometric_altitude_m: 300.0, ground_speed_kt: 200, heading_deg: 109.0, latitude: 33.93, longitude: -118.36, is_position_stale: false, ingestion_region: world}
+          - {aircraft_icao24: decolle, snapshot_at: '2026-01-05 11:00:00+00', callsign: TST1, is_on_ground: false, flight_phase: montee, barometric_altitude_m: 300.0, ground_speed_kt: 200, heading_deg: 263.0, latitude: 33.92, longitude: -118.37, is_position_stale: false, ingestion_region: world}
+      - input: ref('dim_airport')
+        rows:
+          - {airport_id: 1, icao_code: KLAX, iata_code: LAX, airport_type: large_airport, latitude: 33.9425, longitude: -118.4080, has_scheduled_service: true, est_en_service: true, grid_cell: 33_-119}
+          - {airport_id: 2, icao_code: KHHR, iata_code: HHR, airport_type: medium_airport, latitude: 33.9228, longitude: -118.3350, has_scheduled_service: true, est_en_service: true, grid_cell: 33_-119}
+    expect:
+      rows:
+        - {aircraft_icao24: survole, departure_iata: null, depart_methode: null, arrival_iata: LAX, arrivee_methode: descente}
+        - {aircraft_icao24: survole, departure_iata: LAX, depart_methode: escale, arrival_iata: null, arrivee_methode: null}
+        - {aircraft_icao24: s_y_pose, departure_iata: null, depart_methode: null, arrival_iata: HHR, arrivee_methode: descente}
+        - {aircraft_icao24: decolle, departure_iata: HHR, depart_methode: montee, arrival_iata: null, arrivee_methode: null}
+
   - name: fct_vols_co2_nomme_chaque_vol_estime
     description: >
       Un vol estime de 9 450 kg de CO2 sur un monocouloir de 180 sieges et
